@@ -6,7 +6,6 @@ use Docuccino\Core\Extensions\Validation\RuleSet;
 use Docuccino\Core\Extensions\Validation\ValidationRule;
 use Docuccino\Laravel\Integrations\Support\RuleParsing;
 use Docuccino\Laravel\Integrations\Validation\RuleOrdering;
-use Docuccino\Laravel\Integrations\Validation\RuleSetNormalizer;
 use Docuccino\Laravel\Integrations\Validation\TaggedRules;
 use Docuccino\Laravel\Tests\Fixtures\TaggedRules\DeliveryMethod;
 use Illuminate\Support\Facades\Validator;
@@ -245,8 +244,8 @@ it('proves nothing unless asked, so a caller that cannot publish the branches ke
         'x' => 'exclude_unless:t,a|required',
     ]));
 
-    expect((new RuleSetNormalizer)->normalize($set)->variants)->toBe([])
-        ->and((new RuleSetNormalizer)->normalize($set, true)->variants)->toHaveCount(1);
+    expect(ruleSetNormalizer()->normalize($set)->variants)->toBe([])
+        ->and(ruleSetNormalizer()->normalize($set, true)->variants)->toHaveCount(1);
 });
 
 it('reads exactly as a set that never proved a partition once a key it is read off is gone', function (string $key, int $kept): void {
@@ -256,7 +255,7 @@ it('reads exactly as a set that never proved a partition once a key it is read o
         'phone' => 'exclude_unless:channel,sms|required|string',
         'body' => 'required|string',
     ]));
-    $normalizer = new RuleSetNormalizer;
+    $normalizer = ruleSetNormalizer();
     $ordering = new RuleOrdering;
 
     $split = $ordering->order($normalizer->normalize($set, true));

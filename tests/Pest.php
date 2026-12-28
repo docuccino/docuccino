@@ -92,6 +92,7 @@ use Docuccino\Laravel\Integrations\SpatieData\WrapResolver;
 use Docuccino\Laravel\Integrations\Support\QueryParameterSpec;
 use Docuccino\Laravel\Integrations\Support\RuleParsing;
 use Docuccino\Laravel\Integrations\Validation\BlankString;
+use Docuccino\Laravel\Integrations\Validation\NotInElements;
 use Docuccino\Laravel\Integrations\Validation\RuleOrdering;
 use Docuccino\Laravel\Integrations\Validation\RuleSetNormalizer;
 use Docuccino\Laravel\Integrations\Validation\TaggedRules;
@@ -836,6 +837,12 @@ function blankAsNull(array $schema): array
     return BlankAsNull::onto($schema, BlankString::PATTERN);
 }
 
+/** The normaliser as the recoverers build it: asking the installed Laravel what `not_in` refuses. */
+function ruleSetNormalizer(): RuleSetNormalizer
+{
+    return new RuleSetNormalizer([NotInElements::class, 'refusesAny']);
+}
+
 /**
  * A rule set through the shared validation chain, as a JSON Schema object — the same normalise → order →
  * convert sequence {@see DataRequestExtension} runs. `normalize: false` gives the un-normalised set, which
@@ -845,7 +852,7 @@ function blankAsNull(array $schema): array
  */
 function validationSchema(RuleSet $rules, SchemaConverter $context, bool $normalize = true): array
 {
-    $ordered = (new RuleOrdering)->order($normalize ? (new RuleSetNormalizer)->normalize($rules) : $rules);
+    $ordered = (new RuleOrdering)->order($normalize ? ruleSetNormalizer()->normalize($rules) : $rules);
 
     // Rendered as the document publishes it: the notes a field carries, beneath its description.
     return SchemaNotes::rendered((new DefaultValidationRulesToSchema(ValidationIntegration::transformers()))->convert($ordered, $context)->schema);
