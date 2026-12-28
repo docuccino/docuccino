@@ -275,6 +275,14 @@ Built-in integrations live in `php/laravel/src/Integrations/<Name>/` — self-co
 [extension authoring guide](https://docs.docuccino.app/extending/extension-authoring/) for the full
 template, the contracts, `#[ExtensionOrder]`, and the placement rule.
 
+## Layers
+
+The code that builds a document from facts is being separated from the code that finds those facts in PHP, so
+other languages can share it ([design](docs/design/multi-language.md)). `tests/layers/layers.php` says which
+layer a class is in, by namespace with exceptions, and `LayerBoundaryArchTest` fails when a `shared` or
+`assemble` class reaches for one above it, for reflection, or for the framework. Hand it the fact instead.
+What still crosses is listed in `tests/layers/exemptions.php`: when you remove a use, delete its entry.
+
 ## Docs site
 
 The site under `website/` builds with `npm run build` (from `website/`). Content is sourced from the

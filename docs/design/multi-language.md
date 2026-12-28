@@ -100,6 +100,9 @@ Pagination is missing on purpose, see §13.
   than an `openapi` fragment whenever one exists.
 - **Paths are relative to the project root.** The schema refuses a leading `/`.
 - **Every fact has a producer and a layer**, so today's precedence rules carry over unchanged.
+- **The adapter translates validation rules.** `required_if` or `not_in` reaches the core as a neutral
+  constraint, never as a rule name. Rule names are a framework's, and what they mean moves between its
+  releases, so only the adapter can read them. Each adapter writes its own translation.
 
 ### When the two sides are different versions
 
@@ -638,8 +641,9 @@ adapter states the versions it supports and degrades with a diagnostic outside t
   and Rust use generics everywhere. This blocks the 1.0 format.
 - **Pagination.** Envelopes are generic types with framework-specific fields, so they wait on the above.
   The choice is between a `query.page` fact with an adapter-written envelope, and a fact for both.
-- **Named constraints.** How many of Laravel's cross-field rules, such as `required_if`, deserve a neutral
-  name, and how many are only ever a `note`.
+- **Named constraints.** The adapter translates rules (§4), but the draft format cannot yet say a condition on
+  another field, an excluded value or a rule on array items. Which deserve a neutral name, and which are only
+  ever a `note`.
 - **Binary delivery for PHP.** Per-platform Composer packages or a verified download, and what happens on a
   platform we do not build for.
 - **Transformer order.** Whether any existing extension depends on running between two core transformers.
