@@ -46,6 +46,9 @@
         "spatie/laravel-query-builder": "^7.0",
         "timacdonald/json-api": "^1.0@beta"
     },
+    "conflict": {
+        "lcobucci/clock": "<3.2"
+    },
     "repositories": [
         {
             "type": "path",

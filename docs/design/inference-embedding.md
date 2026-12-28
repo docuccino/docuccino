@@ -17,7 +17,7 @@ findings are inlined below.
   mechanism Rector and every extension test harness use. Only PHPStan's third-party deps
   are PHP-Scoper-prefixed. `PhpParser\*` and `PHPStan\PhpDocParser\*` resolve from the
   HOST's composer packages → we require `nikic/php-parser ^5`; `phpstan/phpdoc-parser ^2` arrives
-  through `docuccino/core`, which owns the phpdoc grammar.
+  through `docuccino/core`, which owns the phpdoc grammar, and the engine raises its floor (below).
 - …until PHPStan loads its first scoped (`_PHPStan_…`) class. That requires the phar's own composer
   autoloader, which registers AHEAD of the host's and also maps `PHPStan\PhpDocParser\` — to the copy
   bundled in the phar. A build reads route docblocks with core's parser before the engine boots, so
@@ -25,11 +25,14 @@ findings are inlined below.
   the two versions differ (phpdoc-parser 2.3.8 beside phpstan 2.2.16, which bundles 2.3.5), a newer
   `TypeParser` meets an older `TokenIterator` and every action fails. `PhpDocParserCopy::complete()`
   runs just before the container boots: once any host class is loaded it loads the rest of the host's
-  copy, and while none is it leaves every class to the phar's.
+  copy, and while none is it leaves every class to the phar's. The reverse, a host copy OLDER than the
+  phar's, has no such cure: PHPStan 2.4 reads a node property phpdoc-parser 2.6 added, and every action fails
+  on 2.5. So the engine requires at least the minor the newest PHPStan it admits bundles
+  (`PhpDocParserFloorTest`).
 - A scoped private PHPStan copy is IMPOSSIBLE while reusing Larastan (identical FQCNs
   can't coexist; Larastan binds unprefixed `PHPStan\*`). → **Share the host's PHPStan.**
   Larastan 3.x requires `phpstan/phpstan ^2.2`, so one version satisfies everyone.
-  Composer constraint = tested-minor allowlist (`~2.2.0 || ~2.3.0`), widened per CI matrix,
+  Composer constraint = tested-minor allowlist (`~2.2.0 || ~2.3.0 || ~2.4.0`), widened per CI matrix,
   never open-ended.
 - Larastan's bootstrap boots the Laravel app (from `getcwd()/bootstrap/app.php`) — doc
   generation runs in app context (same constraint Scramble has). Package is a normal

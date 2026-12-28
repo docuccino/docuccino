@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d4b8424c2139a3fa2434ed1452bac6c5",
+    "content-hash": "b1ea3b055d98b7faa8eb625e16d6cf38",
     "packages": [
         {
             "name": "brick/math",
@@ -491,7 +491,7 @@
             "dist": {
                 "type": "path",
                 "url": "php/inference-phpstan",
-                "reference": "b5dc879456a7ff22bb12bd481b87bb0ba224a0bc"
+                "reference": "6c857c35f2bf9f9ce52246eb0f02658c495d0908"
             },
             "require": {
                 "docuccino/attributes": "self.version",
@@ -499,7 +499,8 @@
                 "larastan/larastan": "^3.10",
                 "nikic/php-parser": "^5",
                 "php": "^8.3",
-                "phpstan/phpstan": "~2.2.0 || ~2.3.0"
+                "phpstan/phpdoc-parser": "^2.6",
+                "phpstan/phpstan": "~2.2.0 || ~2.3.0 || ~2.4.0"
             },
             "require-dev": {
                 "pestphp/pest": "^4.0"
@@ -550,7 +551,7 @@
             "dist": {
                 "type": "path",
                 "url": "php/laravel",
-                "reference": "3c4501f48b450d16cd4b285d4dd01b782341e67b"
+                "reference": "a22f92fe1a94b81fe628d50863f5360adf4dbf4d"
             },
             "require": {
                 "docuccino/attributes": "self.version",
@@ -612,7 +613,11 @@
                 "psr-4": {
                     "Docuccino\\Laravel\\Tests\\": "tests/",
                     "Workbench\\App\\": "workbench/app/"
-                }
+                },
+                "files": [
+                    "workbench/app/helpers.php",
+                    "workbench/app/Support/helpers.php"
+                ]
             },
             "license": [
                 "MIT"
@@ -3136,16 +3141,16 @@
         },
         {
             "name": "phpstan/phpdoc-parser",
-            "version": "2.4.1",
+            "version": "2.6.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/phpstan/phpdoc-parser.git",
-                "reference": "af8e840551031d254cfdb3a18a62c3470a309c10"
+                "reference": "1bc0488cf416c438c4b2194bebf57840f16c1eb6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpdoc-parser/zipball/af8e840551031d254cfdb3a18a62c3470a309c10",
-                "reference": "af8e840551031d254cfdb3a18a62c3470a309c10",
+                "url": "https://api.github.com/repos/phpstan/phpdoc-parser/zipball/1bc0488cf416c438c4b2194bebf57840f16c1eb6",
+                "reference": "1bc0488cf416c438c4b2194bebf57840f16c1eb6",
                 "shasum": ""
             },
             "require": {
@@ -3177,9 +3182,9 @@
             "description": "PHPDoc parser with support for nullable, intersection and generic types",
             "support": {
                 "issues": "https://github.com/phpstan/phpdoc-parser/issues",
-                "source": "https://github.com/phpstan/phpdoc-parser/tree/2.4.1"
+                "source": "https://github.com/phpstan/phpdoc-parser/tree/2.6.1"
             },
-            "time": "2026-10-30T19:36:28+00:00"
+            "time": "2026-12-03T16:54:54+00:00"
         },
         {
             "name": "phpstan/phpstan",

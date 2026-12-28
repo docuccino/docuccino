@@ -31,11 +31,8 @@ jobs:
           - { php: '8.5', deps: 'locked' }
           # Floor axis: resolve the lowest allowed dependency versions.
           - { php: '8.3', deps: 'lowest' }
-          # PHPStan-minor axis: the inference-phpstan constraint is
-          # `~2.2.0 || ~2.3.0` (two tested minors). Only 2.2 has been released, so
-          # only 2.2 is exercised — a `~2.3.0` leg cannot resolve and would fail the
-          # build on a dependency that does not exist yet. Add the second entry the
-          # day PHPStan 2.3 ships; the seam stays either way.
+          # PHPStan-minor axis: the floor of the inference-phpstan constraint. The newest
+          # minor is the testbench ^11 leg's, and the fixture job runs every one.
           #
           # Pinned to the exact FLOOR, not `~2.2.0`: that range resolves to the same
           # newest 2.2.x the lock already holds, so it re-ran the base job and proved
@@ -311,6 +308,8 @@ jobs:
           # The newest 2.2 beside the newest of all: from 2.3 a call whose declared throws a catch
           # took leaves a `never` point where 2.2 leaves none, and the two must publish alike.
           - { laravel: '^13.0', phpstan: '~2.2.10', slug: 'latest-22' }
+          # The minor between them, which neither the floor nor the newest reaches.
+          - { laravel: '^13.0', phpstan: '~2.3.0', slug: 'latest-23' }
           - { laravel: '^12.0', phpstan: '*', slug: 'newest' }
           - { laravel: '^13.0', phpstan: '*', slug: 'newest' }
     steps:
