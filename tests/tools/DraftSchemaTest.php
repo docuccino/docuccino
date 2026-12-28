@@ -62,6 +62,15 @@ it('gives performance layers that sum to the total', function (): void {
     }
 });
 
+it('accepts performance evidence with no plans, which is the default', function (): void {
+    $root = dirname(__DIR__, 2).'/docs/design/multi-language';
+    $evidence = json_decode((string) file_get_contents($root.'/examples/performance.json'));
+    unset($evidence->indexes, $evidence->scenarios[0]->queries[1]->plan);
+    $draft = json_decode((string) file_get_contents($root.'/performance.schema.json'));
+
+    expect((new Validator)->validate($evidence, $draft)->isValid())->toBeTrue();
+});
+
 it('refuses performance evidence that would mislead', function (Closure $spoil): void {
     $root = dirname(__DIR__, 2).'/docs/design/multi-language';
     $evidence = json_decode((string) file_get_contents($root.'/examples/performance.json'));
@@ -81,5 +90,11 @@ it('refuses performance evidence that would mislead', function (Closure $spoil):
     }],
     'bound values' => [function (stdClass $e): void {
         $e->scenarios[0]->queries[0]->bindings = ['secret'];
+    }],
+    'a condition copied from a plan' => [function (stdClass $e): void {
+        $e->scenarios[0]->queries[1]->plan->root->filter = "email = 'someone@example.test'";
+    }],
+    'a plan that does not say whose statistics it used' => [function (stdClass $e): void {
+        unset($e->scenarios[0]->queries[1]->plan->statistics);
     }],
 ]);

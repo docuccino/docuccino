@@ -123,6 +123,16 @@
       "items": {
         "$ref": "#/$defs/scenario"
       }
+    },
+    "indexes": {
+      "description": "OPT-IN, with plans. Table => the indexes it already has, so nothing suggests one that exists.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/index"
+        }
+      }
     }
   },
   "if": {
@@ -331,6 +341,101 @@
         },
         "source": {
           "$ref": "#/$defs/source"
+        },
+        "plan": {
+          "$ref": "#/$defs/plan"
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "required": [
+        "statistics",
+        "root"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "statistics": {
+          "description": "What the planner's row estimates came from. Only `production` says how the query behaves there.",
+          "enum": [
+            "test",
+            "production"
+          ]
+        },
+        "root": {
+          "$ref": "#/$defs/planNode"
+        }
+      },
+      "description": "OPT-IN. The database's plan, reduced to the members below. Never the database's own output, which repeats values from the query."
+    },
+    "planNode": {
+      "type": "object",
+      "required": [
+        "operation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "enum": [
+            "full-scan",
+            "index-scan",
+            "index-only-scan",
+            "join",
+            "sort",
+            "aggregate",
+            "other"
+          ]
+        },
+        "table": {
+          "type": "string"
+        },
+        "index": {
+          "type": "string"
+        },
+        "columns": {
+          "description": "Columns the step filters, joins or sorts on. Names only, never what they were compared with.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "estimatedRows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/planNode"
+          }
+        }
+      }
+    },
+    "index": {
+      "type": "object",
+      "required": [
+        "name",
+        "columns",
+        "unique"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "unique": {
+          "type": "boolean"
+        },
+        "partial": {
+          "description": "It has a condition. The condition is left out.",
+          "type": "boolean"
         }
       }
     }

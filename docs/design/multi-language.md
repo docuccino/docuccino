@@ -499,8 +499,7 @@ or verdict. Those belong to whatever reads it, and can change without a new form
 - **Layers are exclusive and sum to the total.** That is what makes "the slowdown is in the database" a
   subtraction. `application` is what no other layer claimed. A new layer, such as `cache`, takes its time
   out of `application`, so runs are compared by layer only where they measured the same ones.
-- **An unknown member is ignored**, so optional detail such as a query plan can be added later. A plan
-  repeats literal values from the query, so it would need the same redaction as the SQL.
+- **A reader ignores a member it does not know**, so optional detail can be added later.
 - **A scenario is compared only with itself**: the test, plus which request within it. A new test that
   loads more data is a new scenario, not a regression.
 - **Only like is compared with like**, decided by the two classes below.
@@ -521,6 +520,22 @@ or verdict. Those belong to whatever reads it, and can change without a new form
 
 Only the second is proof. The first is still worth reporting, because it names the line. Neither can see
 an N+1 in a test that creates one row, so silence is not a clean result and must not be shown as one.
+
+### Query plans, opt-in
+
+A plan says how the database would run a query, which is what an index suggestion needs. It is **off by
+default** and has a setting of its own: turning on performance evidence does not turn it on. A project can
+also record plans locally and leave them out of what it uploads.
+
+- **Reduced, not redacted.** A database's own plan output repeats values from the query, in conditions and
+  elsewhere. So it is never stored. The recorder copies only the members the schema names: the operation, table,
+  index, column names and estimated rows. Anything it cannot read becomes `other`.
+- **Plain `EXPLAIN`, never `EXPLAIN ANALYZE`**, which runs the query again. Reads only, once per query shape,
+  after the measured request so it adds nothing to the timing.
+- **Existing indexes come with it**, so nothing suggests an index that is already there.
+- **A plan over test data proves little.** With 20 rows a database will often read the whole table and be right
+  to, as in the example, where the index exists and goes unused. `statistics` says where the estimates came
+  from, and a plan marked `test` supports "worth checking", never "this will be faster".
 
 ### Trustworthy timings
 
@@ -630,6 +645,8 @@ adapter states the versions it supports and degrades with a diagnostic outside t
 - **Transformer order.** Whether any existing extension depends on running between two core transformers.
 - **Pack trust.** A pack holds no code, but one from a dependency can still change a document. Should the
   build list the packs it applied?
+- **Plans per database.** PostgreSQL, MySQL and SQLite describe plans differently. The reduced form is
+  unchecked against real output from any of them.
 - **Naming a scenario.** Test names differ between runners, and data providers add more. It has to be stable
   across runs and readable in a report.
 - **Query shapes across databases.** Whether to normalise with a real SQL parser or a tokeniser, and what to

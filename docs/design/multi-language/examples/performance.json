@@ -25,6 +25,17 @@
     },
     "instrumented": false
   },
+  "indexes": {
+    "users": [
+      {
+        "name": "users_pkey",
+        "columns": [
+          "id"
+        ],
+        "unique": true
+      }
+    ]
+  },
   "scenarios": [
     {
       "operation": "op:v1:0123456789abcdef",
@@ -68,6 +79,17 @@
             "file": "app/Http/Controllers/PostController.php",
             "line": 44,
             "symbol": "App\\Http\\Controllers\\PostController::index"
+          },
+          "plan": {
+            "statistics": "test",
+            "root": {
+              "operation": "full-scan",
+              "table": "users",
+              "columns": [
+                "id"
+              ],
+              "estimatedRows": 1
+            }
           }
         }
       ],
