@@ -681,7 +681,7 @@ schema's `nodeId` pattern.
 | `op:` | doc id + upper method + path template with params positionally normalized (`/forms/{p0}/fields/{p1}`) | file moves, controller/method renames, path-param renames, param reorder | URI or method change |
 | `op:` (webhook) | doc id + a `webhook` discriminator + upper method + the webhook NAME verbatim | file moves, class renames | name or method change |
 | `par:` | parent op id + `in` + name | reorder, description/schema edits | rename (a real contract change for query/header) |
-| `sch:` (named) | source FQCN (+ generic args); pinnable via `#[SchemaId('…')]` | file moves | class rename without pin |
+| `sch:` (named) | source FQCN; pinnable via `#[SchemaId('…')]` | file moves | class rename without pin |
 | `sch:` (request body) | the source class identity (pinned id or FQCN) with a `#request` discriminator appended | same as the class identity above — file moves, and rename **with** a pin | class rename without pin |
 | `sch:` (component, no class) | a `component` discriminator + the name the registration ASKED to be called + the exact bytes it publishes | a sibling arriving and pushing it off that name — a rename, not a new node | any edit to what it publishes, prose included (correct) |
 | `sch:` (inline) | structural hash of canonical schema with descriptions/examples/x-docuccino stripped | prose edits | shape change (correct) |
@@ -2821,6 +2821,7 @@ genuinely theirs (Sanctum's `session.cookie`, Passport's URLs, scopes and grants
 
 ## 12. Open questions carried forward
 
-- Generic schema identity (`Paginated<FormData>`): FQCN+args tuple proposed; needs a
-  normative cross-language rule in the spec before 1.0.
+- Generic schema identity (`Paginated<FormData>`): nothing passes type arguments today, so every instance
+  shares one component. The cross-language rule is proposed in [`multi-language.md`](./multi-language.md) §5;
+  the spec needs it before 1.0.
 - Confidence semantics: recorded-only in v1; spec must document meaning now.

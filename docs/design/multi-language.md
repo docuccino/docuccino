@@ -65,7 +65,7 @@ Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
 | `adapter` | Name, version, language, framework |
 | `packages` | Installed packages and their resolved versions |
 | `packs` | Packs the adapter found, inlined (§6) |
-| `types` | Every named type, as fields or enum cases |
+| `types` | Every named type: fields, enum cases, or another type such as a union |
 | `operations` | One entry per method and path, each with a list of facts |
 | `diagnostics` | What the adapter has to report itself |
 
@@ -84,7 +84,7 @@ Document settings stay in `docuccino.yaml`, which the core reads directly.
 | `native` | "I saw this and could not translate it" (§6) |
 | `openapi` | A literal OpenAPI fragment, for anything no fact covers |
 
-Pagination is missing on purpose, see §13.
+Pagination has no fact, see §5.
 
 ### Rules
 
@@ -137,11 +137,54 @@ Ids are what `diff` pairs on, so none of this may move an id an existing PHP doc
   `rust:app::models::Post`.
 - **`namespace` arrives already split**, because `ComponentNames` walks it to tell two `Post`s apart and
   must not learn `\`, `/` and `::`.
-- **`view`** separates several wire shapes of one type. Today's `#request` suffix is one, and Symfony's
-  serializer groups need more. How a view maps onto that suffix must be settled without moving a PHP id.
+- **`view`** separates several wire shapes of one type. The id hashes `identity`, then `#` and the view where
+  there is one, so an identity may not contain `#`. That is how `#request` ids are built today, so no PHP id
+  moves.
 
 A type's id does change when an application changes language. `#[SchemaId]` is the existing answer, and
 every toolkit owes an equivalent.
+
+### Generic types
+
+An adapter sends **one declaration per instance**, with the shape already substituted. `identity`, `name` and
+`namespace` are the generic type's own, and `arguments` holds its type arguments. The core derives the id and
+the name. It does not substitute, because it often could not: Laravel Go's
+`Paginator[T]` has no public fields and builds its JSON inside a function.
+
+- **The id** hashes `[identity#view, ...arguments]`. With no arguments this is today's hash.
+- **What counts in an argument** is whatever changes the JSON or what is accepted: kind, format, presence,
+  nullability, constraints and enum values, with keys, fields and union members sorted. `description`,
+  `examples`, `default`, `deprecated`, `source`, `component` and a `note` do not count. Today's inline schema
+  hash is close, but it does count `default` and `deprecated`. A `ref` counts as the tuple of the type it names.
+- **Send every argument**, in order, with defaults filled in, even one that never reaches the JSON. Leaving one
+  out would move ids whenever an analyser improved. Rust lifetimes are not arguments; a const generic is a
+  `literal`.
+- **If any argument is not known, send none**, and describe the type at its bounds. An `unknown` or `native`
+  anywhere inside one, constraints included, makes it not known.
+- **The name** is the arguments, then the type, then the view: `PostPaginator`, `OrderErrorResult`. When two
+  collide, the arguments gain namespace segments first, since the generic type's own are the same for both.
+- **Recursion.** A type that contains itself with a larger argument never ends. The adapter stops there and
+  sends that one without arguments.
+- **An argument is not a use.** A type named only in `arguments` is declared but not published.
+- **Identities must be unique.** A Go type declared inside a function includes the function's name. Two major
+  versions of one Rust crate add the version when both reach the document, the one case where an unrelated
+  change can move an id. Rust's `r#` prefix is dropped.
+
+**Pagination needs no fact.** Envelopes differ between frameworks, so the adapter declares its own, and `page`
+is an ordinary parameter. PHP keeps what it has: the item's identity with the view `page`,
+`simplePage` or `cursorPage`.
+
+What it costs:
+
+- A bundle repeats the shape for every instance.
+- An instance's id and name move when an analyser first reads an argument it could not, or a constraint
+  inside one.
+- Renaming `Post`, or adding a type parameter, moves the id of every instance involved. A pin prevents the first.
+- An argument that never reaches the JSON gives two identical components, and shows in their names.
+- `ComponentNames` splits the identity on `\` today. It has to be given the segments instead.
+- **PHP sends no `arguments` for now**, so its documents do not change. Every `Result<X, Y>` still shares one
+  `Result`. Splitting them is better, but it renames components, so it will be a separate, announced, opt-in
+  change.
 
 The seven layer names stay. `docblock` means the language's doc comments, and `attribute` means whatever
 the author wrote for a tool to read: PHP and Rust attributes, or Go struct tags and `//docuccino:`
@@ -262,6 +305,8 @@ Each application below lists posts, with a sort, and creates one. The bundles ar
 | Laravel Go | [`laravel-go.json`](./multi-language/examples/laravel-go.json) |
 | Laravel Rust | [`laravel-rust.json`](./multi-language/examples/laravel-rust.json) |
 | Symfony | [`symfony.json`](./multi-language/examples/symfony.json) |
+
+The Go bundle has one more operation, a paginated list, to show a generic type.
 
 They were written by hand to test the format. They validate against the draft schema, but no analyser
 produced them; package versions and the names of framework error types are illustrative. The code below
@@ -637,10 +682,6 @@ adapter states the versions it supports and degrades with a diagnostic outside t
 
 ## 13. Open questions
 
-- **Generic types.** `uir-and-extensions.md` §12 already asks for a cross-language identity rule, and Go
-  and Rust use generics everywhere. This blocks the 1.0 format.
-- **Pagination.** Envelopes are generic types with framework-specific fields, so they wait on the above.
-  The choice is between a `query.page` fact with an adapter-written envelope, and a fact for both.
 - **Named constraints.** The adapter translates rules (§4), but the draft format cannot yet say a condition on
   another field, an excluded value or a rule on array items. Which deserve a neutral name, and which are only
   ever a `note`.
