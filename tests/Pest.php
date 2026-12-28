@@ -5900,3 +5900,15 @@ function laravelParsedRules(object $rule): ConstValue
 
     return ConstValue::array(array_map(ConstValue::scalar(...), array_values(array_filter($strings, static fn (string $item): bool => $item !== ''))));
 }
+
+/**
+ * Whether the installed Laravel's `not_in` refuses an array holding any listed element, as 12.75 and 13.45 made
+ * it, where every release before refuses only an array whose every element is listed. Stated by version, so the
+ * rows it picks are the contract's and not the source's own probe asked twice.
+ */
+function notInRefusesAnyElement(): bool
+{
+    $version = Application::VERSION;
+
+    return version_compare($version, '13.45.0', '>=') || (version_compare($version, '12.75.0', '>=') && version_compare($version, '13.0.0', '<'));
+}
