@@ -118,6 +118,7 @@ return [
     'Docuccino\Core\Pipeline\OperationFragment' => 'assemble',
     'Docuccino\Core\Pipeline\OperationPipeline' => 'source',
     'Docuccino\Core\Pipeline\SecurityAudit' => 'shared',
+    'Docuccino\Core\Pipeline\TaskRunner' => 'assemble',
     'Docuccino\Core\Provenance\\' => 'shared',
     'Docuccino\Core\Provenance\ClassNames' => 'source',
     'Docuccino\Core\Provenance\MessagePaths' => 'split',

@@ -72,21 +72,11 @@ return [
     'Docuccino\Core\Extensions\Validation\DeclaredFields' => [
         'Docuccino\Core\TypeGrammar\TypeStringParser',
     ],
-    'Docuccino\Core\Lint\SensitiveFieldLint' => [
-        'Docuccino\Core\Draft\ParameterDraft',
-    ],
-    'Docuccino\Core\Lint\UnpinnedRedirectLint' => [
-        'Docuccino\Core\Draft\OperationDraft',
-    ],
     'Docuccino\Core\Pipeline\Assembler' => [
-        'Docuccino\Core\Pipeline\BuildWorkers',
         'Docuccino\Core\Provenance\ClassNames',
         'Docuccino\Core\Provenance\MessagePaths',
         'Docuccino\Core\Provenance\RootRelativeSourcePathResolver',
         'Docuccino\Core\Support\Fqcn',
-    ],
-    'Docuccino\Core\Provenance\Explain\OperationExplainer' => [
-        'Docuccino\Core\Draft\ResponseDraft',
     ],
     'Docuccino\Core\Provenance\Source' => [
         'Docuccino\Core\Provenance\RootRelativeSourcePathResolver',
@@ -180,7 +170,6 @@ return [
         'Docuccino\Core\Extensions\Schema\SchemaIdentity',
     ],
     'Docuccino\Laravel\Webhooks\WebhookOperationBuilder' => [
-        'Docuccino\Core\Extensions\Context\TagMapperKeying',
         'Docuccino\Core\TypeGrammar\ImportContext',
         'Docuccino\Core\TypeGrammar\TypeStringParser',
     ],
