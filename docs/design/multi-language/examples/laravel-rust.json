@@ -158,6 +158,7 @@
           "layer": "integration",
           "name": "filter",
           "closed": true,
+          "rejectsUnknown": true,
           "members": [
             {
               "name": "title",
