@@ -84,7 +84,7 @@ Document settings stay in `docuccino.yaml`, which the core reads directly.
 | `native` | "I saw this and could not translate it" (§6) |
 | `openapi` | A literal OpenAPI fragment, for anything no fact covers |
 
-Pagination is missing on purpose, see §12.
+Pagination is missing on purpose, see §13.
 
 ### Rules
 
@@ -429,7 +429,110 @@ redesigning first.
 
 Fixtures use idiomatic framework code, as `docs/testing.md` already requires.
 
-## 11. Plan
+## 11. Evidence from tests
+
+A document says what an API promises. **Evidence** says what a test run saw it do. The Laravel package
+already records two kinds, contract coverage and example responses. Every language should produce the
+same ones, and performance is a third.
+
+| Kind | Says |
+|---|---|
+| Coverage | This operation and status were exercised, and matched the contract |
+| Recordings | This is a real response, redacted |
+| Performance | This request ran these queries and took this long |
+
+Evidence never goes inside the document. It differs from run to run, and the document may not. It is a
+separate file, joined to the document by operation id, with the commit supplied by whoever uploads it.
+
+### Performance
+
+The question is "what did this change do to this endpoint?", asked of the tests people already have.
+**Counts and timings are different kinds of evidence and must not be treated alike.**
+
+One endpoint, written with and without an N+1, over 20 rows. 24 separate processes on a quiet laptop,
+with in-memory SQLite. Medians across processes, and for the warm rows of 15 requests in each:
+
+| | Queries | Total time |
+|---|---|---|
+| First request in the process | 2 in every run | 12.4 ms (11.5 to 24.8) |
+| Warm | 2 in every run | 0.33 ms |
+| Warm, with the N+1 | 21 in every run | 0.83 ms |
+
+The N+1 added 19 queries, exactly, every time. It added half a millisecond, which is far less than the
+spread of a first request, and most tests make only one. A shared CI runner will be noisier. So:
+
+- **Counts are compared exactly** and may fail a build.
+- **Timings are a trend** and never fail a build. One slow run is not a finding.
+
+### What is recorded
+
+```json
+{
+  "operation": "op:v1:…",
+  "status": 200,
+  "scenario": "Tests\\Feature\\PostsTest::lists posts#1",
+  "environment": { "runtime": "php 8.5", "database": "sqlite", "instrumented": false },
+  "queries": {
+    "count": 21,
+    "shapes": [
+      { "sql": "select * from users where id = ?", "count": 20, "source": { "file": "app/Http/Controllers/PostController.php", "line": 42 } }
+    ]
+  },
+  "time": { "samples": 1, "warm": false, "totalMs": 12.4, "databaseMs": 0.3, "externalMs": 0, "cpuMs": 9.9 }
+}
+```
+
+- **A scenario is compared only with itself**: the test, plus which request within it. A new test that
+  loads more data is a new scenario, not a regression.
+- **Only like is compared with like.** A change of database or runtime starts a new series.
+- **Only the request is measured**, not the factories that set it up. Transaction statements are left
+  out, because test harnesses add their own.
+- **Queries are stored as shapes**: placeholders for every literal, and `IN` lists collapsed. No bound
+  values, no request or response bodies, and paths relative to the project.
+- **"Time in your code" is the remainder** after database and outgoing HTTP time, so it includes the
+  framework. Go and Rust can run queries at once, so database time is time with *any* query running,
+  not a sum.
+- **Timing under a coverage driver or debugger is dropped**, since it measures the tool. Counts are kept.
+
+### N+1
+
+- **Suspected**: one query shape repeated from one line within one request.
+- **Confirmed**: the count grows when the data does, seen by running the same request over two sizes.
+
+Only the second is proof. The first is still worth reporting, because it names the line. Neither can see
+an N+1 in a test that creates one row, so silence is not a clean result and must not be shown as one.
+
+### Trustworthy timings
+
+An ordinary test gives one cold sample. A useful timing repeats the request after a warm-up, on the same
+kind of machine each time. That is a separate, opt-in run over chosen tests, starting with `GET`
+requests, since repeating a write changes the data. It suits a nightly job better than a pull request.
+
+### What each framework offers
+
+| | Hook | Call site |
+|---|---|---|
+| Laravel PHP | `DB::listen` | From a backtrace |
+| Laravel Go | `QueryListener`; SQL without values | Not supplied, needs a spike |
+| Laravel Rust | `db::listen`; SQL, elapsed, values withheld by default | `location` is supplied |
+| Symfony | Doctrine middleware | From a backtrace, unchecked |
+
+The Laravel package's `ContractObserver` sees an exchange once it is finished. Measuring needs a start as
+well, which is new.
+
+### Where the work happens
+
+Local tools answer questions about **this run**: its query counts, its suspected N+1s, and assertions
+against a number written in the test. Comparing builds, following trends and finding change points need
+**history**, which belongs to a service that stores it. The core defines the format and keeps no history.
+
+### Operation ids in telemetry
+
+Production traffic needs no recorder of ours. Laravel Go already exports OpenTelemetry traces. An
+adapter can add one opt-in attribute, the operation id, to whatever the application sends, which is
+enough to join real usage to a contract change.
+
+## 12. Plan
 
 Each step is useful if we stop after it.
 
@@ -441,14 +544,26 @@ Each step is useful if we stop after it.
 4. **Add packs**, in PHP. They are useful to Laravel users immediately, whatever happens to the rest.
 5. **Spike Laravel Go** against the PHP core, internally: routes, validation, JSON responses, Query
    Builder. Decide whether to continue.
-6. **Port the core to Rust**, one stage at a time: canonicalise and emit, then diff, then lint, then
-   assembly. Each is done when it passes the suite.
-7. **Release Laravel Go**, then **Laravel Rust**.
-8. **Move Laravel PHP onto the Rust core**, and retire the PHP copy where §8 allows.
+   Include a port check: the same API in PHP and Go, diffed (§5).
+6. **Port the core to Rust**, one stage at a time: read and diff, then canonicalise and emit, then lint,
+   then assembly. Each is done when it passes the suite.
+7. **Use it on a server first.** A service that only reads and diffs documents needs one platform's
+   binary and no extension hand-off, and can run both cores on the same input and compare them.
+8. **Release Laravel Go**, then **Laravel Rust**.
+9. **Move Laravel PHP onto the Rust core**, and retire the PHP copy where §8 allows.
 
 Go comes before Rust because its type checker is stable and its opaque handlers test the boundary
-hardest. Between steps 6 and 8 there are two cores and shared fixes land twice, which is the main reason
+hardest. Between steps 6 and 9 there are two cores and shared fixes land twice, which is the main reason
 not to start step 6 before step 5 has answered its question.
+
+Evidence (§11) does not depend on the port. Query counts and suspected N+1s can ship in Laravel PHP at
+any point, and doing so early tests the format before two more languages adopt it.
+
+**Two formats to publish**, beside the document schema: the changeset `diff` produces, and evidence. Both
+are read by tools we do not write.
+
+**Not in scope.** Generating client SDKs: the document is the input to tools that do that well. A
+telemetry pipeline of our own. Running an application's code anywhere but the developer's machine or CI.
 
 **Repositories.** Keep the monorepo, with `core/`, `php/`, `go/` and `rust/` at the top. `RELEASING.md`
 leaves `laravel` unprefixed because it "already says PHP", which is no longer true. Existing names stay;
@@ -457,7 +572,7 @@ new ones say their language, as in `docuccino/laravel-go` and `docuccino/laravel
 **Upstream churn.** Both frameworks were at 0.7.0 on 2026-12-26 and still making breaking changes. An
 adapter states the versions it supports and degrades with a diagnostic outside them.
 
-## 12. Open questions
+## 13. Open questions
 
 - **Generic types.** `uir-and-extensions.md` §12 already asks for a cross-language identity rule, and Go
   and Rust use generics everywhere. This blocks the 1.0 format.
@@ -470,3 +585,7 @@ adapter states the versions it supports and degrades with a diagnostic outside t
 - **Transformer order.** Whether any existing extension depends on running between two core transformers.
 - **Pack trust.** A pack holds no code, but one from a dependency can still change a document. Should the
   build list the packs it applied?
+- **Naming a scenario.** Test names differ between runners, and data providers add more. It has to be stable
+  across runs and readable in a report.
+- **Query shapes across databases.** Whether to normalise with a real SQL parser or a tokeniser, and what to
+  do with SQL neither understands.
