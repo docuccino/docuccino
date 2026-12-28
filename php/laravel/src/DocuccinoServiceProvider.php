@@ -96,6 +96,7 @@ use Docuccino\Laravel\Support\MiddlewareClasses;
 use Docuccino\Laravel\Support\RouteAuthentication;
 use Docuccino\Laravel\Versioning\Scaffold\ChangeStub;
 use Docuccino\Laravel\Versioning\VersionChangeCollector;
+use Docuccino\Laravel\Versioning\VersionChangeSource;
 use Docuccino\Laravel\Watch\ArtisanBuildRunner;
 use Docuccino\Laravel\Watch\BuildRunner;
 use Docuccino\Laravel\Watch\BuildToken;
@@ -358,6 +359,7 @@ final class DocuccinoServiceProvider extends PackageServiceProvider
             ->needs('$basePath')
             ->give(fn (): string => $this->app->basePath());
 
+        $this->app->bind(VersionChangeSource::class, VersionChangeCollector::class);
         $this->app->when(VersionChangeCollector::class)
             ->needs('$basePath')
             ->give(fn (): string => $this->app->basePath());

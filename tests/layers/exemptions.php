@@ -173,21 +173,8 @@ return [
     'Docuccino\Laravel\Integrations\Validation\Transformers\RegexRuleTransformer' => [
         'Docuccino\Core\Support\PortablePattern',
     ],
-    'Docuccino\Laravel\Links\ResponseLinkAssembly' => [
-        'Docuccino\Laravel\Links\ResponseLinkFacts',
-        'Docuccino\Laravel\Versioning\VersionChangeCollector',
-    ],
     'Docuccino\Laravel\Support\IgnoredResponses' => [
         'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
-    'Docuccino\Laravel\Versioning\ApiVersionTransformer' => [
-        'Docuccino\Laravel\Versioning\VersionChangeCollector',
-    ],
-    'Docuccino\Laravel\Versioning\ParameterRenameEdit' => [
-        'Docuccino\Laravel\Versioning\VersionChangeCollector',
-    ],
-    'Docuccino\Laravel\Versioning\RenameEdit' => [
-        'Docuccino\Laravel\Versioning\VersionChangeCollector',
     ],
     'Docuccino\Laravel\Versioning\SchemaFacet' => [
         'Docuccino\Core\Extensions\Schema\SchemaIdentity',

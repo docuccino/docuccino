@@ -35,7 +35,7 @@ use Docuccino\Core\Support\Glob;
 final readonly class ApiVersionTransformer implements DocumentTransformer
 {
     public function __construct(
-        private VersionChangeCollector $changes,
+        private VersionChangeSource $changes,
         private ApiVersionHeader $header,
         private IdentityGenerator $identity = new IdentityGenerator,
     ) {}
