@@ -1,0 +1,274 @@
+{
+  "facts": "0.1",
+  "adapter": {
+    "name": "docuccino/laravel-go",
+    "version": "0.0.0",
+    "language": "go",
+    "framework": "laravel"
+  },
+  "packages": {
+    "go.laravel.com": "0.7.0",
+    "github.com/spatie/laravel-query-builder-go": "0.1.3"
+  },
+  "types": {
+    "app/models/Post": {
+      "identity": "go:app/models/Post",
+      "name": "Post",
+      "namespace": [
+        "app",
+        "models"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int",
+            "format": "int64"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "title",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "body",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required",
+          "nullable": true
+        }
+      ],
+      "source": {
+        "file": "models/post.go"
+      }
+    },
+    "app/handlers/posts/StorePost": {
+      "identity": "go:app/handlers/posts/StorePost",
+      "name": "StorePost",
+      "namespace": [
+        "app",
+        "handlers",
+        "posts"
+      ],
+      "view": "request",
+      "fields": [
+        {
+          "name": "title",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required",
+          "constraints": [
+            {
+              "is": "minLength",
+              "value": 1
+            },
+            {
+              "is": "maxLength",
+              "value": 255
+            }
+          ],
+          "blankAsNull": true
+        },
+        {
+          "name": "body",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required",
+          "constraints": [
+            {
+              "is": "minLength",
+              "value": 1
+            }
+          ],
+          "blankAsNull": true
+        }
+      ],
+      "source": {
+        "file": "handlers/posts/posts.go"
+      }
+    },
+    "go.laravel.com/web/ValidationErrors": {
+      "identity": "go:go.laravel.com/web/ValidationErrors",
+      "name": "ValidationErrors",
+      "namespace": [
+        "go.laravel.com",
+        "web"
+      ],
+      "fields": [
+        {
+          "name": "message",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "errors",
+          "type": {
+            "kind": "map",
+            "key": {
+              "kind": "scalar",
+              "scalar": "string"
+            },
+            "value": {
+              "kind": "list",
+              "items": {
+                "kind": "scalar",
+                "scalar": "string"
+              }
+            }
+          },
+          "presence": "required"
+        }
+      ]
+    }
+  },
+  "operations": [
+    {
+      "method": "GET",
+      "path": "/api/posts",
+      "handler": "app/handlers/posts.Index",
+      "source": {
+        "file": "handlers/posts/posts.go",
+        "symbol": "app/handlers/posts.Index"
+      },
+      "dependencies": [
+        "handlers/posts/posts.go",
+        "models/post.go"
+      ],
+      "facts": [
+        {
+          "fact": "query.filters",
+          "affects": "query",
+          "producer": "integration:query-builder",
+          "layer": "integration",
+          "name": "filter",
+          "closed": true,
+          "members": [
+            {
+              "name": "title",
+              "match": "partial",
+              "type": {
+                "kind": "scalar",
+                "scalar": "string"
+              },
+              "delimiter": ","
+            }
+          ],
+          "source": {
+            "file": "handlers/posts/posts.go",
+            "symbol": "app/handlers/posts.Index"
+          }
+        },
+        {
+          "fact": "query.list",
+          "affects": "query",
+          "producer": "integration:query-builder",
+          "layer": "integration",
+          "name": "sort",
+          "delimiter": ",",
+          "values": [
+            "title",
+            "-title"
+          ],
+          "closed": true,
+          "source": {
+            "file": "handlers/posts/posts.go",
+            "symbol": "app/handlers/posts.Index"
+          }
+        },
+        {
+          "fact": "error",
+          "affects": "response:400",
+          "producer": "integration:query-builder",
+          "layer": "integration",
+          "status": 400,
+          "component": "InvalidQuery",
+          "description": "A filter or sort that is not allowed."
+        },
+        {
+          "fact": "response",
+          "affects": "response:200",
+          "producer": "inference",
+          "layer": "inference",
+          "status": 200,
+          "mediaType": "application/json",
+          "type": {
+            "kind": "list",
+            "items": {
+              "kind": "ref",
+              "type": "app/models/Post"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/posts",
+      "handler": "app/handlers/posts.Store",
+      "source": {
+        "file": "handlers/posts/posts.go",
+        "symbol": "app/handlers/posts.Store"
+      },
+      "dependencies": [
+        "handlers/posts/posts.go",
+        "models/post.go"
+      ],
+      "facts": [
+        {
+          "fact": "body",
+          "affects": "body",
+          "producer": "integration:validation",
+          "layer": "integration",
+          "type": {
+            "kind": "ref",
+            "type": "app/handlers/posts/StorePost"
+          },
+          "mediaTypes": [
+            "application/json"
+          ]
+        },
+        {
+          "fact": "response",
+          "affects": "response:201",
+          "producer": "inference",
+          "layer": "inference",
+          "status": 201,
+          "mediaType": "application/json",
+          "type": {
+            "kind": "ref",
+            "type": "app/models/Post"
+          }
+        },
+        {
+          "fact": "error",
+          "affects": "response:422",
+          "producer": "integration:framework-errors",
+          "layer": "integration",
+          "status": 422,
+          "mediaType": "application/json",
+          "type": {
+            "kind": "ref",
+            "type": "go.laravel.com/web/ValidationErrors"
+          },
+          "component": "ValidationFailed"
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}
