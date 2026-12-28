@@ -467,23 +467,40 @@ spread of a first request, and most tests make only one. A shared CI runner will
 
 ### What is recorded
 
+Schema: [`performance.schema.json`](./multi-language/performance.schema.json). A complete file, for a request
+with an N+1: [`performance.json`](./multi-language/examples/performance.json). One request within it, shortened:
+
 ```json
 {
-  "operation": "op:v1:…",
+  "operation": "op:v1:0123456789abcdef",
   "status": 200,
   "scenario": "Tests\\Feature\\PostsTest::lists posts#1",
-  "environment": { "class": "sha256:…", "runtime": "php 8.5", "database": "sqlite 3", "instrumented": false },
   "data": { "class": "sha256:…", "rows": { "posts": 20, "users": 20 } },
-  "queries": {
-    "count": 21,
-    "shapes": [
-      { "sql": "select * from users where id = ?", "count": 20, "source": { "file": "app/Http/Controllers/PostController.php", "line": 42 } }
-    ]
-  },
-  "time": { "samples": 1, "warm": false, "totalMs": 12.4, "databaseMs": 0.3, "externalMs": 0, "cpuMs": 9.9 }
+  "queries": [
+    {
+      "sql": "select * from users where id = ? limit 1",
+      "tables": ["users"],
+      "count": 20,
+      "time": 7100,
+      "source": { "file": "app/Http/Controllers/PostController.php", "line": 44 }
+    }
+  ],
+  "iterations": [
+    { "warm": true, "time": { "total": 14100, "layers": { "application": 6100, "database": 8000, "external": 0 } } }
+  ]
 }
 ```
 
+**This format is the part to settle first**, because an observation nobody recorded cannot be recovered later.
+Everything built on it can wait. So it holds raw observations: every iteration, and no average, threshold
+or verdict. Those belong to whatever reads it, and can change without a new format.
+
+- **Times are whole microseconds**, so no two languages can print one differently.
+- **Layers are exclusive and sum to the total.** That is what makes "the slowdown is in the database" a
+  subtraction. `application` is what no other layer claimed. A new layer, such as `cache`, takes its time
+  out of `application`, so runs are compared by layer only where they measured the same ones.
+- **An unknown member is ignored**, so optional detail such as a query plan can be added later. A plan
+  repeats literal values from the query, so it would need the same redaction as the SQL.
 - **A scenario is compared only with itself**: the test, plus which request within it. A new test that
   loads more data is a new scenario, not a regression.
 - **Only like is compared with like**, decided by the two classes below.
@@ -493,8 +510,9 @@ spread of a first request, and most tests make only one. A shared CI runner will
   values, no request or response bodies, and paths relative to the project.
 - **"Time in your code" is the remainder** after database and outgoing HTTP time, so it includes the
   framework. Go and Rust can run queries at once, so database time is time with *any* query running,
-  not a sum.
-- **Timing under a coverage driver or debugger is dropped**, since it measures the tool. Counts are kept.
+  not a sum. A query's own `time` can therefore add up to more than its layer.
+- **Timing under a coverage driver or debugger is dropped**, since it measures the tool. Counts are kept, and
+  the schema refuses the times.
 
 ### N+1
 
@@ -528,7 +546,8 @@ All of these have to hold:
 2. The samples are warm. First requests above differed by about 2x with no change of code, warm ones by
    about 10%.
 3. The change is large both ways: at least 2x, **and** at least 50 ms. A ratio alone would flag 1 ms
-   becoming 2 ms. Both numbers are starting guesses, to be set from real projects.
+   becoming 2 ms. Both are settings with those defaults, to be corrected from real projects. They belong to
+   whatever compares two runs, and are not written into the evidence.
 4. It repeats. The best confirmation runs the old and new code alternately on one machine, which needs no
    class to match because everything else is shared.
 

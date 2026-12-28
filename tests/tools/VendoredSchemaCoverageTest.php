@@ -53,7 +53,7 @@ function schemaPinOwed(string $declaredId): string
         // would have read as somebody else's schema, in a bucket asserted to be empty.
         str_starts_with($declaredId, 'https://spec.docuccino.app/uir/') => 'uir',
         // Exact, so a new draft is a decision: it owes `DraftSchemaTest` a row.
-        in_array($declaredId, ['urn:docuccino:draft:facts', 'urn:docuccino:draft:pack'], true) => 'draft',
+        in_array($declaredId, ['urn:docuccino:draft:facts', 'urn:docuccino:draft:pack', 'urn:docuccino:draft:performance'], true) => 'draft',
         default => 'unpinned',
     };
 }
@@ -86,7 +86,7 @@ it('leaves no schema in the tree outside a pin', function (): void {
         ->and(count($buckets['postman']))->toBeGreaterThanOrEqual(1)
         ->and(count($buckets['arazzo']))->toBeGreaterThanOrEqual(2)
         ->and(count($buckets['uir']))->toBeGreaterThanOrEqual(12)
-        ->and(count($buckets['draft']))->toBe(2)
+        ->and(count($buckets['draft']))->toBe(3)
         ->and(count($documents))->toBe(array_sum(array_map(count(...), $buckets)));
 });
 

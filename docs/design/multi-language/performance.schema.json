@@ -1,0 +1,338 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:docuccino:draft:performance",
+  "title": "Docuccino performance evidence (DRAFT 0.1, unpublished)",
+  "description": "What a test run measured. Raw observations only: no averages, thresholds or verdicts, so a later reader can compute any of them. Times are whole microseconds.",
+  "type": "object",
+  "required": [
+    "evidence",
+    "kind",
+    "producer",
+    "document",
+    "environment",
+    "scenarios"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "evidence": {
+      "const": "0.1"
+    },
+    "kind": {
+      "const": "performance"
+    },
+    "producer": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "language"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        }
+      }
+    },
+    "document": {
+      "description": "The document id the operations belong to.",
+      "type": "string",
+      "pattern": "^doc:"
+    },
+    "environment": {
+      "type": "object",
+      "required": [
+        "class",
+        "runtime",
+        "cpu",
+        "connections",
+        "instrumented"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "$ref": "#/$defs/class"
+        },
+        "runtime": {
+          "type": "object",
+          "required": [
+            "name",
+            "version"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "cpu": {
+          "type": "object",
+          "required": [
+            "model",
+            "cores"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "model": {
+              "type": "string"
+            },
+            "cores": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "connections": {
+          "description": "Database connection name => what it talks to.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "engine",
+              "version"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "engine": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "instrumented": {
+          "description": "A coverage driver or debugger was active. Counts hold; times do not, and are left out.",
+          "type": "boolean"
+        }
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/scenario"
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "environment": {
+        "properties": {
+          "instrumented": {
+            "const": true
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "scenarios": {
+        "items": {
+          "properties": {
+            "iterations": {
+              "items": {
+                "not": {
+                  "required": [
+                    "time"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "class": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "file"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "^[^/]"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "symbol": {
+          "type": "string"
+        }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "required": [
+        "operation",
+        "status",
+        "scenario",
+        "data",
+        "queries",
+        "iterations"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "type": "string",
+          "pattern": "^op:v[0-9]+:[0-9a-z]{16}$"
+        },
+        "status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "scenario": {
+          "description": "The test, and which request within it. Compared only with itself.",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "class",
+            "rows"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "class": {
+              "$ref": "#/$defs/class"
+            },
+            "rows": {
+              "description": "Table => rows it held, for the tables the request read.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "queries": {
+          "description": "One entry per query shape and call site. Their counts sum to the request's query count.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/query"
+          }
+        },
+        "iterations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "warm"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "warm": {
+                "type": "boolean"
+              },
+              "time": {
+                "type": "object",
+                "required": [
+                  "total",
+                  "layers"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "layers": {
+                    "description": "Exclusive time per layer. They sum to `total`; `application` is whatever no other layer claimed.",
+                    "type": "object",
+                    "required": [
+                      "application",
+                      "database"
+                    ],
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "cpu": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "peakMemoryBytes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "query": {
+      "type": "object",
+      "required": [
+        "shape",
+        "sql",
+        "kind",
+        "connection",
+        "count"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "shape": {
+          "description": "Hash of `sql`.",
+          "$ref": "#/$defs/class"
+        },
+        "sql": {
+          "description": "Every literal replaced by a placeholder and IN lists collapsed. Never a bound value.",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "read",
+            "write",
+            "other"
+          ]
+        },
+        "connection": {
+          "type": "string"
+        },
+        "tables": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "time": {
+          "description": "All runs of this shape in one iteration, for the iteration nearest the median.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    }
+  }
+}
