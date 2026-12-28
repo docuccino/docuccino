@@ -25,8 +25,9 @@ use Docuccino\Core\Tests\Support\PostmanSchema;
  *
  * So the guards are asserted against the DOMAIN rather than against each other. The rule is stated
  * here independently — a JSON Schema document in this repository is a vendored third-party schema,
- * which owes both pins, or it is our own UIR schema, which owes a byte-drift guard, and there is no
- * third kind — instead of asking any of those files which schemas it happened to pick up.
+ * which owes both pins, or it is our own UIR schema, which owes a byte-drift guard, or it is an
+ * unpublished draft beside a design document, which `DraftSchemaTest` holds to its examples — instead
+ * of asking any of those files which schemas it happened to pick up.
  *
  * Note the two spellings the rule needs, which are not a nicety: OUR schema is matched by prefix,
  * because every version of it owes the same pin and that pin reads the directory. A third-party one is
@@ -51,6 +52,8 @@ function schemaPinOwed(string $declaredId): string
         // the hand-maintained full set this file exists to argue against — the second UIR version
         // would have read as somebody else's schema, in a bucket asserted to be empty.
         str_starts_with($declaredId, 'https://spec.docuccino.app/uir/') => 'uir',
+        // Exact, so a new draft is a decision: it owes `DraftSchemaTest` a row.
+        in_array($declaredId, ['urn:docuccino:draft:facts', 'urn:docuccino:draft:pack', 'urn:docuccino:draft:performance'], true) => 'draft',
         default => 'unpinned',
     };
 }
@@ -67,7 +70,7 @@ function declaredSchemaId(string $path): string
 it('leaves no schema in the tree outside a pin', function (): void {
     $documents = schemaDocuments();
 
-    $buckets = ['openapi' => [], 'postman' => [], 'arazzo' => [], 'uir' => [], 'unpinned' => []];
+    $buckets = ['openapi' => [], 'postman' => [], 'arazzo' => [], 'uir' => [], 'draft' => [], 'unpinned' => []];
 
     foreach ($documents as $path) {
         $buckets[schemaPinOwed(declaredSchemaId($path))][] = $path;
@@ -83,6 +86,7 @@ it('leaves no schema in the tree outside a pin', function (): void {
         ->and(count($buckets['postman']))->toBeGreaterThanOrEqual(1)
         ->and(count($buckets['arazzo']))->toBeGreaterThanOrEqual(2)
         ->and(count($buckets['uir']))->toBeGreaterThanOrEqual(12)
+        ->and(count($buckets['draft']))->toBe(3)
         ->and(count($documents))->toBe(array_sum(array_map(count(...), $buckets)));
 });
 
@@ -110,7 +114,9 @@ it('calls a schema that owes a pin and has none unpinned', function (): void {
         // And every FILE of a version, not just the one named `schema.json`: the family is two files
         // from 2.0 on, and the drift guard reads the directory rather than a filename.
         ->and(schemaPinOwed('https://spec.docuccino.app/uir/2.0/extension.schema.json'))->toBe('uir')
+        ->and(schemaPinOwed('urn:docuccino:draft:facts'))->toBe('draft')
         // The shapes that have to fail.
+        ->and(schemaPinOwed('urn:docuccino:draft:other'))->toBe('unpinned')
         ->and(schemaPinOwed('https://schema.getpostman.com/json/collection/v2.0.0/'))->toBe('unpinned')
         ->and(schemaPinOwed('https://asyncapi.com/definitions/3.0.0/asyncapi.json'))->toBe('unpinned')
         // A host one character away from ours is somebody else's.

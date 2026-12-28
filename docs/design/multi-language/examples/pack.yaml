@@ -1,0 +1,38 @@
+# A pack: what some native names mean, as data. Draft format, nothing reads this yet.
+pack: 1
+name: acme-api-kit
+when: { package: acme/api-kit, from: '2.0', below: '3.0' }
+
+constraints:
+  'Acme\ApiKit\Rules\Iban':
+    schema: { type: string, pattern: '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$' }
+    description: 'An IBAN without spaces.'
+  'Acme\ApiKit\Rules\Words':
+    # The whole value is replaced, so the number stays a number.
+    schema: { type: string, maxLength: { $arg: max } }
+
+types:
+  'Acme\ApiKit\Money':
+    schema:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { type: integer, description: 'In the smallest unit of the currency.' }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+
+errors:
+  'Acme\ApiKit\QuotaExceeded':
+    status: 429
+    component: QuotaExceeded
+    description: 'The monthly quota is used up.'
+
+middleware:
+  'Acme\ApiKit\RequireIdempotencyKey':
+    parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        description: 'Repeat a request safely by sending the same key.'
+        schema: { type: string, format: uuid }
+    responses:
+      - { status: 409, component: IdempotencyConflict, description: 'The key was used for a different request.' }

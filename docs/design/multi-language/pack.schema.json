@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:docuccino:draft:pack",
+  "title": "Docuccino pack (DRAFT 1, unpublished)",
+  "description": "Data that teaches the core what a native name means. YAML or JSON; no code and no expressions.",
+  "type": "object",
+  "required": ["pack", "name"],
+  "additionalProperties": false,
+  "properties": {
+    "pack": { "const": 1 },
+    "name": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" },
+    "when": {
+      "type": "object",
+      "required": ["package"],
+      "additionalProperties": false,
+      "properties": { "package": { "type": "string" }, "from": { "type": "string" }, "below": { "type": "string" } }
+    },
+    "constraints": { "type": "object", "additionalProperties": { "$ref": "#/$defs/schemaEntry" } },
+    "types": { "type": "object", "additionalProperties": { "$ref": "#/$defs/schemaEntry" } },
+    "errors": { "type": "object", "additionalProperties": { "$ref": "#/$defs/response" } },
+    "middleware": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "parameters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["in", "name", "schema"],
+              "additionalProperties": false,
+              "properties": { "in": { "enum": ["query", "header", "cookie"] }, "name": { "type": "string" }, "required": { "type": "boolean" }, "description": { "type": "string" }, "schema": { "type": "object" } }
+            }
+          },
+          "responses": { "type": "array", "items": { "$ref": "#/$defs/response" } },
+          "security": { "type": "array", "items": { "type": "object" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "schemaEntry": {
+      "type": "object",
+      "required": ["schema"],
+      "additionalProperties": false,
+      "properties": { "schema": { "type": "object" }, "description": { "type": "string" } }
+    },
+    "response": {
+      "type": "object",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": { "status": { "type": "integer", "minimum": 100, "maximum": 599 }, "component": { "type": "string" }, "description": { "type": "string" }, "mediaType": { "type": "string" }, "schema": { "type": "object" } }
+    }
+  }
+}

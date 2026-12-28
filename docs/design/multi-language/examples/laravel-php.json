@@ -1,0 +1,285 @@
+{
+  "facts": "0.1",
+  "adapter": {
+    "name": "docuccino/laravel",
+    "version": "0.0.0",
+    "language": "php",
+    "framework": "laravel"
+  },
+  "packages": {
+    "laravel/framework": "13.0.0",
+    "spatie/laravel-query-builder": "7.0.0",
+    "acme/api-kit": "2.1.0"
+  },
+  "types": {
+    "App\\Models\\Post": {
+      "identity": "App\\Models\\Post",
+      "name": "Post",
+      "namespace": [
+        "App",
+        "Models"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "title",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "body",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required",
+          "nullable": true
+        }
+      ],
+      "source": {
+        "file": "app/Models/Post.php"
+      }
+    },
+    "App\\Http\\Requests\\StorePostRequest": {
+      "identity": "App\\Http\\Requests\\StorePostRequest",
+      "name": "StorePostRequest",
+      "namespace": [
+        "App",
+        "Http",
+        "Requests"
+      ],
+      "view": "request",
+      "fields": [
+        {
+          "name": "title",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required",
+          "constraints": [
+            {
+              "is": "minLength",
+              "value": 1
+            },
+            {
+              "is": "maxLength",
+              "value": 255
+            }
+          ],
+          "blankAsNull": true
+        },
+        {
+          "name": "body",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required",
+          "constraints": [
+            {
+              "is": "minLength",
+              "value": 1
+            }
+          ],
+          "blankAsNull": true
+        }
+      ],
+      "source": {
+        "file": "app/Http/Requests/StorePostRequest.php"
+      }
+    },
+    "Illuminate\\Validation\\ValidationException": {
+      "identity": "Illuminate\\Validation\\ValidationException",
+      "name": "ValidationException",
+      "namespace": [
+        "Illuminate",
+        "Validation"
+      ],
+      "fields": [
+        {
+          "name": "message",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "errors",
+          "type": {
+            "kind": "map",
+            "key": {
+              "kind": "scalar",
+              "scalar": "string"
+            },
+            "value": {
+              "kind": "list",
+              "items": {
+                "kind": "scalar",
+                "scalar": "string"
+              }
+            }
+          },
+          "presence": "required"
+        }
+      ]
+    }
+  },
+  "operations": [
+    {
+      "method": "GET",
+      "path": "/api/posts",
+      "handler": "App\\Http\\Controllers\\PostController::index",
+      "source": {
+        "file": "app/Http/Controllers/PostController.php",
+        "symbol": "App\\Http\\Controllers\\PostController::index"
+      },
+      "dependencies": [
+        "app/Http/Controllers/PostController.php",
+        "app/Models/Post.php"
+      ],
+      "facts": [
+        {
+          "fact": "query.filters",
+          "affects": "query",
+          "producer": "integration:query-builder",
+          "layer": "integration",
+          "name": "filter",
+          "closed": true,
+          "members": [
+            {
+              "name": "title",
+              "match": "partial",
+              "type": {
+                "kind": "scalar",
+                "scalar": "string"
+              },
+              "delimiter": ","
+            }
+          ],
+          "source": {
+            "file": "app/Http/Controllers/PostController.php",
+            "symbol": "App\\Http\\Controllers\\PostController::index"
+          }
+        },
+        {
+          "fact": "query.list",
+          "affects": "query",
+          "producer": "integration:query-builder",
+          "layer": "integration",
+          "name": "sort",
+          "delimiter": ",",
+          "values": [
+            "title",
+            "-title"
+          ],
+          "closed": true,
+          "source": {
+            "file": "app/Http/Controllers/PostController.php",
+            "symbol": "App\\Http\\Controllers\\PostController::index"
+          }
+        },
+        {
+          "fact": "error",
+          "affects": "response:400",
+          "producer": "integration:query-builder",
+          "layer": "integration",
+          "status": 400,
+          "component": "InvalidQuery",
+          "description": "A filter or sort that is not allowed."
+        },
+        {
+          "fact": "response",
+          "affects": "response:200",
+          "producer": "inference",
+          "layer": "inference",
+          "status": 200,
+          "mediaType": "application/json",
+          "type": {
+            "kind": "list",
+            "items": {
+              "kind": "ref",
+              "type": "App\\Models\\Post"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/posts",
+      "handler": "App\\Http\\Controllers\\PostController::store",
+      "source": {
+        "file": "app/Http/Controllers/PostController.php",
+        "symbol": "App\\Http\\Controllers\\PostController::store"
+      },
+      "dependencies": [
+        "app/Http/Controllers/PostController.php",
+        "app/Http/Requests/StorePostRequest.php",
+        "app/Models/Post.php"
+      ],
+      "facts": [
+        {
+          "fact": "body",
+          "affects": "body",
+          "producer": "integration:form-request",
+          "layer": "integration",
+          "type": {
+            "kind": "ref",
+            "type": "App\\Http\\Requests\\StorePostRequest"
+          },
+          "mediaTypes": [
+            "application/json"
+          ]
+        },
+        {
+          "fact": "response",
+          "affects": "response:201",
+          "producer": "inference",
+          "layer": "inference",
+          "status": 201,
+          "mediaType": "application/json",
+          "type": {
+            "kind": "ref",
+            "type": "App\\Models\\Post"
+          }
+        },
+        {
+          "fact": "error",
+          "affects": "response:422",
+          "producer": "integration:framework-errors",
+          "layer": "integration",
+          "status": 422,
+          "mediaType": "application/json",
+          "type": {
+            "kind": "ref",
+            "type": "Illuminate\\Validation\\ValidationException"
+          },
+          "component": "ValidationFailed"
+        },
+        {
+          "fact": "native",
+          "affects": "operation",
+          "producer": "integration:middleware",
+          "layer": "integration",
+          "native": {
+            "kind": "middleware",
+            "id": "Acme\\ApiKit\\RequireIdempotencyKey"
+          }
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

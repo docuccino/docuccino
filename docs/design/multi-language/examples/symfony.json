@@ -1,0 +1,283 @@
+{
+  "facts": "0.1",
+  "adapter": {
+    "name": "docuccino/symfony",
+    "version": "0.0.0",
+    "language": "php",
+    "framework": "symfony"
+  },
+  "packages": {
+    "symfony/framework-bundle": "8.0.0"
+  },
+  "types": {
+    "App\\Entity\\Post": {
+      "identity": "App\\Entity\\Post",
+      "name": "Post",
+      "namespace": [
+        "App",
+        "Entity"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "title",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "body",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required",
+          "nullable": true
+        }
+      ],
+      "source": {
+        "file": "src/Entity/Post.php"
+      }
+    },
+    "App\\Dto\\StorePost": {
+      "identity": "App\\Dto\\StorePost",
+      "name": "StorePost",
+      "namespace": [
+        "App",
+        "Dto"
+      ],
+      "view": "request",
+      "fields": [
+        {
+          "name": "title",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required",
+          "constraints": [
+            {
+              "is": "minLength",
+              "value": 1
+            },
+            {
+              "is": "maxLength",
+              "value": 255
+            }
+          ]
+        },
+        {
+          "name": "body",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required",
+          "constraints": [
+            {
+              "is": "minLength",
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "file": "src/Dto/StorePost.php"
+      }
+    },
+    "Symfony\\Component\\Validator\\Exception\\ValidationFailedException": {
+      "identity": "Symfony\\Component\\Validator\\Exception\\ValidationFailedException",
+      "name": "ValidationFailedException",
+      "namespace": [
+        "Symfony",
+        "Component",
+        "Validator",
+        "Exception"
+      ],
+      "fields": [
+        {
+          "name": "type",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "title",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "status",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "detail",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "violations",
+          "type": {
+            "kind": "list",
+            "items": {
+              "kind": "object",
+              "fields": [
+                {
+                  "name": "propertyPath",
+                  "type": {
+                    "kind": "scalar",
+                    "scalar": "string"
+                  },
+                  "presence": "required"
+                },
+                {
+                  "name": "title",
+                  "type": {
+                    "kind": "scalar",
+                    "scalar": "string"
+                  },
+                  "presence": "required"
+                }
+              ]
+            }
+          },
+          "presence": "required"
+        }
+      ]
+    }
+  },
+  "operations": [
+    {
+      "method": "GET",
+      "path": "/api/posts",
+      "handler": "App\\Controller\\PostController::index",
+      "source": {
+        "file": "src/Controller/PostController.php",
+        "symbol": "App\\Controller\\PostController::index"
+      },
+      "dependencies": [
+        "src/Controller/PostController.php",
+        "src/Entity/Post.php"
+      ],
+      "facts": [
+        {
+          "fact": "parameter",
+          "affects": "query",
+          "producer": "attribute",
+          "layer": "attribute",
+          "name": "sort",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "optional",
+          "constraints": [
+            {
+              "is": "oneOf",
+              "values": [
+                "title",
+                "-title"
+              ],
+              "closed": true
+            }
+          ],
+          "source": {
+            "file": "src/Controller/PostController.php",
+            "symbol": "App\\Controller\\PostController::index"
+          }
+        },
+        {
+          "fact": "response",
+          "affects": "response:200",
+          "producer": "inference",
+          "layer": "inference",
+          "status": 200,
+          "mediaType": "application/json",
+          "type": {
+            "kind": "list",
+            "items": {
+              "kind": "ref",
+              "type": "App\\Entity\\Post"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/posts",
+      "handler": "App\\Controller\\PostController::store",
+      "source": {
+        "file": "src/Controller/PostController.php",
+        "symbol": "App\\Controller\\PostController::store"
+      },
+      "dependencies": [
+        "src/Controller/PostController.php",
+        "src/Dto/StorePost.php",
+        "src/Entity/Post.php"
+      ],
+      "facts": [
+        {
+          "fact": "body",
+          "affects": "body",
+          "producer": "attribute",
+          "layer": "attribute",
+          "type": {
+            "kind": "ref",
+            "type": "App\\Dto\\StorePost"
+          },
+          "mediaTypes": [
+            "application/json"
+          ]
+        },
+        {
+          "fact": "response",
+          "affects": "response:201",
+          "producer": "inference",
+          "layer": "inference",
+          "status": 201,
+          "mediaType": "application/json",
+          "type": {
+            "kind": "ref",
+            "type": "App\\Entity\\Post"
+          }
+        },
+        {
+          "fact": "error",
+          "affects": "response:422",
+          "producer": "integration:framework-errors",
+          "layer": "integration",
+          "status": 422,
+          "mediaType": "application/problem+json",
+          "type": {
+            "kind": "ref",
+            "type": "Symfony\\Component\\Validator\\Exception\\ValidationFailedException"
+          },
+          "component": "ValidationFailed"
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

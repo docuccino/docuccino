@@ -1,0 +1,653 @@
+# Design: Docuccino in more than one language
+
+Status: **proposed (2026-12-28), nothing here is built.** The schemas and examples in
+[`multi-language/`](./multi-language/) are drafts: unpublished, and read by no code. Where this
+disagrees with [`uir-and-extensions.md`](./uir-and-extensions.md), that document describes what ships.
+
+## 1. The decision
+
+Laravel now exists in Go and Rust as well as PHP, and Symfony is a likely fourth target. We want one
+core, a small package per framework, and no core release every time a package is supported.
+
+1. **The boundary is data.** An adapter reads an application and writes a versioned JSON **facts
+   bundle**. The core turns that into a document. Neither side calls the other's code.
+2. **Facts describe the API, not the package that produced it.** "`sort` accepts these values,
+   separated by commas", never "query-builder v7 has these sorts".
+3. **The core moves to Rust**, after the boundary has been proved using the PHP core we already have.
+4. **Every language keeps its own analyser.** PHP keeps PHPStan.
+5. **The core is extended with data first.** A YAML or JSON **pack** teaches it new names. Code is for
+   what data cannot say, and is written in the user's own language.
+
+## 2. What is shared today
+
+| Part | Where it is | Plan |
+|---|---|---|
+| Document in, document out: canonicalising, diff, emitters, lint, overlays, contract checks, reading | `php/core`, about 41k of 70k lines (23k without blank lines and comments) | Share |
+| Facts to document: rules to schema, parameters, component naming, error components | Mixed through `php/core` and `php/laravel` | Separate, then share |
+| Code to facts: types, docblocks, attributes, routes | `inference-phpstan` (about 19.6k lines), parts of `php/core`, most of `php/laravel` | One per language |
+
+The first row is close to separate already. With no Laravel booted, it emits the `worked-example`
+OpenAPI 3.1 golden byte for byte and diffs two documents. It still imports a few classes from the
+wrong side (`Draft\SchemaKeywords`, `Extensions\Schema\ComponentNames`, `DocumentTransformer`).
+
+The Query Builder integration shows where the middle row divides. `QueryBuilderParameters` turns
+recovered facts into parameters and reads no PHP. `QueryBuilderTraceVisitor` walks PHP syntax. The
+first can be shared; the second is what each language writes for itself.
+
+## 3. Layers
+
+```
+core (Rust)             facts → document → diff, emit, lint, check
+├── PHP toolkit         PHPStan engine, docblocks, attributes, reflection
+│   ├── Laravel         routes, form requests, Eloquent, Spatie packages
+│   └── Symfony         routes, constraints, serializer groups
+├── Go toolkit          go/packages and go/types analysis, doc comments
+│   └── Laravel Go
+└── Rust toolkit        type and macro analysis, doc comments
+    └── Laravel Rust
+```
+
+- The **core** knows HTTP, JSON Schema and OpenAPI. It names no language, framework or package.
+- A **toolkit** knows a language, and turns its types and comments into facts.
+- An **adapter** knows a framework and the packages around it. It should be the small part.
+
+Two things in the way of the PHP toolkit: `inference-phpstan` requires Larastan, which has to become a
+Laravel add-on before Symfony can use the engine, and `php/core` still names Laravel in a few places
+(`ResolvedExtensions::SHIPPED_PACKAGES`, `DiagnosticDocs`).
+
+## 4. The facts bundle
+
+Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
+
+| Member | Holds |
+|---|---|
+| `facts` | The format version |
+| `adapter` | Name, version, language, framework |
+| `packages` | Installed packages and their resolved versions |
+| `packs` | Packs the adapter found, inlined (§6) |
+| `types` | Every named type, as fields or enum cases |
+| `operations` | One entry per method and path, each with a list of facts |
+| `diagnostics` | What the adapter has to report itself |
+
+Document settings stay in `docuccino.yaml`, which the core reads directly.
+
+### Facts
+
+| Fact | Says |
+|---|---|
+| `parameter` | One path, query, header or cookie parameter |
+| `query.list` | A delimited list: sorts, includes, sparse fields |
+| `query.filters` | A group of named filters |
+| `body` | The request body and its media types |
+| `response`, `error` | A status, its body and media type |
+| `security` | Which schemes satisfy the operation |
+| `native` | "I saw this and could not translate it" (§6) |
+| `openapi` | A literal OpenAPI fragment, for anything no fact covers |
+
+Pagination is missing on purpose, see §13.
+
+### Rules
+
+- **Facts carry resolved values.** If an application renames `sort` to `order`, the adapter sends
+  `"name": "order"`. The core never knows there was a default.
+- **`packages` is not an input to the core's code.** Only a pack's `when` may read it. The day the core
+  contains "if Go", the boundary has failed.
+- **Value sets say whether they are complete.** `closed: true` is a promise that nothing else is
+  accepted, and only then does the core publish an `enum`. A partly read list is `closed: false`,
+  which publishes a string and a diagnostic.
+- **Expression choices stay in the core.** `query.filters` does not say whether to publish
+  `filter[status]` or one deepObject; `representation.filters` decides. That is why a fact is better
+  than an `openapi` fragment whenever one exists.
+- **Paths are relative to the project root.** The schema refuses a leading `/`.
+- **Every fact has a producer and a layer**, so today's precedence rules carry over unchanged.
+
+### When the two sides are different versions
+
+The schema is strict, because it is what adapters are tested against. The core is lenient:
+
+- **An unknown fact** is not applied, and the core reports it. `affects` says which part of the
+  operation it was about, so the core stops claiming certainty there. That is why `affects` is
+  required on every fact, known ones included.
+- **An unknown member of a known fact** is reported and ignored. So a member that would change what the
+  others mean may not be added: it has to be a new fact.
+- **An unknown major version** is refused.
+
+### What happens when a package differs between languages
+
+| Change | What we update |
+|---|---|
+| A renamed parameter or delimiter the adapter already reads from config | Nothing |
+| A changed default in one language's port | That adapter |
+| A feature one port lacks, such as `trashed` filters in the Rust Query Builder | Nothing. That adapter never sends it |
+| A new filter that fits an existing `match` | That adapter |
+| A new query syntax | That adapter sends `openapi`, and we consider a new fact |
+
+## 5. Identity
+
+Ids are what `diff` pairs on, so none of this may move an id an existing PHP document has published.
+
+- **Operations need no change.** Their id is built from the document, method and normalised path, plus
+  the host where there is one. No language is involved, so an application ported from PHP to Go should
+  pair operation by operation. "Prove the rewrite kept the contract" is a use case worth testing for.
+- **Named types** send `identity`, an opaque string the core hashes and never parses. PHP keeps the bare
+  class name it uses now. Other languages prefix theirs: `go:app/models/Post`,
+  `rust:app::models::Post`.
+- **`namespace` arrives already split**, because `ComponentNames` walks it to tell two `Post`s apart and
+  must not learn `\`, `/` and `::`.
+- **`view`** separates several wire shapes of one type. Today's `#request` suffix is one, and Symfony's
+  serializer groups need more. How a view maps onto that suffix must be settled without moving a PHP id.
+
+A type's id does change when an application changes language. `#[SchemaId]` is the existing answer, and
+every toolkit owes an equivalent.
+
+The seven layer names stay. `docblock` means the language's doc comments, and `attribute` means whatever
+the author wrote for a tool to read: PHP and Rust attributes, or Go struct tags and `//docuccino:`
+directives.
+
+## 6. Extending the core
+
+Four ways, simplest first. All but packs exist today.
+
+| | What it is | Use it to |
+|---|---|---|
+| **Config** | `docuccino.yaml` | Choose between things the core already does |
+| **Pack** (new) | YAML or JSON | Say what an unfamiliar rule, type, error or middleware means |
+| **Overlay** | OpenAPI Overlay files | Correct the finished document |
+| **Code** | An extension in the host language | Do anything needing logic or the application's own code |
+
+### Packs
+
+An adapter often recognises that something is there without knowing what it means: a custom rule, a money
+type, a middleware that requires a header. It sends that as a `native` item:
+
+```json
+{ "native": { "kind": "constraint", "id": "Acme\\ApiKit\\Rules\\Words", "args": { "max": 40 } } }
+```
+
+A pack supplies the meaning:
+
+```yaml
+pack: 1
+name: acme-api-kit
+when: { package: acme/api-kit, from: '2.0', below: '3.0' }
+
+constraints:
+  'Acme\ApiKit\Rules\Words':
+    schema: { type: string, maxLength: { $arg: max } }
+
+middleware:
+  'Acme\ApiKit\RequireIdempotencyKey':
+    parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema: { type: string, format: uuid }
+```
+
+Schema: [`pack.schema.json`](./multi-language/pack.schema.json). Fuller example:
+[`pack.yaml`](./multi-language/examples/pack.yaml).
+
+**Where packs come from.** A project lists its own in `docuccino.yaml` under a new `packs:` key. An
+installed package may ship one, which the adapter finds the way its ecosystem finds plugins, so
+supporting a package can need no configuration. An adapter can carry packs of its own. All of them
+travel inside the bundle, so the core opens no vendor directory.
+
+**Named slots, not arbitrary injection.** A pack fills one of four slots: `constraints`, `types`,
+`errors` or `middleware`. It cannot patch any path it likes, because overlays do that already, and a
+second way in would leave two features arguing over the same bytes.
+
+**No logic.** The only substitution is `{ $arg: name }`, which replaces a whole value and so keeps its
+type. There are no conditions, loops or string templates. Once a pack needs an `if`, it should be code;
+the alternative is inventing a programming language in YAML.
+
+**Precedence.**
+- A pack writes at the `integration` layer, as `integration:<pack name>`. Doc comments, attributes,
+  overlays and config still beat it.
+- For one native name, `project` beats `package`, which beats `adapter`.
+- Two packs of the same origin claiming one name is an error, and **neither** applies. Letting the first
+  win would make the document depend on load order.
+
+**When nothing matches**, or an `$arg` is missing, the item stays unresolved and the output widens:
+
+| Kind | Result | Diagnostic |
+|---|---|---|
+| `constraint` | The field keeps its type, without that restriction | Yes |
+| `type` | An unconstrained schema | Yes |
+| `error` | The status alone, where it is known | Yes |
+| `middleware` | Nothing | No |
+
+Middleware is silent because most of it has nothing to document, and a warning on every session
+middleware would teach people to ignore the channel.
+
+**Caching.** A pack's bytes and the resolved versions its `when` reads are part of the fragment key.
+
+**What a pack cannot do** is define a new kind of fact. An adapter author who can emit a new fact can
+already emit the facts or `openapi` fragment it would expand to.
+
+### Code extensions
+
+Extensions stay in the language of the application. Those that contribute to an operation run in the
+adapter, before the bundle is written, so they need nothing new.
+
+Document transformers are harder, because they run in the middle of assembly. The core therefore exposes
+two steps, and the adapter drives both:
+
+```
+adapter: analyse → bundle
+core:    assemble(bundle) → document
+adapter: run its own document transformers
+core:    finish(document) → lint, canonicalise, validate, emit
+```
+
+There are no callbacks across the boundary, so the same shape works for a subprocess, WebAssembly or a
+direct call. It does fix an order: core transformers before the host's, lints after both. Today they
+share one priority list, so moving across needs an audit of `#[ExtensionOrder]`.
+
+### Growing the core itself
+
+- A new fact needs **two adapters that want it**. Until then it is an `openapi` fragment.
+- It arrives with conformance cases, a stated `affects`, and a degraded reading.
+- An adapter's own integrations use the same facts and packs as a third party's.
+
+## 7. One API, four frameworks
+
+Each application below lists posts, with a sort, and creates one. The bundles are complete files:
+
+| Framework | Bundle |
+|---|---|
+| Laravel PHP | [`laravel-php.json`](./multi-language/examples/laravel-php.json) |
+| Laravel Go | [`laravel-go.json`](./multi-language/examples/laravel-go.json) |
+| Laravel Rust | [`laravel-rust.json`](./multi-language/examples/laravel-rust.json) |
+| Symfony | [`symfony.json`](./multi-language/examples/symfony.json) |
+
+They were written by hand to test the format. They validate against the draft schema, but no analyser
+produced them; package versions and the names of framework error types are illustrative. The code below
+follows each framework's documentation and has not been compiled.
+
+### Laravel PHP
+
+```php
+final class StorePostRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return ['title' => ['required', 'string', 'max:255'], 'body' => ['required', 'string']];
+    }
+}
+
+public function store(StorePostRequest $request): JsonResponse
+{
+    return response()->json(Post::create($request->validated()), 201);
+}
+```
+
+Everything here is recovered today. The work is writing it out as facts. `TypeEngine::trace()` hands
+visitors PHP syntax nodes, so it stays inside the PHP toolkit and never crosses the boundary.
+
+The bundle also carries a `native` middleware that the example pack resolves.
+
+### Laravel Go
+
+```go
+type StorePost struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
+}
+
+func (f *StorePost) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Title, rule.Required, rule.Max(255)),
+		rule.Field(&f.Body, rule.Required),
+	)
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[StorePost]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	// ...
+	return web.Created(post)
+}
+```
+
+- **Routes** can come from the running application. `route:list --json` already prints method, URI, name,
+  handler and middleware.
+- **Every handler has one signature**, `func(*web.Request) *web.Response`, so nothing about the request
+  or response is in its type. The analyser follows the body: the `T` in `r.Validate[T]()`, and the
+  argument given to `web.JSON` or `web.Created`. Go's own type checker answers what those are.
+- **Rules** are read from the `Rules` method's syntax. `Rule` is an interface with only a `Validate`
+  method, so a rule value cannot be asked what it means. A `Rules` method may also take the request and
+  branch on it, which has to widen.
+
+### Laravel Rust
+
+```rust
+#[laravel::input(fills = Post)]
+#[validate(authenticated)]
+pub struct StorePost {
+    #[validate(required, max_length(255))]
+    pub title: String,
+    #[validate(required)]
+    pub body: String,
+}
+
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    Valid(input): Valid<StorePost>,
+) -> laravel::Result<Created<Post>> {
+    let post = create!(Post { user: &user, ..input }).await?;
+
+    Ok(Created(post))
+}
+```
+
+- **The signature says nearly everything**: `Valid<StorePost>` is the body, `Authenticated<User>` the
+  security, `Created<Post>` a 201 with its type. Where a handler returns something opaque, the analyser
+  has to read its body as Go's does.
+- **Rules are attributes**, so they can be read without running anything.
+- **Resolving types is the hard part.** Rust has no runtime reflection and no stable compiler API.
+
+| Way to resolve types | For | Against |
+|---|---|---|
+| rust-analyzer's crates | Real name and type resolution, no change to the application | No stability promise |
+| rustdoc JSON | The compiler's own answer | Needs nightly, and sees signatures only |
+| A derive macro of ours | Stable and simple | Every type must be annotated, which fails "best out of the box" |
+| The framework's own validation schema | Already exists inside it | Hidden API, and covers input only |
+
+  Start with rust-analyzer's crates, pinned, and ask Laravel whether the validation schema could be
+  made public.
+- **The Query Builder port** returns its own error type. We found no HTTP status on it, so unlike the
+  other two this bundle claims no 400. Whether the framework supplies one needs checking.
+
+### Symfony
+
+```php
+final class StorePost
+{
+    public function __construct(
+        #[Assert\NotBlank] #[Assert\Length(max: 255)] public string $title,
+        #[Assert\NotBlank] public string $body,
+    ) {}
+}
+
+#[Route('/api/posts', methods: ['POST'])]
+public function store(#[MapRequestPayload] StorePost $post): JsonResponse
+```
+
+Symfony is here because three frameworks called Laravel share enough ideas to hide a mistake. Trying it
+on paper changed the format:
+
+- **Serializer groups** give one class several shapes, which is why types have a `view`.
+- **Security comes from voters and firewall rules**, so `security` is its own fact and middleware is
+  only ever a `native` item.
+- **Validation errors use a different body and media type**, so `error` carries both and the core
+  assumes neither.
+- **Blank strings are not turned into null** by default, so `blankAsNull` is set per field by the
+  adapter and never assumed.
+
+This has not been checked against a Symfony application. Do that before freezing 1.0.
+
+## 8. Why Rust
+
+| | For | Against |
+|---|---|---|
+| **Rust** | Native in Rust, WebAssembly inside Go without cgo, a binary for PHP, can run in a browser | A port, and PHP installs need a binary per platform |
+| **Go** | Simpler to write, easy binaries | Hard to embed in PHP or Rust |
+| **TypeScript** | Strong OpenAPI ecosystem | A JavaScript runtime in every install |
+| **PHP** | No port | Go and Rust users would ship a PHP runtime |
+
+What the port has to get right:
+
+- **Bytes.** Canonical JSON is a product feature. Number formatting, key order and empty objects must
+  match the PHP goldens exactly.
+- **Patterns.** Schema patterns are ECMAScript-flavoured and PHP checks them with PCRE. Rust's default
+  regex engine has no lookaround, so choose the engine deliberately.
+- **PHP's in-process uses.** The contract checker runs inside a test suite, once per request, and the
+  viewer runs inside a web request. Starting a process each time would be slow. They stay in PHP until
+  something measured says otherwise, held to the core by the conformance suite.
+
+## 9. PHPStan stays
+
+Rewriting the PHP analyser in Rust would discard about 19.6k lines of engine, and what PHPStan and
+Larastan know beneath it. PHP would still be needed: the build boots the application to find its real
+exception handlers. The core gains nothing from it either, since it only sees facts.
+
+The engine sits behind `TypeEngine`, so a Rust analyser could be tried later. `trace()` would need
+redesigning first.
+
+## 10. Conformance suite
+
+"Same behaviour in two languages" needs a test neither one owns.
+
+- **Core cases**: a bundle or document in, exact bytes and diagnostics out. Today's goldens are the start.
+- **Adapter cases**: a small application per framework, checked twice, on the bundle it produces and the
+  document that follows.
+- **Cross-language cases**: the same API in every framework, with an explicit list of where the documents
+  may differ. This is what catches two adapters reading one idea two ways.
+- **Pack cases**: each slot, a missing argument, a version out of range, a contested name.
+
+Fixtures use idiomatic framework code, as `docs/testing.md` already requires.
+
+## 11. Evidence from tests
+
+A document says what an API promises. **Evidence** says what a test run saw it do. The Laravel package
+already records two kinds, contract coverage and example responses. Every language should produce the
+same ones, and performance is a third.
+
+| Kind | Says |
+|---|---|
+| Coverage | This operation and status were exercised, and matched the contract |
+| Recordings | This is a real response, redacted |
+| Performance | This request ran these queries and took this long |
+
+Evidence never goes inside the document. It differs from run to run, and the document may not. It is a
+separate file, joined to the document by operation id, with the commit supplied by whoever uploads it.
+
+### Performance
+
+The question is "what did this change do to this endpoint?", asked of the tests people already have.
+**Counts and timings are different kinds of evidence and must not be treated alike.**
+
+One endpoint, written with and without an N+1, over 20 rows. 24 separate processes on a quiet laptop,
+with in-memory SQLite. Medians across processes, and for the warm rows of 15 requests in each:
+
+| | Queries | Total time |
+|---|---|---|
+| First request in the process | 2 in every run | 12.4 ms (11.5 to 24.8) |
+| Warm | 2 in every run | 0.33 ms |
+| Warm, with the N+1 | 21 in every run | 0.83 ms |
+
+The N+1 added 19 queries, exactly, every time. It added half a millisecond, which is far less than the
+spread of a first request, and most tests make only one. A shared CI runner will be noisier. So:
+
+- **Counts are compared exactly** and may fail a build.
+- **Timings are a trend.** A very large change may be flagged, under the conditions below. One slow run is
+  not a finding.
+
+### What is recorded
+
+Schema: [`performance.schema.json`](./multi-language/performance.schema.json). A complete file, for a request
+with an N+1: [`performance.json`](./multi-language/examples/performance.json). One request within it, shortened:
+
+```json
+{
+  "operation": "op:v1:0123456789abcdef",
+  "status": 200,
+  "scenario": "Tests\\Feature\\PostsTest::lists posts#1",
+  "data": { "class": "sha256:…", "rows": { "posts": 20, "users": 20 } },
+  "queries": [
+    {
+      "sql": "select * from users where id = ? limit 1",
+      "tables": ["users"],
+      "count": 20,
+      "time": 7100,
+      "source": { "file": "app/Http/Controllers/PostController.php", "line": 44 }
+    }
+  ],
+  "iterations": [
+    { "warm": true, "time": { "total": 14100, "layers": { "application": 6100, "database": 8000, "external": 0 } } }
+  ]
+}
+```
+
+**This format is the part to settle first**, because an observation nobody recorded cannot be recovered later.
+Everything built on it can wait. So it holds raw observations: every iteration, and no average, threshold
+or verdict. Those belong to whatever reads it, and can change without a new format.
+
+- **Times are whole microseconds**, so no two languages can print one differently.
+- **Layers are exclusive and sum to the total.** That is what makes "the slowdown is in the database" a
+  subtraction. `application` is what no other layer claimed. A new layer, such as `cache`, takes its time
+  out of `application`, so runs are compared by layer only where they measured the same ones.
+- **A reader ignores a member it does not know**, so optional detail can be added later.
+- **A scenario is compared only with itself**: the test, plus which request within it. A new test that
+  loads more data is a new scenario, not a regression.
+- **Only like is compared with like**, decided by the two classes below.
+- **Only the request is measured**, not the factories that set it up. Transaction statements are left
+  out, because test harnesses add their own.
+- **Queries are stored as shapes**: placeholders for every literal, and `IN` lists collapsed. No bound
+  values, no request or response bodies, and paths relative to the project.
+- **"Time in your code" is the remainder** after database and outgoing HTTP time, so it includes the
+  framework. Go and Rust can run queries at once, so database time is time with *any* query running,
+  not a sum. A query's own `time` can therefore add up to more than its layer.
+- **Timing under a coverage driver or debugger is dropped**, since it measures the tool. Counts are kept, and
+  the schema refuses the times.
+
+### N+1
+
+- **Suspected**: one query shape repeated from one line within one request.
+- **Confirmed**: the count grows when the data does, seen by running the same request over two sizes.
+
+Only the second is proof. The first is still worth reporting, because it names the line. Neither can see
+an N+1 in a test that creates one row, so silence is not a clean result and must not be shown as one.
+
+### Query plans, opt-in
+
+A plan says how the database would run a query, which is what an index suggestion needs. It is **off by
+default** and has a setting of its own: turning on performance evidence does not turn it on. A project can
+also record plans locally and leave them out of what it uploads.
+
+- **Reduced, not redacted.** A database's own plan output repeats values from the query, in conditions and
+  elsewhere. So it is never stored. The recorder copies only the members the schema names: the operation, table,
+  index, column names and estimated rows. Anything it cannot read becomes `other`.
+- **Plain `EXPLAIN`, never `EXPLAIN ANALYZE`**, which runs the query again. Reads only, once per query shape,
+  after the measured request so it adds nothing to the timing.
+- **Existing indexes come with it**, so nothing suggests an index that is already there.
+- **A plan over test data proves little.** With 20 rows a database will often read the whole table and be right
+  to, as in the example, where the index exists and goes unused. `statistics` says where the estimates came
+  from, and a plan marked `test` supports "worth checking", never "this will be faster".
+
+### Trustworthy timings
+
+An ordinary test gives one cold sample. A useful timing repeats the request after a warm-up, on the same
+kind of machine each time. That is a separate, opt-in run over chosen tests, starting with `GET`
+requests, since repeating a write changes the data. It suits a nightly job better than a pull request.
+
+### Comparing like with like
+
+| Class | Hashes | Leaves out, and why |
+|---|---|---|
+| `environment` | CPU model, core count, runtime and database versions | The machine's own identity: hosted CI supplies a new one each run, so it would never match |
+| `data` | Database structure, and row counts of the tables the request read | Row contents: factories invent names and emails, so it would never match |
+
+Rows are counted outside the measured request. The `data` class also explains a count: four more queries over
+the same data points at the code, and four more over more data may only mean the test changed.
+
+### Flagging a large timing change
+
+All of these have to hold:
+
+1. Both classes match, and neither run was instrumented.
+2. The samples are warm. First requests above differed by about 2x with no change of code, warm ones by
+   about 10%.
+3. The change is large both ways: at least 2x, **and** at least 50 ms. A ratio alone would flag 1 ms
+   becoming 2 ms. Both are settings with those defaults, to be corrected from real projects. They belong to
+   whatever compares two runs, and are not written into the evidence.
+4. It repeats. The best confirmation runs the old and new code alternately on one machine, which needs no
+   class to match because everything else is shared.
+
+The result is a warning. A project may choose to make it fail the build.
+
+### What each framework offers
+
+| | Hook | Call site |
+|---|---|---|
+| Laravel PHP | `DB::listen` | From a backtrace |
+| Laravel Go | `QueryListener`; SQL without values | Not supplied, needs a spike |
+| Laravel Rust | `db::listen`; SQL, elapsed, values withheld by default | `location` is supplied |
+| Symfony | Doctrine middleware | From a backtrace, unchecked |
+
+The Laravel package's `ContractObserver` sees an exchange once it is finished. Measuring needs a start as
+well, which is new.
+
+### Where the work happens
+
+Local tools answer questions about **this run**: its query counts, its suspected N+1s, and assertions
+against a number written in the test. Comparing builds, following trends and finding change points need
+**history**, which belongs to a service that stores it. The core defines the format and keeps no history.
+
+### Operation ids in telemetry
+
+Production traffic needs no recorder of ours. Laravel Go already exports OpenTelemetry traces. An
+adapter can add one opt-in attribute, the operation id, to whatever the application sends, which is
+enough to join real usage to a contract change.
+
+## 12. Plan
+
+Each step is useful if we stop after it.
+
+1. **Agree this document**, and check the bundle against a real Symfony application.
+2. **Divide `php/core`** along §2, inside PHP. Done when no golden moves and an architecture test holds
+   the line.
+3. **Produce and consume bundles in PHP.** Done when the workbench gives identical bytes through a bundle
+   and without one, warm and cold.
+4. **Add packs**, in PHP. They are useful to Laravel users immediately, whatever happens to the rest.
+5. **Spike Laravel Go** against the PHP core, internally: routes, validation, JSON responses, Query
+   Builder. Decide whether to continue.
+   Include a port check: the same API in PHP and Go, diffed (§5).
+6. **Port the core to Rust**, one stage at a time: read and diff, then canonicalise and emit, then lint,
+   then assembly. Each is done when it passes the suite.
+7. **Use it on a server first.** A service that only reads and diffs documents needs one platform's
+   binary and no extension hand-off, and can run both cores on the same input and compare them.
+8. **Release Laravel Go**, then **Laravel Rust**.
+9. **Move Laravel PHP onto the Rust core**, and retire the PHP copy where §8 allows.
+
+Go comes before Rust because its type checker is stable and its opaque handlers test the boundary
+hardest. Between steps 6 and 9 there are two cores and shared fixes land twice, which is the main reason
+not to start step 6 before step 5 has answered its question.
+
+Evidence (§11) does not depend on the port. Query counts and suspected N+1s can ship in Laravel PHP at
+any point, and doing so early tests the format before two more languages adopt it.
+
+**Two formats to publish**, beside the document schema: the changeset `diff` produces, and evidence. Both
+are read by tools we do not write.
+
+**Not in scope.** Generating client SDKs: the document is the input to tools that do that well. A
+telemetry pipeline of our own. Running an application's code anywhere but the developer's machine or CI.
+
+**Repositories.** Keep the monorepo, with `core/`, `php/`, `go/` and `rust/` at the top. `RELEASING.md`
+leaves `laravel` unprefixed because it "already says PHP", which is no longer true. Existing names stay;
+new ones say their language, as in `docuccino/laravel-go` and `docuccino/laravel-rust`.
+
+**Upstream churn.** Both frameworks were at 0.7.0 on 2026-12-26 and still making breaking changes. An
+adapter states the versions it supports and degrades with a diagnostic outside them.
+
+## 13. Open questions
+
+- **Generic types.** `uir-and-extensions.md` §12 already asks for a cross-language identity rule, and Go
+  and Rust use generics everywhere. This blocks the 1.0 format.
+- **Pagination.** Envelopes are generic types with framework-specific fields, so they wait on the above.
+  The choice is between a `query.page` fact with an adapter-written envelope, and a fact for both.
+- **Named constraints.** How many of Laravel's cross-field rules, such as `required_if`, deserve a neutral
+  name, and how many are only ever a `note`.
+- **Binary delivery for PHP.** Per-platform Composer packages or a verified download, and what happens on a
+  platform we do not build for.
+- **Transformer order.** Whether any existing extension depends on running between two core transformers.
+- **Pack trust.** A pack holds no code, but one from a dependency can still change a document. Should the
+  build list the packs it applied?
+- **Plans per database.** PostgreSQL, MySQL and SQLite describe plans differently. The reduced form is
+  unchecked against real output from any of them.
+- **Naming a scenario.** Test names differ between runners, and data providers add more. It has to be stable
+  across runs and readable in a report.
+- **Query shapes across databases.** Whether to normalise with a real SQL parser or a tokeniser, and what to
+  do with SQL neither understands.

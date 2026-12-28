@@ -1,0 +1,139 @@
+{
+  "evidence": "0.1",
+  "kind": "performance",
+  "producer": {
+    "name": "docuccino/laravel",
+    "version": "0.0.0",
+    "language": "php"
+  },
+  "document": "doc:default",
+  "environment": {
+    "class": "sha256:b77349bf1fa9b26d45d545d7d64dad96737e9cfbb3cbb5f5d10fb77b0fcc44ad",
+    "runtime": {
+      "name": "php",
+      "version": "8.5"
+    },
+    "cpu": {
+      "model": "example-cpu",
+      "cores": 4
+    },
+    "connections": {
+      "default": {
+        "engine": "postgresql",
+        "version": "18"
+      }
+    },
+    "instrumented": false
+  },
+  "indexes": {
+    "users": [
+      {
+        "name": "users_pkey",
+        "columns": [
+          "id"
+        ],
+        "unique": true
+      }
+    ]
+  },
+  "scenarios": [
+    {
+      "operation": "op:v1:0123456789abcdef",
+      "status": 200,
+      "scenario": "Tests\\Feature\\PostsTest::lists posts#1",
+      "data": {
+        "class": "sha256:3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7",
+        "rows": {
+          "posts": 20,
+          "users": 20
+        }
+      },
+      "queries": [
+        {
+          "shape": "sha256:f255945757f6dc2b47f76a8648c4a1dbbdec9b8ad275e31afa3cda5c667368ab",
+          "sql": "select * from posts",
+          "kind": "read",
+          "connection": "default",
+          "tables": [
+            "posts"
+          ],
+          "count": 1,
+          "time": 900,
+          "source": {
+            "file": "app/Http/Controllers/PostController.php",
+            "line": 41,
+            "symbol": "App\\Http\\Controllers\\PostController::index"
+          }
+        },
+        {
+          "shape": "sha256:a52fbebd29bc2c1f48b940c233e047dc8d6e89d56a5551242368a1eb0cdce886",
+          "sql": "select * from users where id = ? limit 1",
+          "kind": "read",
+          "connection": "default",
+          "tables": [
+            "users"
+          ],
+          "count": 20,
+          "time": 7100,
+          "source": {
+            "file": "app/Http/Controllers/PostController.php",
+            "line": 44,
+            "symbol": "App\\Http\\Controllers\\PostController::index"
+          },
+          "plan": {
+            "statistics": "test",
+            "root": {
+              "operation": "full-scan",
+              "table": "users",
+              "columns": [
+                "id"
+              ],
+              "estimatedRows": 1
+            }
+          }
+        }
+      ],
+      "iterations": [
+        {
+          "warm": false,
+          "time": {
+            "total": 31200,
+            "layers": {
+              "application": 21800,
+              "database": 9400,
+              "external": 0
+            },
+            "cpu": 21000
+          },
+          "peakMemoryBytes": 25165824
+        },
+        {
+          "warm": true,
+          "time": {
+            "total": 14100,
+            "layers": {
+              "application": 6100,
+              "database": 8000,
+              "external": 0
+            },
+            "cpu": 6000
+          },
+          "peakMemoryBytes": 25165824
+        },
+        {
+          "warm": true,
+          "time": {
+            "total": 13800,
+            "layers": {
+              "application": 5900,
+              "database": 7900,
+              "external": 0
+            },
+            "cpu": 5800
+          },
+          "peakMemoryBytes": 25165824
+        }
+      ]
+    }
+  ]
+}
