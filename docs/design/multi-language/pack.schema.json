@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:docuccino:draft:pack",
   "title": "Docuccino pack (DRAFT 1, unpublished)",
   "description": "Data that teaches the core what a native name means. YAML or JSON; no code and no expressions.",
   "type": "object",

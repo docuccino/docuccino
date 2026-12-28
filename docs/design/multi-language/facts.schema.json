@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:docuccino:draft:facts",
   "title": "Docuccino facts bundle (DRAFT 0.1, unpublished)",
   "description": "What a language adapter tells the core about an application. Strict on purpose: it is what an adapter is tested against. The core reads more leniently, see multi-language.md.",
   "type": "object",

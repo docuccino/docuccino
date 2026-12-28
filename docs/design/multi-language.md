@@ -462,7 +462,8 @@ The N+1 added 19 queries, exactly, every time. It added half a millisecond, whic
 spread of a first request, and most tests make only one. A shared CI runner will be noisier. So:
 
 - **Counts are compared exactly** and may fail a build.
-- **Timings are a trend** and never fail a build. One slow run is not a finding.
+- **Timings are a trend.** A very large change may be flagged, under the conditions below. One slow run is
+  not a finding.
 
 ### What is recorded
 
@@ -471,7 +472,8 @@ spread of a first request, and most tests make only one. A shared CI runner will
   "operation": "op:v1:…",
   "status": 200,
   "scenario": "Tests\\Feature\\PostsTest::lists posts#1",
-  "environment": { "runtime": "php 8.5", "database": "sqlite", "instrumented": false },
+  "environment": { "class": "sha256:…", "runtime": "php 8.5", "database": "sqlite 3", "instrumented": false },
+  "data": { "class": "sha256:…", "rows": { "posts": 20, "users": 20 } },
   "queries": {
     "count": 21,
     "shapes": [
@@ -484,7 +486,7 @@ spread of a first request, and most tests make only one. A shared CI runner will
 
 - **A scenario is compared only with itself**: the test, plus which request within it. A new test that
   loads more data is a new scenario, not a regression.
-- **Only like is compared with like.** A change of database or runtime starts a new series.
+- **Only like is compared with like**, decided by the two classes below.
 - **Only the request is measured**, not the factories that set it up. Transaction statements are left
   out, because test harnesses add their own.
 - **Queries are stored as shapes**: placeholders for every literal, and `IN` lists collapsed. No bound
@@ -507,6 +509,30 @@ an N+1 in a test that creates one row, so silence is not a clean result and must
 An ordinary test gives one cold sample. A useful timing repeats the request after a warm-up, on the same
 kind of machine each time. That is a separate, opt-in run over chosen tests, starting with `GET`
 requests, since repeating a write changes the data. It suits a nightly job better than a pull request.
+
+### Comparing like with like
+
+| Class | Hashes | Leaves out, and why |
+|---|---|---|
+| `environment` | CPU model, core count, runtime and database versions | The machine's own identity: hosted CI supplies a new one each run, so it would never match |
+| `data` | Database structure, and row counts of the tables the request read | Row contents: factories invent names and emails, so it would never match |
+
+Rows are counted outside the measured request. The `data` class also explains a count: four more queries over
+the same data points at the code, and four more over more data may only mean the test changed.
+
+### Flagging a large timing change
+
+All of these have to hold:
+
+1. Both classes match, and neither run was instrumented.
+2. The samples are warm. First requests above differed by about 2x with no change of code, warm ones by
+   about 10%.
+3. The change is large both ways: at least 2x, **and** at least 50 ms. A ratio alone would flag 1 ms
+   becoming 2 ms. Both numbers are starting guesses, to be set from real projects.
+4. It repeats. The best confirmation runs the old and new code alternately on one machine, which needs no
+   class to match because everything else is shared.
+
+The result is a warning. A project may choose to make it fail the build.
 
 ### What each framework offers
 
