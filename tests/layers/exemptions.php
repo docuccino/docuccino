@@ -91,29 +91,6 @@ return [
     'Docuccino\Core\Provenance\Source' => [
         'Docuccino\Core\Provenance\RootRelativeSourcePathResolver',
     ],
-    'Docuccino\Laravel\Config\ConfiguredDocuments' => [
-        'Docuccino\Laravel\Config\BuildConfig',
-        'app()',
-    ],
-    'Docuccino\Laravel\Config\ConfiguredKeywords' => [
-        'Docuccino\Laravel\Config\BuildConfig',
-        'Docuccino\Laravel\Config\ViewerConfig',
-        'app()',
-    ],
-    'Docuccino\Laravel\Config\ConfiguredShapes' => [
-        'Docuccino\Core\Pipeline\WorkerCount',
-        'Docuccino\Laravel\Config\BuildConfig',
-    ],
-    'Docuccino\Laravel\Config\DerivedServers' => [
-        'Illuminate\Contracts\Config\Repository',
-    ],
-    'Docuccino\Laravel\Config\LeakageOptions' => [
-        'Docuccino\Laravel\Config\ConfiguredFlags',
-    ],
-    'Docuccino\Laravel\Config\UnknownSettings' => [
-        'Docuccino\Laravel\Config\BuildConfig',
-        'Docuccino\Laravel\Config\ConfigSplit',
-    ],
     'Docuccino\Laravel\Extensions\AttributeParametersExtension' => [
         'Docuccino\Core\Extensions\Context\RouteContext',
         'Docuccino\Core\TypeGrammar\TypeStringParser',

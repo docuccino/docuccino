@@ -44,9 +44,11 @@ use Docuccino\Laravel\Commands\WatchCommand;
 use Docuccino\Laravel\Config\BuildConfig;
 use Docuccino\Laravel\Config\ConfigPublisher;
 use Docuccino\Laravel\Config\ConfigPublishers;
+use Docuccino\Laravel\Config\ConfiguredDocuments;
 use Docuccino\Laravel\Config\ConfiguredFlags;
 use Docuccino\Laravel\Config\DocumentConfigFactory;
 use Docuccino\Laravel\Config\LeakageOptions;
+use Docuccino\Laravel\Config\LintSwitches;
 use Docuccino\Laravel\Config\ViewerConfig;
 use Docuccino\Laravel\Engine\ConsoleBuild;
 use Docuccino\Laravel\Engine\ConsoleBuildWorkers;
@@ -160,6 +162,12 @@ final class DocuccinoServiceProvider extends PackageServiceProvider
             BuildConfig::class,
             static fn (Application $app): BuildConfig => new BuildConfig(ConfigFile::read($app->basePath())),
         );
+
+        // Asked of the container on every read, never captured: the configuration may be rebound after a
+        // reader of the document set was built.
+        $this->app->bind(ConfiguredDocuments::class, static fn (): ConfiguredDocuments => new ConfiguredDocuments(
+            static fn (): array => app(BuildConfig::class)->documents(),
+        ));
 
         // The resolver reflects each route while filtering and stashes it here for the context builder
         // to read back O(1). Scoped, so both share one index per build and it resets between builds.
@@ -639,10 +647,10 @@ final class DocuccinoServiceProvider extends PackageServiceProvider
 
     /**
      * One `lint.<key>` bag as rule options. The rule's own answer when the key is absent
-     * comes from {@see ConfiguredFlags::LINT_DEFAULTS}, so a config file predating the rule keeps
+     * comes from {@see LintSwitches::DEFAULTS}, so a config file predating the rule keeps
      * whatever shipped with it.
      *
-     * @param  key-of<ConfiguredFlags::LINT_DEFAULTS>  $key
+     * @param  key-of<LintSwitches::DEFAULTS>  $key
      */
     private static function lintRule(string $key): LintRuleOptions
     {
@@ -650,7 +658,7 @@ final class DocuccinoServiceProvider extends PackageServiceProvider
         $allow = is_array($rule['allow'] ?? null) ? array_values(array_filter($rule['allow'], 'is_string')) : [];
 
         return new LintRuleOptions(
-            enabled: ConfiguredFlags::lintEnabled($key, $rule),
+            enabled: LintSwitches::enabled($key, $rule),
             allow: $allow,
         );
     }
