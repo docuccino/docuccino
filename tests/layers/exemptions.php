@@ -109,7 +109,6 @@ return [
         'Docuccino\Core\Extensions\Context\RouteContext',
     ],
     'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParameters' => [
-        'Docuccino\Laravel\Integrations\QueryBuilder\ListValueDescriber',
         'Docuccino\Laravel\Integrations\Support\PaginatorPageParameter',
     ],
     'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderUntypedFilterExtension' => [
@@ -127,11 +126,6 @@ return [
     ],
     'Docuccino\Laravel\Integrations\Support\PageSizeDefaultExtension' => [
         'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
-    'Docuccino\Laravel\Integrations\Support\PaginationEnvelope' => [
-        'Docuccino\Laravel\Integrations\ApiResources\CollectionKeys',
-        'Docuccino\Laravel\Integrations\ApiResources\ToArrayObject',
-        'Docuccino\Laravel\Integrations\Support\PageLinks',
     ],
     'Docuccino\Laravel\Integrations\Validation\ChoiceValues' => [
         'ReflectionEnum',
