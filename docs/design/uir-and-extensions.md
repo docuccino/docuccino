@@ -2292,7 +2292,8 @@ OpenAPI Overlay 1.0) < programmatic config(50)`. Field-level PatchGuard:
   `ResponseDraft::isBodyless()` is the same hazard, avoided there by asking BEFORE converting a payload.
   That residue is why `#[IgnoreResponse]` is not the same fix, and it is the fix it got instead: a
   response carries a body that hoists, so every producer CONSULTS `Laravel\Support\IgnoredResponses`
-  before it converts anything, rather than being reordered behind a removal. Declining to build the
+  (or `IgnoredStatuses`, the reading of the declaration it asks) before it converts anything, rather than
+  being reordered behind a removal. Declining to build the
   response is therefore also declining to hoist its body, which is the whole difference between
   consulting and removing afterwards. Eleven producers owe it — inference and the response attributes,
   the rate-limit 429, the created-resource re-home, the two paginated rewraps (both through
