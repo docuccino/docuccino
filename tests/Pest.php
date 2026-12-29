@@ -137,6 +137,7 @@ use Opis\JsonSchema\ValidationResult;
 use Opis\JsonSchema\Validator;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Namespace_;
+use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\FindingVisitor;
 use PhpParser\NodeVisitor\NameResolver;
@@ -5911,4 +5912,90 @@ function notInRefusesAnyElement(): bool
     $version = Application::VERSION;
 
     return version_compare($version, '13.45.0', '>=') || (version_compare($version, '12.75.0', '>=') && version_compare($version, '13.0.0', '<'));
+}
+
+/**
+ * The layer `tests/layers/layers.php` gives a class: its own row, else the longest namespace over it.
+ *
+ * @param  array<string, string>  $layers
+ */
+function layerOf(string $class, array $layers): ?string
+{
+    if (isset($layers[$class])) {
+        return $layers[$class];
+    }
+
+    for ($namespace = $class; ($cut = strrpos($namespace, '\\')) !== false;) {
+        $namespace = substr($namespace, 0, $cut);
+        if (isset($layers[$namespace.'\\'])) {
+            return $layers[$namespace.'\\'];
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The functions that read PHP or the running application. `property_exists` and `get_object_vars` are left out: neutral
+ * code asks them about decoded JSON.
+ *
+ * @return list<string>
+ */
+function layerReadingFunctions(): array
+{
+    return ['app', 'config', 'env', 'resolve', 'class_exists', 'interface_exists', 'enum_exists', 'trait_exists', 'method_exists', 'is_a', 'is_subclass_of', 'class_implements', 'class_parents', 'class_uses', 'get_parent_class', 'get_class_methods'];
+}
+
+/**
+ * What one source file reaches for that a layer may forbid: every class it names, resolved, and every call that reads
+ * PHP instead of being handed the answer, spelled `enum_exists()` or `->engine()`. A name held in a string, built at
+ * run time or written only in a docblock is not seen.
+ *
+ * @return array{class: ?string, uses: list<string>}
+ */
+function layerUses(string $source): array
+{
+    $statements = (new NodeTraverser(new NameResolver))->traverse((new ParserFactory)->createForHostVersion()->parse($source) ?? []);
+    $declared = (new NodeFinder)->findFirst($statements, static fn (Node $node): bool => $node instanceof Node\Stmt\ClassLike && $node->name !== null);
+    $class = $declared instanceof Node\Stmt\ClassLike ? $declared->namespacedName?->toString() : null;
+
+    $uses = [];
+    foreach ((new NodeFinder)->findInstanceOf($statements, Node::class) as $node) {
+        if ($node instanceof Node\Name\FullyQualified) {
+            $uses[] = $node->toString();
+        } elseif ($node instanceof Node\Expr\FuncCall && $node->name instanceof Node\Name && in_array($node->name->toLowerString(), layerReadingFunctions(), true)) {
+            $uses[] = $node->name->toLowerString().'()';
+        } elseif (($node instanceof Node\Expr\MethodCall || $node instanceof Node\Expr\NullsafeMethodCall) && $node->name instanceof Node\Identifier && $node->name->toString() === 'engine') {
+            $uses[] = '->engine()';
+        }
+    }
+    $uses = array_values(array_unique(array_diff($uses, [$class])));
+    sort($uses);
+
+    return ['class' => $class, 'uses' => $uses];
+}
+
+/**
+ * The uses in one file that run against the layers: a neutral class reaching for a layer above its own, for a class
+ * still to be divided, or for PHP itself. Only `shared` and `assemble` owe an answer, and the only packages they may
+ * name are the YAML parser and the JSON Schema validator.
+ *
+ * @param  array{class: ?string, uses: list<string>}  $file
+ * @param  array<string, string>  $layers
+ * @return list<string>
+ */
+function layerCrossings(array $file, array $layers): array
+{
+    $order = ['shared' => 0, 'assemble' => 1, 'split' => 2, 'source' => 2, 'host' => 3];
+    $layer = $file['class'] === null ? null : layerOf($file['class'], $layers);
+    if ($layer !== 'shared' && $layer !== 'assemble') {
+        return [];
+    }
+
+    return array_values(array_filter($file['uses'], static fn (string $use): bool => match (true) {
+        str_ends_with($use, '()') => true,
+        str_starts_with($use, 'Docuccino\\') => $order[layerOf($use, $layers) ?? 'host'] > $order[$layer],
+        str_contains($use, '\\') => preg_match('/^(Symfony|Opis)\\\\/', $use) !== 1,
+        default => str_starts_with($use, 'Reflect'),
+    }));
 }
