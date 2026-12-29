@@ -10,7 +10,6 @@ use Docuccino\Core\Extensions\Contracts\OperationExtension;
 use Docuccino\Core\Extensions\Contracts\OperationPhase;
 use Docuccino\Core\Extensions\Ordering\ExtensionOrder;
 use Docuccino\Core\Extensions\Ordering\Priorities;
-use Docuccino\Core\Facts\Fact;
 use Docuccino\Laravel\Facts\FactsWriter;
 
 /**
@@ -21,7 +20,7 @@ use Docuccino\Laravel\Facts\FactsWriter;
 #[ExtensionOrder(priority: Priorities::LAST)]
 final class FactsCollector implements OperationExtension
 {
-    /** @var list<array{RouteContext, list<Fact>}> */
+    /** @var list<array{RouteContext, list<array<string, mixed>>}> */
     private array $operations = [];
 
     public function phase(): OperationPhase
@@ -31,7 +30,7 @@ final class FactsCollector implements OperationExtension
 
     public function handle(OperationDraft $operation, RouteContext $context): void
     {
-        $this->operations[] = [$context, $operation->facts()];
+        $this->operations[] = [$context, $operation->factData()];
     }
 
     public function bundle(): string

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Facts\Fact;
+use Docuccino\Core\Facts\FactReader;
 use Docuccino\Core\Facts\ParameterFact;
+use Docuccino\Core\Facts\ValueReader;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Pipeline\FragmentCache;
 use Docuccino\Core\Pipeline\OperationFragment;
@@ -71,33 +73,26 @@ it('gives back from the cache every fact that went in', function () use ($stated
         new ParameterFact('query', 'token', 'string', true, Contribution::attribute(specificity: 2)),
     ];
     $operation = $stated($facts);
-    ($this->cache)()->put('key', new OperationFragment('/a', 'get', $operation->freeze(), 'GET /a', facts: $operation->facts()), []);
+    ($this->cache)()->put('key', new OperationFragment('/a', 'get', $operation->freeze(), 'GET /a', facts: $operation->factData()), []);
     $read = ($this->cache)()->get('key');
 
-    // toEqual would take the confidence of 1.0 for a 1.
-    expect($read?->facts)->toEqual($facts)
-        ->and($read->facts[0]->by->confidence)->toBe(1.0)
+    // Exactly, so a confidence of 1.0 has not become a 1.
+    expect($read?->facts)->toBe([$facts[0]->toArray(), $facts[1]->toArray()])
         ->and($read->withOperation($read->operation)->facts)->toBe($read->facts)
-        ->and($read->withRenamedComponents(['A' => 'B'], [])->facts)->toBe($read->facts)
-        ->and($stated($read->facts)->freeze()->toArray())->toBe($operation->freeze()->toArray());
+        ->and($read->withRenamedComponents(['A' => 'B'], [])->facts)->toBe($read->facts);
+
+    $reader = new ValueReader;
+    $again = $stated(array_map(static fn (array $fact): Fact => FactReader::read($fact, 'fact', $reader) ?? throw new LogicException, $read->facts));
+    expect($again->freeze()->toArray())->toBe($operation->freeze()->toArray());
 });
 
-it('treats an entry whose facts do not read back as a miss', function (Closure $change) use ($said): void {
-    ($this->cache)()->put('key', new OperationFragment('/a', 'get', (new OperationDraft)->freeze(), 'GET /a', facts: [$said('A.', Contribution::inference())]), []);
-    expect(($this->cache)()->get('key')?->facts)->toHaveCount(1);
+/** The entry is this build's own, so what a bundle would be refused for is no reason to build the route again. */
+it('keeps facts no bundle could carry', function (): void {
+    $facts = [['fact' => 'cookie.jar', 'name' => "a\nb", 'values' => [null, 1, 1.0, '', ['a' => [null]]]], ['fact' => 'parameter', 'description' => 1]];
+    ($this->cache)()->put('key', new OperationFragment('/a', 'get', (new OperationDraft)->freeze(), 'GET /a', facts: $facts), []);
 
-    $file = $this->directory.'/key.json';
-    $entry = json_decode((string) file_get_contents($file));
-    $change($entry->fragment);
-    file_put_contents($file, json_encode($entry));
-
-    expect(($this->cache)()->get('key'))->toBeNull();
-})->with([
-    'a kind it does not know' => [fn (stdClass $fragment) => $fragment->facts[0]->fact = 'cookie.jar'],
-    'a member it does not know' => [fn (stdClass $fragment) => $fragment->facts[0]->style = 'form'],
-    'a member it cannot read' => [fn (stdClass $fragment) => $fragment->facts[0]->description = 1],
-    'facts that are not a list' => [fn (stdClass $fragment) => $fragment->facts = 'none'],
-]);
+    expect(($this->cache)()->get('key')?->facts)->toBe($facts);
+});
 
 /**
  * A fact outlives what it was applied to in two ways: the draft drops that part, or the components it names
