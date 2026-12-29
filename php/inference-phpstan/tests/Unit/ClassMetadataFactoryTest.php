@@ -13,6 +13,11 @@ use Docuccino\Core\Inference\DType\UnionT;
 use Docuccino\Core\Inference\DType\UnknownT;
 use Docuccino\Core\Inference\PropertyMetadata;
 use Docuccino\Inference\PhpStan\Metadata\ClassMetadataFactory;
+use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Borrowed\Items\Part as TraitPart;
+use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Borrowed\Items\PartsChild;
+use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Borrowed\OwnConstructor;
+use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Borrowed\Part;
+use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Borrowed\PartsUser;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\DocBlockTypeProbe;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Payload\ProbeCollection;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Payload\ProbeError;
@@ -149,6 +154,25 @@ it('reads self, static and parent as the class they are written in', function (s
     // Through a trait, it means the class using the trait.
     'a native self from a trait' => ['borrowed', UnionT::of([new ClassT(RelativeTypeProbe::class), new NullT])],
     'self in a docblock from a trait' => ['borrowedSelves', new ListT(new ClassT(RelativeTypeProbe::class))],
+]);
+
+it('reads a docblock against the imports of the file it is written in, a trait\'s included', function (string $class, string $property, string $named): void {
+    $types = [];
+    foreach ((new ClassMetadataFactory)->forClass(new ClassRef($class))->properties as $found) {
+        $types[$found->name] = $found->type;
+    }
+
+    expect($types[$property])->toEqual(new ListT(new ClassT($named)));
+})->with([
+    'a trait' => [PartsUser::class, 'parts', TraitPart::class],
+    'a trait of a trait' => [PartsUser::class, 'inner', TraitPart::class],
+    'a trait\'s promoted parameter' => [PartsUser::class, 'promoted', TraitPart::class],
+    // The constructor that ran is the class's, so its tag is too, though the trait promotes the same name.
+    'the class\'s own constructor over a trait\'s' => [OwnConstructor::class, 'promoted', Part::class],
+    'a trait of the parent class' => [PartsChild::class, 'parts', TraitPart::class],
+    'the class itself' => [PartsUser::class, 'own', Part::class],
+    // The parent's own docblock, though the child sits beside the other class of that name.
+    'the parent class itself' => [PartsChild::class, 'own', Part::class],
 ]);
 
 it('memoises per class and stays total for a class that cannot be resolved', function (): void {
