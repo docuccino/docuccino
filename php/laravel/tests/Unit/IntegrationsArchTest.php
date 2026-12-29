@@ -162,7 +162,7 @@ function publicExtensionSurface(): array
         // for a laravel-actions `htmlResponse()`; an extension may not import an integration, so the one
         // sentence lives under Laravel\Support rather than being written twice and drifting.
         'Docuccino\Laravel\Support\HtmlRepresentation',
-        // And again: the ONE reading of #[IgnoreResponse]. Every producer that writes a response owes the
+        // And again: the front for the ONE reading of #[IgnoreResponse]. Every producer that writes a response owes the
         // same answer BEFORE it converts a body, because a response dropped after conversion leaves the
         // components it hoisted behind — and the producers span both sides of the line (inference and the
         // response attributes are extensions, the rate-limit 429 and the paginated rewraps are

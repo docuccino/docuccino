@@ -16,12 +16,6 @@ return [
         'Docuccino\Core\Extensions\Contracts\RouteFilter',
         'Docuccino\Core\Support\Fqcn',
     ],
-    'Docuccino\Core\Extensions\Contracts\ErrorResponseFinalizer' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
-    'Docuccino\Core\Extensions\Contracts\ExceptionToResponse' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
     'Docuccino\Core\Extensions\Contracts\OperationExtension' => [
         'Docuccino\Core\Extensions\Context\RouteContext',
     ],
@@ -43,9 +37,6 @@ return [
     ],
     'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParameters' => [
         'Docuccino\Laravel\Integrations\Support\PaginatorPageParameter',
-    ],
-    'Docuccino\Laravel\Support\IgnoredResponses' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
     ],
     'Docuccino\Laravel\Versioning\SchemaFacet' => [
         'Docuccino\Core\Extensions\Schema\SchemaIdentity',
