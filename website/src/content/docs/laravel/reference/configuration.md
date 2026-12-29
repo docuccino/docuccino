@@ -7,8 +7,8 @@ description: Every configuration key Docuccino reads and what it does.
 Docuccino reads two files, and they do not overlap.
 
 **`docuccino.yaml`**, at the root of your project, holds everything that shapes a **document**:
-`documents`, `extensions`, `lint`, `diagnostics`, `engine`, `on_route_error` and `cache.enabled`. A
-command reads it once per build, so nothing your application serves ever parses it.
+`documents`, `extensions`, `lint`, `diagnostics`, `engine` and `cache.enabled`. A command reads it once
+per build, so nothing your application serves ever parses it.
 
 **`config/docuccino.php`** holds only what Laravel reads while it **boots** or on a **viewer
 request**: `enabled`, each document's `viewer` block, and `cache.store`. The viewer's routes are
@@ -44,7 +44,7 @@ A value is read as the type its setting takes, and refused rather than converted
 setting that takes text and holds a number is reported (`config.value-type`), a switch that holds
 anything but `true` or `false` is reported (`config.not-a-switch`), and a setting whose **Values**
 column lists a closed set — `error_responses`, `tags.default_strategy`, the `representation` policy
-keywords, `versioning`, `on_route_error`, `viewer.source` — holding none of them is reported
+keywords, `versioning`, `viewer.source` — holding none of them is reported
 (`config.unknown-value`). In every case the setting falls back to its documented default and the
 message names the setting, what you wrote and the value used instead. YAML is why this is worth
 saying: `nullable: no` is the *text* `no`, `1.10` is the number 1.1, and a bare date is a number too,
@@ -69,13 +69,8 @@ extensions: []
 lint: {}
 diagnostics: {}
 engine: {}
-on_route_error: 'skeleton'
 cache: {}
 ```
-
-| Key | Default | Effect |
-| --- | --- | --- |
-| `on_route_error` | `'skeleton'` | Per-route failure behavior. `skeleton` emits a stub operation plus an error diagnostic (never a dead build); `omit` drops the route entirely. |
 
 A key written here, even as an empty value, is part of the configuration a document is fingerprinted
 from — so an option you are not using stays commented out rather than sitting there as `null`.

@@ -20,8 +20,8 @@ Shared behavior:
   every configured document. An unknown key errors and exits `1`. Per-document results
   aggregate: any single document failing fails the whole command.
 - **Diagnostics.** `export`, `validate` and `cache` print diagnostics grouped by route signature in
-  deterministic order; `explain` prints only the ones about the operation it is explaining; `diff`,
-  `clear` and `coverage` print none. `watch` and `install`
+  deterministic order; `explain` prints only the ones about the operation it is explaining, and `diff`
+  only the ones behind a removal it reports; `clear` and `coverage` print none. `watch` and `install`
   print whatever the export they run prints, and nothing of their own — what they report is about your
   setup rather than about the document, which is a console message.
 - **`--memory-limit`.** Accepted by every command that builds a document — `export`, `validate`,
@@ -295,6 +295,10 @@ payload): check whether the artifact belongs to another document or predates a c
 minted, and re-export it if it does. The warning is advisory — `--enforce` never reads it — and stays
 quiet when either side carries a single identity of that kind, where one node replaced by another says
 the same thing and is far likelier.
+
+An operation that failed to build is [left out of the document](/laravel/reference/diagnostics/#routes-operations-and-names),
+so it reads as removed although nobody removed it. The terminal output prints the failure under the diff;
+with `--format=json`, run `docuccino:validate` to see it.
 
 Every node OpenAPI lets a Reference Object stand in for — a path item, a request body, a response, a
 parameter, a security scheme, a schema — is read through `components` on **both** sides, so one that
@@ -1092,12 +1096,14 @@ php artisan docuccino:explain "GET /api/invoices"
 a URI one verb answers never asks for it.
 
 Several matches is an **answer**, not an error: the command lists them and exits `2` rather than
-picking one for you. Nothing matching at all exits `1` and prints the spellings it accepts, filled in
+picking one for you. An operation that [failed to build](/laravel/reference/diagnostics/#routes-operations-and-names)
+isn't in the document, so the command prints the failure instead of a trail and exits `1`; `--json`
+answers with the status `build-failed`. Nothing matching at all exits `1` and prints the spellings it accepts, filled in
 with an operation your document really has.
 
 | Flag | Values / default | Effect |
 | --- | --- | --- |
-| `route` (required) | route name \| operation id \| URI \| fragment | Which operation to explain. No match → exit 1; several → exit 2. |
+| `route` (required) | route name \| operation id \| URI \| fragment | Which operation to explain. No match, or an operation that failed to build → exit 1; several → exit 2. |
 | `document` | configured key / all documents | Which document(s) to search. Every configured document is built and searched when omitted, and the answer always names the one it is about. Unknown key → exit 1. |
 | `--method` | `get` \| `post` \| `put` \| `patch` \| `delete` \| … / unset | Narrows a URI several verbs answer. An invalid value errors (no silent fallback). |
 | `--field` | field name \| `node.field` path \| fragment / unset | Explains one field with every value printed in full. No match → exit 1; several → exit 2. |
@@ -1112,8 +1118,8 @@ was shadowed. `docuccino:explain` never reads an artifact. It builds the documen
 trail is always complete, so the shadowed half is there whatever your export settings are.
 
 That also means an operation the report finds nothing for really did record nothing, rather than
-having had it stripped: it is a skeleton, for an action Docuccino could not reflect. The command says
-so instead of printing an empty report.
+having had it stripped: an overlay wrote it, so there are no layers behind it. The command says so
+instead of printing an empty report.
 
 ### What it deliberately doesn't do
 

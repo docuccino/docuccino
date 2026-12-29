@@ -138,7 +138,7 @@ coverage locally and the ratchet policy for the CI gate.
   ONE-directional (a machine wider than the table is a defect; a table wider than the machine is
   ordinary) and fail with an instruction naming the decision that is owed.
 - **Coverage gates protect the goldens' blind spots** — code paths the golden-file suite
-  never traverses (emit branches, patch/precedence, cache read/validate, error/skeleton
+  never traverses (emit branches, patch/precedence, cache read/validate, error
   branches). A green golden diff does not imply those paths ran.
 - **Fixture honesty (binding).** A **real-engine fixture** (anything the `fixture` group analyses,
   or a fixture whose recovery half is proven against the real engine) MUST use the **idiomatic

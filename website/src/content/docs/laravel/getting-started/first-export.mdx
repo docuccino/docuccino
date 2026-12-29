@@ -357,10 +357,10 @@ The value is a floor — anything that severity or louder fails the run.
 <Badge text="--fail-on=warning" variant="caution" /> adds warnings,
 <Badge text="--fail-on=info" variant="note" /> adds the places Docuccino documented less than your
 code describes, and <Badge text="--fail-on=hint" variant="tip" /> catches everything it reported.
-Whichever you pick, a route whose analysis fails still leaves a stub operation and a diagnostic
-behind rather than aborting the run, so one bad controller never costs you the rest of your docs.
-Set `on_route_error` to `'omit'` if you'd rather such a route vanished from the document than
-appeared as a stub.
+A route that can't be built never aborts the run, so one bad controller doesn't cost you the rest of
+your docs. That route is left out of the document and reported as an error
+([`route.build-failed`](/laravel/reference/diagnostics/#routes-operations-and-names)), so
+`--fail-on=error` fails the run whenever a route is missing.
 
 If your own export came out thinner than the one above — parameters but no response bodies, an
 `engine.not-installed` warning, or nothing at all — [Troubleshooting](/laravel/guides/troubleshooting/)
