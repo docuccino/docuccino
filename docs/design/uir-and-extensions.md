@@ -1488,7 +1488,7 @@ interface RouteResolver { /** @return iterable<RouteDescriptor> */ public functi
 
 interface OperationExtension {
     public function phase(): OperationPhase;
-    public function handle(OperationDraft $op, RouteContext $ctx): void;
+    public function handle(OperationDraft $op, RouteContext $ctx): void; // may declare OperationContext, the half with no engine
 }
 
 interface TypeToSchema {

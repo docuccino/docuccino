@@ -665,6 +665,21 @@ The methods you'll reach for:
 | `representation(): RepresentationPolicy` | The document's representation policy, for output that has a configured shape. |
 | `actionSource(): ?Source` / `sourceAt(SourceLocation): ?Source` | Project-relative provenance sources for your contributions. |
 
+If your extension only writes down what is already known, you may type-hint `OperationContext` instead:
+
+```php
+use Docuccino\Core\Extensions\Context\OperationContext;
+
+public function handle(OperationDraft $operation, OperationContext $context): void
+```
+
+You are still handed a `RouteContext`. The interface leaves out `analysis()`, the traces, the engine and
+everything else that finds new facts, so the signature tells a reader that yours works from what is
+already there. Where `RouteContext` has a property, the interface has a method: `route()`, `attributes()`,
+`document()`, `pathParameters()`, `operationId()` and `components()`, plus `actionFile()` for the file the
+action is written in. `dependencies()`, `notes()`, `converter()`, `requestConverter()`, `validation()`,
+`representation()` and `actionSource()` are the same on both.
+
 ### Surfacing a problem
 
 Report anything you can't resolve with a `Diagnostic` — it shows in CLI output and can fail CI under
