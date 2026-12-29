@@ -30,6 +30,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Routing\Router;
+use Workbench\App\Http\Controllers\RequestHeadersController;
 
 /*
  * The parameters of an operation, written as a bundle and read back: the same document and the same diagnostics,
@@ -48,9 +49,19 @@ beforeEach(function (): void {
         $analyses[FoundParametersController::class.'::'.$action] = new ActionAnalysis(returns: [new ReturnSite($returns, new SourceLocation(''))]);
     }
     $trace = static fn (string $chain): Closure => TraceScript::forChain($chain, Builder::class, variableTypes: ['request' => new ClassT(Request::class)]);
+    $reads = [];
+    foreach (['trace', 'pinned', 'quiet'] as $action) {
+        $reads[RequestHeadersController::class.'::'.$action] = TraceScript::forMethod(
+            (string) (new ReflectionClass(RequestHeadersController::class))->getFileName(),
+            RequestHeadersController::class,
+            $action,
+            ['request' => new ClassT(Request::class)],
+        );
+    }
     app()->instance(TypeEngine::class, WorkbenchEngine::make(analysisOverrides: $analyses, traceOverrides: [
         FoundParametersController::class.'::paged' => $trace("\$q->paginate(\$request->integer('per_page', 50))"),
         FoundParametersController::class.'::byCursor' => $trace("\$q->cursorPaginate(\$request->integer('per_page', 10))"),
+        ...$reads,
     ]));
 
     /** @var Router $router */
@@ -84,11 +95,41 @@ beforeEach(function (): void {
         $router->get("api/found/{$action}", [FoundParametersController::class, $action]);
     }
 
+    // Read off the request, beside one an author pins, one ignored, and one that overrules something.
+    $router->get('api/headers/traced/{dynamic}', [RequestHeadersController::class, 'trace']);
+    $router->get('api/headers/pinned', [RequestHeadersController::class, 'pinned']);
+    $router->get('api/headers/quiet', [RequestHeadersController::class, 'quiet']);
+    $router->get('api/headers/declared/{item}', [ConstraintController::class, 'declared']);
+
     $documents = [];
-    foreach (['path', 'declared', 'found'] as $key) {
+    foreach (['path', 'declared', 'found', 'headers'] as $key) {
         $documents[$key] = ['info' => ['title' => $key, 'version' => '1.0.0'], 'routes' => ['include' => ["api/{$key}/*"]]];
     }
     setDocuments($documents);
+});
+
+/** Lower this as the neutral words come to say more. A `type` is what an adapter in another language can state too. */
+it('sends few types whole, and each for a reason that is known', function (): void {
+    $literal = [];
+    $typed = 0;
+    foreach (['path', 'declared', 'found', 'headers'] as $key) {
+        foreach (json_decode(BundledBuild::collect($key)[0], true)['operations'] as $operation) {
+            foreach ($operation['facts'] as $fact) {
+                $typed += isset($fact['type']) || isset($fact['schema']) ? 1 : 0;
+                if (isset($fact['schema'])) {
+                    $literal[json_encode($fact['schema'])] = true;
+                }
+            }
+        }
+    }
+
+    expect($typed)->toBeGreaterThan(50)
+        ->and(array_keys($literal))->toBe([
+            // Its values have names, which are the core's to give once it names an enum itself.
+            '{"type":"string","enum":["draft","published"],"x-enum-varnames":["Draft","Published"],"x-enumNames":["Draft","Published"]}',
+            // Members of an object written in place.
+            '{"type":"object","properties":{"x":{"type":"integer"},"y":{"type":"integer"}},"required":["x"]}',
+        ]);
 });
 
 afterEach(function (): void {
@@ -101,6 +142,7 @@ it('builds the same document from its facts, cold, warm and in parallel', functi
     'of a path' => ['path', ['route-binding.untyped', 'route-constraint.unportable']],
     'declared by an author' => ['declared', []],
     'found of what an action returns' => ['found', []],
+    'read off a request' => ['headers', []],
 ]);
 
 /** Without this the test above would pass on a stand-in that ignored what it was given. */
@@ -126,6 +168,7 @@ it('builds another document from a bundle with none of the facts', function (str
     'of a JSON:API resource, and of its pages' => ['found', 'integration:api-resources'],
     'of a JSON:API resource of the package' => ['found', 'integration:timacdonald-json-api'],
     'of the parts of a data object' => ['found', 'integration:spatie-data'],
+    'of a header that is read' => ['headers', 'integration:request'],
 ]);
 
 /** The first declaration of a part is the one published, and the trail lists what it overruled as it was written. */

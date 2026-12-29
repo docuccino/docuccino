@@ -14,6 +14,7 @@ use Docuccino\Laravel\Config\DocumentConfigFactory;
 use Docuccino\Laravel\Extensions\AttributeParametersExtension;
 use Docuccino\Laravel\Extensions\AttributeSecurityExtension;
 use Docuccino\Laravel\Extensions\PathParametersExtension;
+use Docuccino\Laravel\Extensions\RequestHeadersExtension;
 use Docuccino\Laravel\Extensions\SecurityExtension;
 use Docuccino\Laravel\Extensions\SignedRouteParametersExtension;
 use Docuccino\Laravel\Facades\Docuccino;
@@ -147,6 +148,7 @@ final class BundledBuild
         ] as $extension) {
             app()->instance($extension, new BundledParametersExtension);
         }
+        app()->instance(RequestHeadersExtension::class, new BundledHeadersExtension($bundle));
         app()->instance(SecurityExtension::class, new BundledSecurityExtension($bundle));
         foreach ([AttributeSecurityExtension::class, PassportSecurityExtension::class, PermissionExtension::class, SanctumAbilitiesExtension::class, SanctumSecurityExtension::class] as $extension) {
             app()->instance($extension, new BundledSecurityExtension);
