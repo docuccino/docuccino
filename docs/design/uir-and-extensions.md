@@ -747,14 +747,15 @@ build, and still a silent breaking change for every generated client. So the PUB
 derived from the set of things contesting it and never from the order they were met.
 
 `Core\Extensions\Schema\ComponentNames` owns that rule and every path that mints a name goes through
-it. Each registration states a CLAIM — the name it asked for, the identity behind it, and the bytes
-it publishes — and proposes names off a ladder:
+it. Each registration states a CLAIM — the name it asked for, the identity behind it, that identity's
+namespace, and the bytes it publishes — and proposes names off a ladder:
 
 1. the name it asked for plus the facet of its identity, so a class's request shape and its response
    shape propose different names always, contested or not (`App\Data\Article#request` →
    `ArticleRequest`, the class's own shape → `Article`);
-2. then the innermost namespace segments of its identity, one at a time —
-   `AuthenticationSSOConnectionData` beside `SSOSSOConnectionData`;
+2. then the innermost segments of its namespace, one at a time —
+   `AuthenticationSSOConnectionData` beside `SSOSSOConnectionData`. The segments arrive already split:
+   `ComponentRegistry` reads them off the PHP class name;
 3. then a prefix of the hash of its identity (of its published bytes, for a claim that names no
    identity) — for two classes in one namespace, or a `#[SchemaId]` pin with no namespace to walk.
 

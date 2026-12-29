@@ -102,6 +102,30 @@ it('depends on the claims alone, not on which of them registered first', functio
         ->and($backwards)->toEqual(['SSOConnectionData' => 'SSOSSOConnectionData', 'SSOConnectionData_2' => 'AuthSSOConnectionData']);
 });
 
+it('gives types of any language legal names of their own, whatever their segments hold', function (): void {
+    // Dots, slashes and hyphens are ordinary in a Go import path, and some of these read alike once the
+    // characters a key cannot hold are gone. Which name each takes is not the point: that no two share one,
+    // and that the order they were met in decides nothing, is.
+    $claims = array_map(static fn (array $type): array => claim('Order', $type[0], namespace: $type[1]), [
+        ['go:github.com/acme/shop-api/orders.Order', ['github.com', 'acme', 'shop-api', 'orders']],
+        ['go:gopkg.in/shop.v2/orders.Order', ['gopkg.in', 'shop.v2', 'orders']],
+        ['rust:shop::orders::Order', ['shop', 'orders']],
+        ['rust:shop::Order', ['shop']],
+        ['x:a/b.Order', ['a/b']],
+        ['x:ab.Order', ['ab']],
+        ['x:日本.Order', ['日本']],
+        ['x:main.Order', []],
+    ]);
+    $claims = array_combine(array_column($claims, 'identity'), $claims);
+
+    [$names] = ComponentNames::mint($claims);
+    [$backwards] = ComponentNames::mint(array_reverse($claims, true));
+
+    expect($backwards)->toEqual($names)
+        ->and(array_unique($names))->toHaveCount(8)
+        ->and(preg_grep('/^[A-Za-z0-9._-]+$/', $names))->toHaveCount(8);
+});
+
 it('awards two claims nothing else separates by the set, not by which arrived first', function (array $claims): void {
     // The test above proves the property over claims with DIFFERENT identities, which never reach the
     // award's tie-break at all. These do: a pair agreeing on the discriminant runs off the same last
