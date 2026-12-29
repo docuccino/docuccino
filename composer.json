@@ -86,6 +86,10 @@
     "scripts": {
         "changelog": "@php tools/changelog.php",
         "lint:pr-title": "@php tools/pr-title-lint.php",
+        "check": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php tools/check.php"
+        ],
         "test": [
             "@php tools/fixture-app-drift.php",
             "pest --parallel"
