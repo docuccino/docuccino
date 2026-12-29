@@ -128,6 +128,25 @@ function check_collect(string $folder, int $weight, int $processors, array $held
 }
 
 /**
+ * Waits in the queue for this many processors, for a tool that is not a part of the checks.
+ *
+ * @return array<string, resource> to hold on to while using them
+ */
+function check_wait(int $weight, string $folder, int $processors): array
+{
+    $held = check_collect(check_private($folder), $weight, $processors);
+    if ($held === [] || isset($held['turn'])) {
+        fwrite(STDERR, "waiting for another run on this machine\n");
+    }
+    while ($held === [] || isset($held['turn'])) {
+        usleep(100_000);
+        $held = check_collect($folder, $weight, $processors, $held);
+    }
+
+    return $held;
+}
+
+/**
  * A folder under this checkout's build/ for a run's files, waiting while another run is writing to it.
  *
  * @return array{0: string, 1: resource} the folder, and the lock to hold on to while using it
