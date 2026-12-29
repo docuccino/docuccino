@@ -38,7 +38,7 @@ const FLOORS = [
     // Fully in-process-measurable: UIR model, canonicalizer, identities, drafts, emitters, diff, the
     // phpdoc type grammar, the contract checker. The floor sits at the measured integer and 98 is out of
     // reach:
-    // Measured 97.87% (18645/19050): 97% of it is 18478.50 statements, 166.50 of margin (0.87pp).
+    // Measured 97.87% (19357/19779): 97% of it is 19185.63 statements, 171.37 of margin (0.87pp).
     // It was ratcheted 96 → 97 back when
     // the figure was 97.51% over a denominator 1189 statements smaller, dipped to 97.39% as core absorbed
     // work at slightly under its own average, and has come back up without the floor needing to move
@@ -47,12 +47,12 @@ const FLOORS = [
     // Fully in-process-measurable: provider, registry, pipeline, commands, Integrations/, the
     // contract-testing assertions. The floor sat at 96 while 97 would have been a hair-trigger, and was to
     // ratchet once the figure cleared 97.20% — about 28 statements. It has:
-    // Measured 97.27% (16445/16906): 97% of it is 16398.82 statements, 46.18 of margin (0.27pp).
+    // Measured 97.33% (17633/18117): 97% of it is 17573.49 statements, 59.51 of margin (0.33pp).
     // The margin is thinner than `core`'s, and the risk it carries is a denominator change rather than a
     // lost proof — deleting about 1,200 fully covered adapter statements would drop the ratio under 97 with
     // no change in test quality. The record check further down fires at ten statements either way, so the
     // floor is not the only thing watching this number.
-    'laravel' => ['floor' => 97, 'measured' => 97.27],
+    'laravel' => ['floor' => 97, 'measured' => 97.33],
     // Deliberately LOW and not comparable to the others: this package's real analysis runs inside a
     // separate PHP subprocess (see docs/testing.md §"Why the coverage job excludes the fixture group"),
     // which pcov cannot instrument either way. Its behavioural proof is the `fixture` group, not this
@@ -151,11 +151,11 @@ const FLOORS = [
     // private guards a declaring callee calls to be read (`PrivateHelpers`, unit-tested in process); the
     // closures a declaring callee writes are read only under real analysis, the fixture group's. 59 would
     // leave 45.16 statements of margin; the floor is left at 58 here.
-    // Measured 59.78% (3453/5776): 58% of it is 3350.08 statements, 102.92 of margin.
+    // Measured 59.68% (3455/5789): 58% of it is 3357.62 statements, 97.38 of margin.
     // The record leaves out the rows that only run on the newest PHP (clone-with), which the
     // coverage job's PHP 8.4 skips; a run on 8.5 reads 3 statements higher. Read the same way as
     // before: mostly proven out-of-process, never untested.
-    'inference-phpstan' => ['floor' => 58, 'measured' => 59.78],
+    'inference-phpstan' => ['floor' => 58, 'measured' => 59.68],
 ];
 
 /*

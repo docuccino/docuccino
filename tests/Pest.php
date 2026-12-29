@@ -74,6 +74,7 @@ use Docuccino\Core\Support\Fqcn;
 use Docuccino\Core\Support\Hydrate;
 use Docuccino\Core\Support\JsonValue;
 use Docuccino\Core\Tests\Support\StubTypeEngine;
+use Docuccino\Core\TypeGrammar\TypeStringParser;
 use Docuccino\Inference\PhpStan\Metadata\ClassMetadataFactory;
 use Docuccino\Inference\PhpStan\Tests\Support\FixtureEdit;
 use Docuccino\Inference\PhpStan\Tests\Support\FixtureRunner;
@@ -946,7 +947,7 @@ function attributeParameters(array $attributes, ?callable $seed = null): array
     if ($seed !== null) {
         $seed($operation);
     }
-    (new AttributeParametersExtension)->handle($operation, $context);
+    (new AttributeParametersExtension(new TypeStringParser))->handle($operation, $context);
 
     $byName = [];
     foreach ($operation->freeze()->parameters as $parameter) {

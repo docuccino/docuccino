@@ -16,7 +16,7 @@ use Docuccino\Core\Extensions\Contracts\OperationExtension;
 use Docuccino\Core\Extensions\Contracts\OperationPhase;
 use Docuccino\Core\Extensions\Validation\DeepObjectMembers;
 use Docuccino\Core\Patch\Contribution;
-use Docuccino\Core\TypeGrammar\TypeStringParser;
+use Docuccino\Core\TypeGrammar\DeclaredTypeParser;
 use Docuccino\Laravel\Support\UnmatchedDeclaration;
 
 /**
@@ -40,7 +40,7 @@ use Docuccino\Laravel\Support\UnmatchedDeclaration;
 final class AttributeParametersExtension implements OperationExtension
 {
     public function __construct(
-        private readonly TypeStringParser $types = new TypeStringParser,
+        private readonly DeclaredTypeParser $types,
     ) {}
 
     public function phase(): OperationPhase

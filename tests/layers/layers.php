@@ -135,6 +135,7 @@ return [
     'Docuccino\Core\Support\PortablePattern' => 'source',
     'Docuccino\Core\Support\RouteOperationId' => 'assemble',
     'Docuccino\Core\TypeGrammar\\' => 'source',
+    'Docuccino\Core\TypeGrammar\DeclaredTypeParser' => 'assemble',
     'Docuccino\Core\Versioning\\' => 'shared',
     'Docuccino\Inference\PhpStan\Analysis\\' => 'source',
     'Docuccino\Inference\PhpStan\Extensions\\' => 'source',

@@ -32,6 +32,8 @@ use Docuccino\Core\Provenance\RootRelativeSourcePathResolver;
 use Docuccino\Core\Provenance\SourcePathResolver;
 use Docuccino\Core\Spec\UirSpec;
 use Docuccino\Core\Support\ConfiguredFlag;
+use Docuccino\Core\TypeGrammar\DeclaredTypeParser;
+use Docuccino\Core\TypeGrammar\TypeStringParser;
 use Docuccino\Laravel\Commands\CacheCommand;
 use Docuccino\Laravel\Commands\ClearCommand;
 use Docuccino\Laravel\Commands\CoverageCommand;
@@ -234,6 +236,9 @@ final class DocuccinoServiceProvider extends PackageServiceProvider
             SourcePathResolver::class,
             fn (Application $app): SourcePathResolver => new RootRelativeSourcePathResolver($app->basePath()),
         );
+
+        // What writes a declaration's type into the document asks for the reading, not for PHP's grammar.
+        $this->app->bind(DeclaredTypeParser::class, TypeStringParser::class);
 
         $this->app->when(DocumentConfigFactory::class)
             ->needs('$basePath')
