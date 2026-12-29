@@ -149,8 +149,8 @@ composer lint               # code style (composer fix to apply)
 composer validate --strict  # per package
 ```
 
-Changing how a document is built? Run `composer compare` against a base checkout, as
-[docs/testing.md](docs/testing.md#comparing-speed-and-output-with-another-checkout) describes.
+Changing how a document is built? Run `composer compare` and `composer compare:generated` against a base
+checkout, as [docs/testing.md](docs/testing.md#comparing-speed-and-output-with-another-checkout) describes.
 
 Use the composer scripts rather than calling `vendor/bin/*` directly: they carry the flags the gates
 need (`--parallel`, and the 2G memory limits PHPStan and type coverage want), and CI runs the same
