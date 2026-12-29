@@ -4,22 +4,29 @@ declare(strict_types=1);
 
 namespace Docuccino\Core\Facts;
 
+use Docuccino\Core\Contract\Pointer;
 use Docuccino\Core\Draft\OperationDraft;
+use Docuccino\Core\Extensions\Schema\ComponentNames;
+use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Support\Arr;
+use Docuccino\Core\Support\Json;
 use Docuccino\Core\Support\JsonValue;
 use JsonException;
 
 /**
- * The facts read out of a bundle (docs/design/multi-language.md §4), found by the operation they belong to.
+ * The types and facts read out of a bundle (docs/design/multi-language.md §4), facts by their operation.
  *
  * What cannot be read is left out and named in {@see problems()}, and reading never throws.
- * Nothing here limits how large a bundle may be.
+ * Its size is limited here, and what each type may spell by {@see TypeReader}.
  *
  * @internal
  */
 final class FactsBundle
 {
+    /** How many bytes a bundle may have, asked before any of it is decoded: 16 MiB. */
+    public const int MAX_BYTES = 16_777_216;
+
     /** The methods an operation may answer, as facts.schema.json lists them. */
     private const array METHODS = ['GET', 'PUT', 'POST', 'DELETE', 'OPTIONS', 'HEAD', 'PATCH', 'TRACE', 'QUERY'];
 
@@ -33,6 +40,9 @@ final class FactsBundle
 
     /** @var array<array-key, array<string, mixed>> by name, which PHP makes a number where it looks like one */
     private array $securitySchemes = [];
+
+    /** @var array<array-key, TypeDeclaration> by the key references name them by */
+    private array $types = [];
 
     /** @param  list<array<string, mixed>>|null  $documentSecurity */
     private function __construct(
@@ -48,6 +58,12 @@ final class FactsBundle
     {
         $reader = new ValueReader;
         $bundle = new self($reader, $documentSecurity);
+
+        if (strlen($json) > self::MAX_BYTES) {
+            $reader->report('bundle', 'has more than '.self::MAX_BYTES.' bytes');
+
+            return $bundle;
+        }
 
         try {
             $root = $reader->object(JsonValue::decode($json), 'bundle');
@@ -72,6 +88,10 @@ final class FactsBundle
 
         if (array_key_exists('securitySchemes', $root)) {
             $bundle->securitySchemes($root['securitySchemes']);
+        }
+
+        if (array_key_exists('types', $root)) {
+            $bundle->types = TypeReader::read($root['types'], $reader);
         }
 
         foreach ($reader->list($root['operations'] ?? null, 'operations') as $index => $operation) {
@@ -111,6 +131,39 @@ final class FactsBundle
     public function securityScheme(string $name): ?array
     {
         return $this->securitySchemes[$name] ?? null;
+    }
+
+    /**
+     * Files every type in `$components`, and answers with the slot each landed in: what
+     * {@see ComponentNames::rename()} takes to point a schema that names a type at its component.
+     *
+     * @return array<string, string> escaped key => slot
+     */
+    public function fileTypes(ComponentRegistry $components): array
+    {
+        $held = array_flip($components->schemaIds());
+        $slots = [];
+        $filed = [];
+
+        foreach ($this->types as $key => $type) {
+            $id = $type->id();
+            // With no identity, the name and the content are the whole of what tells two shapes apart.
+            $claim = $id ?? "\0".$type->component."\0".Json::stable($type->schema);
+            $slot = $held[$claim] ?? null;
+            if ($slot === null) {
+                $slot = $components->declareSchema((string) $key, $type->component, $type->schema, $id, $type->namespace);
+                $held[$claim] = $slot;
+                $filed[$slot] = $type;
+            }
+            $slots[Pointer::escape((string) $key)] = (string) $slot;
+        }
+
+        // A reference can lead to a type filed after it, or to its own, so they are pointed once all have a slot.
+        foreach ($filed as $slot => $type) {
+            $components->replaceSchema((string) $slot, ComponentNames::rename($type->schema, $slots), $type->id());
+        }
+
+        return $slots;
     }
 
     /**
