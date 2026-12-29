@@ -9,6 +9,12 @@
   "packages": {
     "symfony/framework-bundle": "8.0.0"
   },
+  "securitySchemes": {
+    "bearerAuth": {
+      "type": "http",
+      "scheme": "bearer"
+    }
+  },
   "types": {
     "App\\Entity\\Post": {
       "identity": "App\\Entity\\Post",
@@ -42,6 +48,17 @@
           },
           "presence": "required",
           "nullable": true
+        },
+        {
+          "name": "tags",
+          "type": {
+            "kind": "list",
+            "items": {
+              "kind": "scalar",
+              "scalar": "string"
+            }
+          },
+          "presence": "required"
         }
       ],
       "source": {
@@ -88,20 +105,37 @@
               "value": 1
             }
           ]
+        },
+        {
+          "name": "tags",
+          "type": {
+            "kind": "list",
+            "items": {
+              "kind": "scalar",
+              "scalar": "string"
+            },
+            "itemConstraints": [
+              {
+                "is": "maxLength",
+                "value": 30
+              }
+            ]
+          },
+          "presence": "optional",
+          "default": []
         }
       ],
       "source": {
         "file": "src/Dto/StorePost.php"
       }
     },
-    "Symfony\\Component\\Validator\\Exception\\ValidationFailedException": {
-      "identity": "Symfony\\Component\\Validator\\Exception\\ValidationFailedException",
-      "name": "ValidationFailedException",
+    "Symfony\\Component\\Validator\\ConstraintViolationList": {
+      "identity": "Symfony\\Component\\Validator\\ConstraintViolationList",
+      "name": "ConstraintViolationList",
       "namespace": [
         "Symfony",
         "Component",
-        "Validator",
-        "Exception"
+        "Validator"
       ],
       "fields": [
         {
@@ -158,9 +192,97 @@
                     "scalar": "string"
                   },
                   "presence": "required"
+                },
+                {
+                  "name": "template",
+                  "type": {
+                    "kind": "scalar",
+                    "scalar": "string"
+                  },
+                  "presence": "required"
+                },
+                {
+                  "name": "parameters",
+                  "type": {
+                    "kind": "union",
+                    "members": [
+                      {
+                        "kind": "map",
+                        "key": {
+                          "kind": "scalar",
+                          "scalar": "string"
+                        },
+                        "value": {
+                          "kind": "scalar",
+                          "scalar": "string"
+                        }
+                      },
+                      {
+                        "kind": "list",
+                        "items": {
+                          "kind": "scalar",
+                          "scalar": "string"
+                        }
+                      }
+                    ]
+                  },
+                  "presence": "required",
+                  "description": "The values that fill the template. An empty list when there are none."
+                },
+                {
+                  "name": "type",
+                  "type": {
+                    "kind": "scalar",
+                    "scalar": "string"
+                  },
+                  "presence": "optional"
                 }
               ]
             }
+          },
+          "presence": "required"
+        }
+      ]
+    },
+    "Symfony\\Component\\ErrorHandler\\Exception\\FlattenException": {
+      "identity": "Symfony\\Component\\ErrorHandler\\Exception\\FlattenException",
+      "name": "FlattenException",
+      "namespace": [
+        "Symfony",
+        "Component",
+        "ErrorHandler",
+        "Exception"
+      ],
+      "fields": [
+        {
+          "name": "type",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "title",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "status",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "detail",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
           },
           "presence": "required"
         }
@@ -172,6 +294,7 @@
       "method": "GET",
       "path": "/api/posts",
       "handler": "App\\Controller\\PostController::index",
+      "group": "Post",
       "source": {
         "file": "src/Controller/PostController.php",
         "symbol": "App\\Controller\\PostController::index"
@@ -192,6 +315,7 @@
             "scalar": "string"
           },
           "presence": "optional",
+          "default": "title",
           "constraints": [
             {
               "is": "oneOf",
@@ -221,6 +345,19 @@
               "type": "App\\Entity\\Post"
             }
           }
+        },
+        {
+          "fact": "error",
+          "affects": "response:default",
+          "producer": "integration:framework-errors",
+          "layer": "integration",
+          "status": "default",
+          "mediaType": "application/json",
+          "type": {
+            "kind": "ref",
+            "type": "Symfony\\Component\\ErrorHandler\\Exception\\FlattenException"
+          },
+          "component": "Problem"
         }
       ]
     },
@@ -228,11 +365,13 @@
       "method": "POST",
       "path": "/api/posts",
       "handler": "App\\Controller\\PostController::store",
+      "group": "Post",
       "source": {
         "file": "src/Controller/PostController.php",
         "symbol": "App\\Controller\\PostController::store"
       },
       "dependencies": [
+        "config/packages/security.yaml",
         "src/Controller/PostController.php",
         "src/Dto/StorePost.php",
         "src/Entity/Post.php"
@@ -249,7 +388,33 @@
           },
           "mediaTypes": [
             "application/json"
-          ]
+          ],
+          "presence": "required"
+        },
+        {
+          "fact": "security",
+          "affects": "security",
+          "producer": "integration:security",
+          "layer": "integration",
+          "anyOf": [
+            {
+              "bearerAuth": []
+            }
+          ],
+          "source": {
+            "file": "config/packages/security.yaml"
+          }
+        },
+        {
+          "fact": "error",
+          "affects": "response:401",
+          "producer": "integration:security",
+          "layer": "integration",
+          "status": 401,
+          "description": "No token, or one that is not valid.",
+          "source": {
+            "file": "config/packages/security.yaml"
+          }
         },
         {
           "fact": "response",
@@ -264,17 +429,44 @@
           }
         },
         {
+          "fact": "response.header",
+          "affects": "response:201",
+          "producer": "inference",
+          "layer": "inference",
+          "status": 201,
+          "name": "Location",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required",
+          "description": "The URL of the new post."
+        },
+        {
           "fact": "error",
           "affects": "response:422",
           "producer": "integration:framework-errors",
           "layer": "integration",
           "status": 422,
-          "mediaType": "application/problem+json",
+          "mediaType": "application/json",
           "type": {
             "kind": "ref",
-            "type": "Symfony\\Component\\Validator\\Exception\\ValidationFailedException"
+            "type": "Symfony\\Component\\Validator\\ConstraintViolationList"
           },
           "component": "ValidationFailed"
+        },
+        {
+          "fact": "error",
+          "affects": "response:default",
+          "producer": "integration:framework-errors",
+          "layer": "integration",
+          "status": "default",
+          "mediaType": "application/json",
+          "type": {
+            "kind": "ref",
+            "type": "Symfony\\Component\\ErrorHandler\\Exception\\FlattenException"
+          },
+          "component": "Problem"
         }
       ]
     }

@@ -35,6 +35,162 @@ it('has a row for every example', function (): void {
     expect($files)->toBe(['laravel-go.json', 'laravel-php.json', 'laravel-rust.json', 'pack.yaml', 'performance.json', 'symfony.json']);
 });
 
+it('holds a known fact to its members', function (array $fact, bool $accepted): void {
+    $root = dirname(__DIR__, 2).'/docs/design/multi-language';
+    $bundle = json_decode((string) file_get_contents($root.'/examples/symfony.json'), true);
+    $bundle['operations'][0]['facts'] = [['affects' => 'operation', 'producer' => 'inference', 'layer' => 'inference', ...$fact]];
+    $draft = json_decode((string) file_get_contents($root.'/facts.schema.json'));
+
+    $document = json_decode((string) json_encode($bundle));
+
+    expect((new Validator)->validate($document, $draft)->isValid())->toBe($accepted);
+})->with(function (): array {
+    $string = ['kind' => 'scalar', 'scalar' => 'string'];
+    $parameter = ['fact' => 'parameter', 'affects' => 'query', 'name' => 'page', 'type' => $string, 'presence' => 'optional'];
+    $list = ['fact' => 'query.list', 'name' => 'sort', 'delimiter' => ',', 'values' => ['title'], 'closed' => true];
+    $member = ['name' => 'tag', 'match' => 'exact', 'type' => $string];
+    $filters = ['fact' => 'query.filters', 'name' => 'filter', 'closed' => true, 'members' => [$member]];
+    $body = ['fact' => 'body', 'type' => $string, 'mediaTypes' => ['application/json']];
+    $header = ['fact' => 'response.header', 'status' => 429, 'name' => 'Retry-After', 'type' => $string, 'presence' => 'required'];
+
+    return [
+        'a parameter with a default, examples and prose' => [[...$parameter, 'default' => 1, 'examples' => [1, 2], 'description' => 'The page.', 'deprecated' => true], true],
+        'a misspelled member' => [[...$parameter, 'deafult' => 1], false],
+        'another fact\'s member' => [[...$body, 'delimiter' => ','], false],
+        'examples that are not a list' => [[...$parameter, 'examples' => 'one'], false],
+        'a described list' => [[...$list, 'description' => 'The order.'], true],
+        'filters that were all read, on a server that ignores others' => [[...$filters, 'rejectsUnknown' => false], true],
+        'a rejectsUnknown that is not a yes or no' => [[...$filters, 'rejectsUnknown' => 'sometimes'], false],
+        'refusing unlisted filters without having read them all' => [[...$filters, 'rejectsUnknown' => true, 'closed' => false], false],
+        'refusing unlisted filters, all of them read' => [[...$filters, 'rejectsUnknown' => true], true],
+        'a partly read list of filters' => [[...$filters, 'closed' => false], true],
+        'a filter repeated with brackets' => [[...$filters, 'members' => [[...$member, 'repeat' => 'brackets', 'default' => 'a', 'examples' => ['b'], 'description' => 'A tag.', 'deprecated' => false]]], true],
+        'a filter repeated some other way' => [[...$filters, 'members' => [[...$member, 'repeat' => 'commas']]], false],
+        'a body that may be left out' => [[...$body, 'presence' => 'optional'], true],
+        'a body whose presence is unknown' => [[...$body, 'presence' => 'unknown'], false],
+        'a default response' => [['fact' => 'error', 'affects' => 'response:default', 'status' => 'default'], true],
+        'a range of statuses' => [['fact' => 'error', 'affects' => 'response:5XX', 'status' => '5XX'], true],
+        'a range that does not exist' => [['fact' => 'error', 'affects' => 'response', 'status' => '6XX'], false],
+        'a status that does not exist' => [['fact' => 'error', 'affects' => 'response', 'status' => 600], false],
+        'a response header' => [[...$header, 'description' => 'Seconds to wait.'], true],
+        'a response header on a range' => [[...$header, 'status' => '5XX'], true],
+        'a response header on a status that does not exist' => [[...$header, 'status' => '6XX'], false],
+        'a response header that does not say whether it is always sent' => [array_diff_key($header, ['presence' => true]), false],
+        'a response header that is not a token' => [[...$header, 'name' => 'Retry After'], false],
+        'a header parameter that is not a token' => [[...$parameter, 'affects' => 'header', 'name' => "X-Page\r\nX-Other"], false],
+        'a query parameter that is not a token' => [[...$parameter, 'name' => 'filter[page]'], true],
+        'an error component that is not a legal key' => [['fact' => 'error', 'status' => 404, 'component' => 'Not Found'], false],
+        'a security requirement' => [['fact' => 'security', 'anyOf' => [['bearerAuth' => ['read:posts']]]], true],
+        'a security requirement no scheme could be named by' => [['fact' => 'security', 'anyOf' => [['bearer auth' => ['read:posts']]]], false],
+        'rules on array items' => [[...$parameter, 'type' => ['kind' => 'list', 'items' => $string, 'itemConstraints' => [['is' => 'maxLength', 'value' => 255]]]], true],
+        'an array item rule nobody defined' => [[...$parameter, 'type' => ['kind' => 'list', 'items' => $string, 'itemConstraints' => [['is' => 'max', 'value' => 255]]]], false],
+    ];
+});
+
+it('holds the rest of a bundle to the rules the design states', function (Closure $change, bool $accepted): void {
+    $root = dirname(__DIR__, 2).'/docs/design/multi-language';
+    $bundle = json_decode((string) file_get_contents($root.'/examples/symfony.json'));
+    $change($bundle);
+    $draft = json_decode((string) file_get_contents($root.'/facts.schema.json'));
+
+    expect((new Validator)->validate($bundle, $draft)->isValid())->toBe($accepted);
+})->with([
+    'a tagged, deprecated operation' => [function (stdClass $b): void {
+        $b->operations[0]->tags = ['Posts'];
+        $b->operations[0]->deprecated = true;
+    }, true],
+    'a tag that is not in a list' => [function (stdClass $b): void {
+        $b->operations[0]->tags = 'Posts';
+    }, false],
+    'a group for the default tag' => [function (stdClass $b): void {
+        $b->operations[0]->group = 'Blog posts';
+    }, true],
+    'a control character in the group' => [function (stdClass $b): void {
+        $b->operations[0]->group = "Post\0";
+    }, false],
+    'a control character in a tag' => [function (stdClass $b): void {
+        $b->operations[0]->tags = ["Posts\n"];
+    }, false],
+    'a component name that is not a legal key' => [function (stdClass $b): void {
+        $b->types->{'App\Entity\Post'}->component = 'Post/Summary';
+    }, false],
+    'a component name on an instance of a generic type' => [function (stdClass $b): void {
+        $b->types->{'App\Entity\Post'}->component = 'PostSummary';
+        $b->types->{'App\Entity\Post'}->arguments = [(object) ['kind' => 'scalar', 'scalar' => 'int']];
+    }, false],
+    'an item rule nobody translated, inside an argument' => [function (stdClass $b): void {
+        $rule = (object) ['native' => (object) ['kind' => 'constraint', 'id' => 'iban']];
+        $b->types->{'App\Entity\Post'}->arguments = [(object) ['kind' => 'list', 'items' => (object) ['kind' => 'scalar', 'scalar' => 'string'], 'itemConstraints' => [$rule]]];
+    }, false],
+    'a view with a component name, and a field with a default' => [function (stdClass $b): void {
+        $type = $b->types->{'App\Entity\Post'};
+        $type->view = 'list,public';
+        $type->component = 'PostSummary';
+        $type->fields[1]->default = '';
+        $type->fields[1]->examples = ['Hello'];
+        $type->fields[1]->deprecated = true;
+    }, true],
+]);
+
+it('asks of a security scheme what OpenAPI asks', function (array $scheme, bool $accepted, string $name = 'main'): void {
+    $root = dirname(__DIR__, 2).'/docs/design/multi-language';
+    $bundle = json_decode((string) file_get_contents($root.'/examples/symfony.json'));
+    $bundle->securitySchemes = json_decode((string) json_encode([$name => $scheme]));
+    $draft = json_decode((string) file_get_contents($root.'/facts.schema.json'));
+
+    expect((new Validator)->validate($bundle, $draft)->isValid())->toBe($accepted);
+})->with(function (): iterable {
+    $key = ['type' => 'apiKey', 'name' => 'X-Key', 'in' => 'header'];
+    $bearer = ['type' => 'http', 'scheme' => 'bearer'];
+    $connect = ['type' => 'openIdConnect', 'openIdConnectUrl' => 'https://id.example.test/.well-known/openid-configuration'];
+
+    yield 'an API key' => [$key, true];
+    yield 'an API key with no name' => [['type' => 'apiKey', 'in' => 'header'], false];
+    yield 'an API key that does not say where' => [['type' => 'apiKey', 'name' => 'X-Key'], false];
+    yield 'an API key in the body' => [[...$key, 'in' => 'body'], false];
+    yield 'an API key header that is not a token' => [[...$key, 'name' => 'X Key'], false];
+    yield 'an API key in a query parameter that is not a token' => [[...$key, 'name' => 'auth[key]', 'in' => 'query'], true];
+    yield 'a control character in an API key name' => [[...$key, 'name' => "key\0", 'in' => 'query'], false];
+    yield 'a bearer token' => [[...$bearer, 'bearerFormat' => 'JWT', 'description' => 'A token.'], true];
+    yield 'HTTP with no scheme' => [['type' => 'http'], false];
+    yield 'an HTTP scheme that is not a token' => [[...$bearer, 'scheme' => 'bearer token'], false];
+    yield 'a bearer format on basic' => [['type' => 'http', 'scheme' => 'basic', 'bearerFormat' => 'JWT'], false];
+    yield 'mutual TLS' => [['type' => 'mutualTLS'], true];
+    yield 'a type OpenAPI does not have' => [['type' => 'bearer'], false];
+    yield 'no type' => [['scheme' => 'bearer'], false];
+    yield 'a member of another type' => [[...$bearer, 'in' => 'header'], false];
+    yield 'a misspelled member' => [[...$bearer, 'bearerFromat' => 'JWT'], false];
+    yield 'a name that is not a legal key' => [$bearer, false, 'main scheme'];
+    yield 'OpenID Connect' => [$connect, true];
+    yield 'OpenID Connect with no URL' => [['type' => 'openIdConnect'], false];
+    yield 'a URL that is not http' => [[...$connect, 'openIdConnectUrl' => 'javascript:alert(1)'], false];
+    yield 'OAuth with no flows' => [['type' => 'oauth2'], false];
+    yield 'a flow OpenAPI does not have' => [['type' => 'oauth2', 'flows' => ['magic' => ['scopes' => ['a' => 'A']]]], false];
+
+    $flows = [
+        'implicit' => ['authorizationUrl'],
+        'password' => ['tokenUrl'],
+        'clientCredentials' => ['tokenUrl'],
+        'authorizationCode' => ['authorizationUrl', 'tokenUrl'],
+        'deviceAuthorization' => ['deviceAuthorizationUrl', 'tokenUrl'],
+    ];
+
+    foreach ($flows as $flow => $urls) {
+        $members = [...array_fill_keys($urls, 'https://id.example.test/oauth'), 'scopes' => ['read' => 'Read posts.']];
+
+        yield $flow => [['type' => 'oauth2', 'flows' => [$flow => $members]], true];
+        yield $flow.' with a member of no flow' => [['type' => 'oauth2', 'flows' => [$flow => [...$members, 'url' => 'https://id.example.test']]], false];
+
+        foreach (array_keys($members) as $member) {
+            yield $flow.' without '.$member => [['type' => 'oauth2', 'flows' => [$flow => array_diff_key($members, [$member => true])]], false];
+        }
+
+        foreach ($urls as $url) {
+            yield $flow.' with a '.$url.' that is not http' => [['type' => 'oauth2', 'flows' => [$flow => [...$members, $url => 'ftp://id.example.test']]], false];
+        }
+    }
+});
+
 it('holds a fact to the rules the design states', function (array $fact, bool $accepted): void {
     $root = dirname(__DIR__, 2).'/docs/design/multi-language';
     $bundle = json_decode((string) file_get_contents($root.'/examples/laravel-go.json'), true);
@@ -45,10 +201,11 @@ it('holds a fact to the rules the design states', function (array $fact, bool $a
 
     expect((new Validator)->validate($document, $draft)->isValid())->toBe($accepted);
 })->with([
-    'a fact nobody has defined yet' => [['fact' => 'acme.new', 'affects' => 'query', 'producer' => 'inference', 'layer' => 'inference'], true],
-    'one that does not say what it affects' => [['fact' => 'acme.new', 'producer' => 'inference', 'layer' => 'inference'], false],
+    'a known fact' => [['fact' => 'openapi', 'affects' => 'operation', 'producer' => 'inference', 'layer' => 'inference', 'target' => '/x-a', 'value' => 1], true],
+    'a fact nobody has defined yet' => [['fact' => 'acme.new', 'affects' => 'query', 'producer' => 'inference', 'layer' => 'inference'], false],
+    'one that does not say what it affects' => [['fact' => 'openapi', 'producer' => 'inference', 'layer' => 'inference', 'target' => '/x-a', 'value' => 1], false],
     'a known fact missing a member' => [['fact' => 'query.list', 'affects' => 'query', 'producer' => 'inference', 'layer' => 'inference', 'name' => 'sort'], false],
-    'an absolute path' => [['fact' => 'acme.new', 'affects' => 'query', 'producer' => 'inference', 'layer' => 'inference', 'source' => ['file' => '/home/app.go']], false],
+    'an absolute path' => [['fact' => 'openapi', 'affects' => 'operation', 'producer' => 'inference', 'layer' => 'inference', 'target' => '/x-a', 'value' => 1, 'source' => ['file' => '/home/app.go']], false],
 ]);
 
 it('holds a generic type to the rules the design states', function (Closure $change, bool $accepted): void {

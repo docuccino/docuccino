@@ -64,6 +64,7 @@ Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
 | `facts` | The format version |
 | `adapter` | Name, version, language, framework |
 | `packages` | Installed packages and their resolved versions |
+| `securitySchemes` | What each scheme named by a `security` fact is. One in `docuccino.yaml` with the same name wins, with a diagnostic when they differ |
 | `packs` | Packs the adapter found, inlined (§6) |
 | `types` | Every named type: fields, enum cases, or another type such as a union |
 | `operations` | One entry per method and path, each with a list of facts |
@@ -78,8 +79,9 @@ Document settings stay in `docuccino.yaml`, which the core reads directly.
 | `parameter` | One path, query, header or cookie parameter |
 | `query.list` | A delimited list: sorts, includes, sparse fields |
 | `query.filters` | A group of named filters |
-| `body` | The request body and its media types |
-| `response`, `error` | A status, its body and media type |
+| `body` | The request body, its media types, and whether it may be left out |
+| `response`, `error` | A status, its body and media type. The status may be `5XX` or `default` |
+| `response.header` | One header sent with a status |
 | `security` | Which schemes satisfy the operation |
 | `native` | "I saw this and could not translate it" (§6) |
 | `openapi` | A literal OpenAPI fragment, for anything no fact covers |
@@ -92,9 +94,20 @@ Pagination has no fact, see §5.
   `"name": "order"`. The core never knows there was a default.
 - **`packages` is not an input to the core's code.** Only a pack's `when` may read it. The day the core
   contains "if Go", the boundary has failed.
-- **Value sets say whether they are complete.** `closed: true` is a promise that nothing else is
-  accepted, and only then does the core publish an `enum`. A partly read list is `closed: false`,
-  which publishes a string and a diagnostic.
+- **`closed` says a list is complete.** For a set of values it also promises that nothing else is accepted,
+  and only then does the core publish an `enum`. A partly read set is `closed: false`, which publishes a
+  string and a diagnostic.
+- **A filter that is not listed** may be refused or ignored, so `query.filters` says which in `rejectsUnknown`.
+  Left out, it is not known, and the core claims nothing.
+- **A default does not make a value optional.** A framework can apply a default and then refuse it, so the
+  adapter always sends `presence`, and the core never works it out from `default`.
+- **A body is required** unless it says `"presence": "optional"`. Several `body` facts combine by media type,
+  so JSON and multipart can differ.
+- **Several facts for one status are alternatives.** Bodies with the same status and media type become a
+  union, in an order that does not depend on the bundle's. This holds within a layer; a higher layer still
+  replaces a lower one.
+- **`tags` are the author's own.** For everything else the adapter sends a `group`, such as `Post` for a
+  `PostController`, which `tags.default_strategy` may use. `tags.map` applies to both, as today.
 - **Expression choices stay in the core.** `query.filters` does not say whether to publish
   `filter[status]` or one deepObject; `representation.filters` decides. That is why a fact is better
   than an `openapi` fragment whenever one exists.
@@ -106,7 +119,8 @@ Pagination has no fact, see §5.
 
 ### When the two sides are different versions
 
-The schema is strict, because it is what adapters are tested against. The core is lenient:
+The schema is strict, because it is what adapters are tested against: an unknown fact or member is refused.
+The core is lenient, and never rejects a bundle for one:
 
 - **An unknown fact** is not applied, and the core reports it. `affects` says which part of the
   operation it was about, so the core stops claiming certainty there. That is why `affects` is
@@ -267,8 +281,8 @@ middleware would teach people to ignore the channel.
 
 **Caching.** A pack's bytes and the resolved versions its `when` reads are part of the fragment key.
 
-**What a pack cannot do** is define a new kind of fact. An adapter author who can emit a new fact can
-already emit the facts or `openapi` fragment it would expand to.
+**What a pack cannot do** is define a new kind of fact. An adapter can already emit the facts or `openapi`
+fragment it would expand to.
 
 ### Code extensions
 
@@ -416,6 +430,8 @@ final class StorePost
     public function __construct(
         #[Assert\NotBlank] #[Assert\Length(max: 255)] public string $title,
         #[Assert\NotBlank] public string $body,
+        /** @var list<string> */
+        #[Assert\All([new Assert\Length(max: 30)])] public array $tags = [],
     ) {}
 }
 
@@ -426,15 +442,23 @@ public function store(#[MapRequestPayload] StorePost $post): JsonResponse
 Symfony is here because three frameworks called Laravel share enough ideas to hide a mistake. Trying it
 on paper changed the format:
 
-- **Serializer groups** give one class several shapes, which is why types have a `view`.
-- **Security comes from voters and firewall rules**, so `security` is its own fact and middleware is
-  only ever a `native` item.
-- **Validation errors use a different body and media type**, so `error` carries both and the core
-  assumes neither.
+- **Serializer groups** give one class several shapes, which is why types have a `view`. Groups belong to the
+  call, not the class, and nested objects follow them. So the view is the groups, sorted and joined
+  with commas, on every type below that call. `component` can supply a readable name.
+- **Security comes from voters and `access_control` rules**, so `security` is its own fact and middleware is
+  only ever a `native` item. Those rules can be the only sign of it, and the first match wins, so the adapter
+  has to evaluate them.
+- **A normalizer builds an error's body**, not its exception, so the adapter reads the shape there. The default
+  is a problem-details body sent as `application/json`; an application may change either. So `error` carries
+  both and the core assumes neither.
+- **Invalid input is not always a 422.** `#[MapQueryString]` answers 404 by default. The core assumes no status.
+- **A date is not always a `date-time`.** An application can print one without seconds, which RFC 3339
+  requires. The adapter sends the format only where the output matches it.
 - **Blank strings are not turned into null** by default, so `blankAsNull` is set per field by the
   adapter and never assumed.
 
-This has not been checked against a Symfony application. Do that before freezing 1.0.
+The format was then checked by hand against two public Symfony applications, by reading them and not running
+them. Neither uses webhooks, discriminator maps, API Platform or validation groups, so those are unchecked.
 
 ## 8. Why Rust
 
@@ -644,7 +668,7 @@ enough to join real usage to a contract change.
 
 Each step is useful if we stop after it.
 
-1. **Agree this document**, and check the bundle against a real Symfony application.
+1. **Agree this document.**
 2. **Divide `php/core`** along §2, inside PHP. Done when no golden moves and an architecture test holds
    the line.
 3. **Produce and consume bundles in PHP.** Done when the workbench gives identical bytes through a bundle
@@ -683,8 +707,11 @@ adapter states the versions it supports and degrades with a diagnostic outside t
 ## 13. Open questions
 
 - **Named constraints.** The adapter translates rules (§4), but the draft format cannot yet say a condition on
-  another field, an excluded value or a rule on array items. Which deserve a neutral name, and which are only
-  ever a `note`.
+  another field or an excluded value. Which deserve a neutral name, and which are only ever a `note`.
+- **Body formats.** Symfony's `#[MapRequestPayload]` accepts JSON, forms and XML unless told otherwise. Whether
+  to publish all of them or JSON alone.
+- **Attributes that contradict the code.** An attribute outranks inference, so a wrong one wins. Whether an
+  adapter that can see the disagreement should report it.
 - **Binary delivery for PHP.** Per-platform Composer packages or a verified download, and what happens on a
   platform we do not build for.
 - **Transformer order.** Whether any existing extension depends on running between two core transformers.

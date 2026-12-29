@@ -24,6 +24,12 @@
       "type": "object",
       "additionalProperties": { "type": "string" }
     },
+    "securitySchemes": {
+      "description": "Scheme name => OpenAPI Security Scheme Object. Every name a `security` fact uses is defined here or in docuccino.yaml, which wins.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/componentKey" },
+      "additionalProperties": { "$ref": "#/$defs/securityScheme" }
+    },
     "packs": {
       "type": "array",
       "items": {
@@ -53,6 +59,45 @@
     },
     "spelling": { "description": "Ends up in an id or a name, so no control characters.", "type": "string", "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$" },
     "layer": { "enum": ["fallback", "inference", "integration", "docblock", "attribute"] },
+    "status": { "oneOf": [{ "type": "integer", "minimum": 100, "maximum": 599 }, { "enum": ["1XX", "2XX", "3XX", "4XX", "5XX", "default"] }] },
+    "label": { "description": "Free text with no control characters.", "type": "string", "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$" },
+    "componentKey": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
+    "token": { "description": "An HTTP token (RFC 9110), as every header name is.", "type": "string", "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$" },
+    "url": { "type": "string", "pattern": "^https?://[^\\s\\x00-\\x1f\\x7f-\\x9f]+$" },
+    "securityScheme": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": true, "description": { "type": "string" }, "deprecated": { "type": "boolean" } },
+      "oneOf": [
+        {
+          "required": ["name", "in"],
+          "properties": { "type": { "const": "apiKey" }, "name": { "$ref": "#/$defs/label" }, "in": { "enum": ["query", "header", "cookie"] } },
+          "if": { "properties": { "in": { "const": "header" } } },
+          "then": { "properties": { "name": { "$ref": "#/$defs/token" } } }
+        },
+        {
+          "required": ["scheme"],
+          "properties": { "type": { "const": "http" }, "scheme": { "$ref": "#/$defs/token" } },
+          "if": { "properties": { "scheme": { "pattern": "^[Bb][Ee][Aa][Rr][Ee][Rr]$" } } },
+          "then": { "properties": { "bearerFormat": { "type": "string" } } }
+        },
+        { "properties": { "type": { "const": "mutualTLS" } } },
+        { "required": ["flows"], "properties": { "type": { "const": "oauth2" }, "flows": { "$ref": "#/$defs/oauthFlows" }, "oauth2MetadataUrl": { "$ref": "#/$defs/url" } } },
+        { "required": ["openIdConnectUrl"], "properties": { "type": { "const": "openIdConnect" }, "openIdConnectUrl": { "$ref": "#/$defs/url" } } }
+      ],
+      "unevaluatedProperties": false
+    },
+    "oauthFlows": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "implicit": { "type": "object", "required": ["authorizationUrl", "scopes"], "additionalProperties": false, "properties": { "authorizationUrl": { "$ref": "#/$defs/url" }, "refreshUrl": { "$ref": "#/$defs/url" }, "scopes": { "type": "object", "additionalProperties": { "type": "string" } } } },
+        "password": { "type": "object", "required": ["tokenUrl", "scopes"], "additionalProperties": false, "properties": { "tokenUrl": { "$ref": "#/$defs/url" }, "refreshUrl": { "$ref": "#/$defs/url" }, "scopes": { "type": "object", "additionalProperties": { "type": "string" } } } },
+        "clientCredentials": { "type": "object", "required": ["tokenUrl", "scopes"], "additionalProperties": false, "properties": { "tokenUrl": { "$ref": "#/$defs/url" }, "refreshUrl": { "$ref": "#/$defs/url" }, "scopes": { "type": "object", "additionalProperties": { "type": "string" } } } },
+        "authorizationCode": { "type": "object", "required": ["authorizationUrl", "tokenUrl", "scopes"], "additionalProperties": false, "properties": { "authorizationUrl": { "$ref": "#/$defs/url" }, "tokenUrl": { "$ref": "#/$defs/url" }, "refreshUrl": { "$ref": "#/$defs/url" }, "scopes": { "type": "object", "additionalProperties": { "type": "string" } } } },
+        "deviceAuthorization": { "type": "object", "required": ["deviceAuthorizationUrl", "tokenUrl", "scopes"], "additionalProperties": false, "properties": { "deviceAuthorizationUrl": { "$ref": "#/$defs/url" }, "tokenUrl": { "$ref": "#/$defs/url" }, "refreshUrl": { "$ref": "#/$defs/url" }, "scopes": { "type": "object", "additionalProperties": { "type": "string" } } } }
+      }
+    },
     "native": {
       "description": "Something the adapter saw and could not translate. A pack may; otherwise the core widens.",
       "type": "object",
@@ -79,7 +124,7 @@
         },
         { "additionalProperties": false, "required": ["value"], "properties": { "kind": { "const": "literal" }, "value": { "type": ["string", "number", "boolean"] } } },
         { "additionalProperties": false, "properties": { "kind": { "const": "null" } } },
-        { "additionalProperties": false, "required": ["items"], "properties": { "kind": { "const": "list" }, "items": { "$ref": "#/$defs/type" } } },
+        { "additionalProperties": false, "required": ["items"], "properties": { "kind": { "const": "list" }, "items": { "$ref": "#/$defs/type" }, "itemConstraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } } } },
         { "additionalProperties": false, "required": ["key", "value"], "properties": { "kind": { "const": "map" }, "key": { "$ref": "#/$defs/type" }, "value": { "$ref": "#/$defs/type" } } },
         { "additionalProperties": false, "required": ["members"], "properties": { "kind": { "enum": ["union", "intersection"] }, "members": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/type" } } } },
         { "additionalProperties": false, "required": ["fields"], "properties": { "kind": { "const": "object" }, "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } } } },
@@ -115,6 +160,9 @@
         "presence": { "enum": ["required", "optional", "unknown"] },
         "nullable": { "type": "boolean" },
         "blankAsNull": { "type": "boolean" },
+        "default": true,
+        "examples": { "type": "array" },
+        "deprecated": { "type": "boolean" },
         "description": { "type": "string" },
         "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } },
         "source": { "$ref": "#/$defs/source" }
@@ -147,6 +195,7 @@
     "typeDeclaration": {
       "type": "object",
       "required": ["identity", "name", "namespace"],
+      "not": { "required": ["component", "arguments"] },
       "additionalProperties": false,
       "properties": {
         "identity": { "description": "Opaque to the core: hashed, never parsed. `#` is refused because it starts the view.", "$ref": "#/$defs/spelling", "not": { "pattern": "#" } },
@@ -160,6 +209,7 @@
         },
         "view": { "description": "Which of one type's several wire shapes this is.", "$ref": "#/$defs/spelling" },
         "description": { "type": "string" },
+        "component": { "description": "The component name to ask for, where the type's own name and view would not read as a type. Not for an instance of a generic type, whose name comes from its arguments.", "$ref": "#/$defs/componentKey" },
         "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } },
         "cases": {
           "type": "array",
@@ -180,6 +230,9 @@
         "host": { "type": "string" },
         "name": { "type": "string" },
         "handler": { "type": "string" },
+        "tags": { "description": "Only the tags the author wrote.", "type": "array", "items": { "$ref": "#/$defs/label" } },
+        "group": { "description": "What the default tag strategy works from, such as `Post` for a PostController.", "$ref": "#/$defs/label" },
+        "deprecated": { "type": "boolean" },
         "summary": { "type": "string" },
         "description": { "type": "string" },
         "source": { "$ref": "#/$defs/source" },
@@ -191,8 +244,8 @@
       "type": "object",
       "required": ["fact", "affects", "producer", "layer"],
       "properties": {
-        "fact": { "type": "string" },
-        "affects": { "description": "What an older core must stop being certain about when it does not know this fact.", "type": "string", "pattern": "^(path|query|header|cookie|body|security|operation|response(:[1-5](XX|[0-9]{2}))?)$" },
+        "fact": { "enum": ["parameter", "query.list", "query.filters", "body", "response", "error", "response.header", "security", "native", "openapi"] },
+        "affects": { "description": "What an older core must stop being certain about when it does not know this fact.", "type": "string", "pattern": "^(path|query|header|cookie|body|security|operation|response(:([1-5](XX|[0-9]{2})|default))?)$" },
         "producer": { "type": "string", "pattern": "^(inference|attribute|docblock|fallback|integration:[a-z0-9]([a-z0-9-]*[a-z0-9])?)$" },
         "layer": { "$ref": "#/$defs/layer" },
         "source": { "$ref": "#/$defs/source" },
@@ -203,30 +256,36 @@
           "if": { "properties": { "fact": { "const": "parameter" } } },
           "then": {
             "required": ["name", "type", "presence"],
-            "properties": { "name": { "type": "string" }, "type": { "$ref": "#/$defs/type" }, "presence": { "enum": ["required", "optional"] }, "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } } }
+            "properties": { "name": { "type": "string" }, "type": { "$ref": "#/$defs/type" }, "presence": { "enum": ["required", "optional"] }, "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } }, "description": { "type": "string" }, "default": true, "examples": { "type": "array" }, "deprecated": { "type": "boolean" } }
           }
+        },
+        {
+          "if": { "properties": { "fact": { "const": "parameter" }, "affects": { "const": "header" } } },
+          "then": { "properties": { "name": { "$ref": "#/$defs/token" } } }
         },
         {
           "if": { "properties": { "fact": { "const": "query.list" } } },
           "then": {
             "required": ["name", "delimiter", "values", "closed"],
-            "properties": { "name": { "type": "string" }, "delimiter": { "type": "string" }, "values": { "type": "array", "items": { "type": "string" } }, "closed": { "type": "boolean" }, "default": { "type": "array", "items": { "type": "string" } } }
+            "properties": { "name": { "type": "string" }, "delimiter": { "type": "string" }, "values": { "type": "array", "items": { "type": "string" } }, "closed": { "type": "boolean" }, "default": { "type": "array", "items": { "type": "string" } }, "description": { "type": "string" } }
           }
         },
         {
           "if": { "properties": { "fact": { "const": "query.filters" } } },
           "then": {
             "required": ["name", "members", "closed"],
+            "not": { "required": ["rejectsUnknown"], "properties": { "rejectsUnknown": { "const": true }, "closed": { "const": false } } },
             "properties": {
               "name": { "type": ["string", "null"] },
-              "closed": { "type": "boolean" },
+              "closed": { "description": "Every filter the server accepts is listed.", "type": "boolean" },
+              "rejectsUnknown": { "description": "Whether the server refuses a filter that is not listed. Left out when not known.", "type": "boolean" },
               "members": {
                 "type": "array",
                 "items": {
                   "type": "object",
                   "required": ["name", "match", "type"],
                   "additionalProperties": false,
-                  "properties": { "name": { "type": "string" }, "match": { "enum": ["exact", "partial", "prefix", "suffix", "operator", "custom"] }, "type": { "$ref": "#/$defs/type" }, "delimiter": { "type": "string" }, "nullable": { "type": "boolean" }, "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } } }
+                  "properties": { "name": { "type": "string" }, "match": { "enum": ["exact", "partial", "prefix", "suffix", "operator", "custom"] }, "type": { "$ref": "#/$defs/type" }, "delimiter": { "type": "string" }, "repeat": { "description": "How several values are sent as repeated keys: `name[]=a&name[]=b`, or the bare name.", "enum": ["brackets", "plain"] }, "nullable": { "type": "boolean" }, "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } }, "description": { "type": "string" }, "default": true, "examples": { "type": "array" }, "deprecated": { "type": "boolean" } }
                 }
               }
             }
@@ -234,25 +293,33 @@
         },
         {
           "if": { "properties": { "fact": { "const": "body" } } },
-          "then": { "required": ["type", "mediaTypes"], "properties": { "type": { "$ref": "#/$defs/type" }, "mediaTypes": { "type": "array", "minItems": 1, "items": { "type": "string" } } } }
+          "then": { "required": ["type", "mediaTypes"], "properties": { "type": { "$ref": "#/$defs/type" }, "mediaTypes": { "type": "array", "minItems": 1, "items": { "type": "string" } }, "presence": { "description": "Required when left out.", "enum": ["required", "optional"] } } }
         },
         {
           "if": { "properties": { "fact": { "enum": ["response", "error"] } } },
           "then": {
             "required": ["status"],
-            "properties": { "status": { "type": "integer", "minimum": 100, "maximum": 599 }, "type": { "$ref": "#/$defs/type" }, "mediaType": { "type": "string" }, "component": { "type": "string" }, "description": { "type": "string" } }
+            "properties": { "status": { "$ref": "#/$defs/status" }, "type": { "$ref": "#/$defs/type" }, "mediaType": { "type": "string" }, "component": { "$ref": "#/$defs/componentKey" }, "description": { "type": "string" } }
+          }
+        },
+        {
+          "if": { "properties": { "fact": { "const": "response.header" } } },
+          "then": {
+            "required": ["status", "name", "type", "presence"],
+            "properties": { "status": { "$ref": "#/$defs/status" }, "name": { "$ref": "#/$defs/token" }, "type": { "$ref": "#/$defs/type" }, "presence": { "enum": ["required", "optional"] }, "description": { "type": "string" } }
           }
         },
         {
           "if": { "properties": { "fact": { "const": "security" } } },
-          "then": { "required": ["anyOf"], "properties": { "anyOf": { "type": "array", "items": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } } } } }
+          "then": { "required": ["anyOf"], "properties": { "anyOf": { "type": "array", "items": { "type": "object", "propertyNames": { "$ref": "#/$defs/componentKey" }, "additionalProperties": { "type": "array", "items": { "type": "string" } } } } } }
         },
         { "if": { "properties": { "fact": { "const": "native" } } }, "then": { "required": ["native"], "properties": { "native": { "$ref": "#/$defs/native" } } } },
         {
           "if": { "properties": { "fact": { "const": "openapi" } } },
           "then": { "required": ["target", "value"], "properties": { "target": { "description": "JSON Pointer inside the operation.", "type": "string", "pattern": "^/" }, "value": true } }
         }
-      ]
+      ],
+      "unevaluatedProperties": false
     }
   }
 }
