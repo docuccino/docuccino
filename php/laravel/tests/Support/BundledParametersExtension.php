@@ -13,7 +13,7 @@ use Docuccino\Laravel\Extensions\SignedRouteParametersExtension;
 
 /**
  * Stands where {@see SignedRouteParametersExtension} does and writes only what a bundle says, bar the facts
- * {@see BundledPaginationExtension} writes from its own place. Equal priorities run in order of class name,
+ * {@see BundledPathExtension} and {@see BundledPaginationExtension} write from their own places. Equal priorities run in order of class name,
  * which this one's would lose, so its place is stated.
  */
 #[ExtensionOrder(priority: 1, after: [AttributeParametersExtension::class])]
@@ -26,6 +26,6 @@ class BundledParametersExtension extends BundledExtension
 
     protected function writes(Fact $fact): bool
     {
-        return $fact instanceof ParameterFact && $fact->by->producer !== BundledPaginationExtension::PRODUCER;
+        return $fact instanceof ParameterFact && ! BundledPathExtension::isFound($fact) && $fact->by->producer !== BundledPaginationExtension::PRODUCER;
     }
 }

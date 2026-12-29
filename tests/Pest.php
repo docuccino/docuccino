@@ -3967,10 +3967,13 @@ function fragmentCacheDir(string $slug): string
  * Builds a document from its own facts written as a bundle and read back, with no cache, into an empty one, out
  * of a full one and in workers, and holds each to the direct build's bytes and diagnostics. The caller sweeps
  * `$slug` ({@see removeFragmentCacheDirs()}).
+ *
+ * @param  list<string>  $finders  as {@see BundledBuild::withoutFinders()} takes them
  */
-function expectSameFromBundle(string $key, string $slug): void
+function expectSameFromBundle(string $key, string $slug, array $finders = []): void
 {
     [$json, $direct] = BundledBuild::collect($key);
+    $direct = BundledBuild::withoutFinders($direct, $finders);
 
     // Both a winner and what it overruled, or the trail would have nothing to lose.
     expect($direct[0])->toContain('"overrode"')
