@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Docuccino\Laravel\Config\BuildConfig;
 use Docuccino\Laravel\Tests\Fixtures\Middleware\ApplicationAuthenticate;
 use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Router;
 use Workbench\App\Http\Controllers\FormController;
@@ -122,6 +123,38 @@ it('applies the default requirement to an authenticator whatever alias the appli
     'a pattern narrowed to the guard the alias names' => ['auth:web', 'signed-in:web', true],
     'a pattern narrowed to another guard' => ['auth:api', 'signed-in:web', false],
     'an alias of middleware that does not authenticate' => ['auth*', 'throttled:60,1', false],
+]);
+
+/*
+ * The setting's type is refused and reported as falling back, so the build has to fall back too: an authenticator
+ * only the pattern names would otherwise be published as open.
+ */
+it('reads an auth_middleware that is no pattern as the default it reports', function (mixed $written, bool $applied): void {
+    /** @var Router $router */
+    $router = app('router');
+    $router->aliasMiddleware('auth.partner', SubstituteBindings::class);
+    $router->get('api/partner', [FormController::class, 'index'])->middleware('auth.partner');
+    $router->get('api/open', [FormController::class, 'index'])->middleware(SubstituteBindings::class);
+    setBuild('documents.default.security.schemes', ['bearer' => ['type' => 'http', 'scheme' => 'bearer']]);
+    setBuild('documents.default.security.default', [['bearer' => []]]);
+    setBuild('documents.default.security.auth_middleware', $written);
+
+    $paths = stubDocumentArray()['paths'];
+    $refused = $written !== null && ! is_string($written);
+
+    expect($paths['/api/partner']['get']['security'] ?? null)->toBe($applied ? [['bearer' => []]] : null)
+        ->and(isset($paths['/api/partner']['get']['responses']['401']))->toBe($applied)
+        ->and($paths['/api/open']['get'])->not->toHaveKey('security')
+        ->and(diagnosticsCoded(app(BuildConfig::class)->diagnostics(), 'config.value-type'))->toHaveCount($refused ? 1 : 0);
+})->with([
+    'a list' => [['auth*', 'sso'], true],
+    'a switch' => [true, true],
+    'off, unquoted' => [false, true],
+    'a number' => [5, true],
+    'the pattern' => ['auth*', true],
+    'another pattern' => ['sso', false],
+    'an empty pattern' => ['', false],
+    'nothing' => [null, false],
 ]);
 
 /*
