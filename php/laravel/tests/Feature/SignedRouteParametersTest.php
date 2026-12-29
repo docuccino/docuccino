@@ -204,6 +204,22 @@ it('serves a warm build equal to the cold one and re-reads the route whose alias
         ->and(array_keys(paramsByName($operation)))->toBe(['token']);
 });
 
+/** What an action takes away is gone from its facts too, or a document built from them would have it back. */
+it('keeps the facts each operation publishes, and none it ignores', function (): void {
+    $directory = fragmentCacheDir('signed-fragments');
+    generateDocument(key: 'signed');
+
+    $names = [];
+    foreach (glob($directory.'/*.json') ?: [] as $file) {
+        $fragment = json_decode((string) file_get_contents($file), true)['fragment'];
+        $names[$fragment['path']] = array_column($fragment['facts'], 'name');
+    }
+
+    expect($names['/api/signed-links/expiring/{token}'])->toBe(['signature', 'expires'])
+        ->and($names['/api/signed-links/without-expiry/{token}'])->toBe(['signature'])
+        ->and($names['/api/signed-links/unsigned/{token}'])->toBe([]);
+});
+
 it('builds the same document from its facts written down and read back', function (string $key): void {
     // As the package ships it: where it cannot be read the finder says so, and a bundle does not carry that yet.
     config()->set('json-api-paginate', require dirname(__DIR__, 4).'/vendor/spatie/laravel-json-api-paginate/config/json-api-paginate.php');
@@ -273,7 +289,7 @@ it('gives each host and method of one path its own facts', function (): void {
 
     [$json, $direct] = BundledBuild::collect('shared');
     $bundle = FactsBundle::read($json);
-    $names = static fn (string $method, string $path, ?string $host = null): array => array_column($bundle->parameters($method, $path, $host), 'name');
+    $names = static fn (string $method, string $path, ?string $host = null): array => array_column($bundle->facts($method, $path, $host), 'name');
 
     expect($names('GET', '/api/signed-hosts/{token}', 'signed.example.com'))->toBe(['signature', 'expires'])
         ->and($names('GET', '/api/signed-hosts/{token}', 'open.example.com'))->toBe([])

@@ -11,7 +11,6 @@ use Docuccino\Core\Extensions\Context\RouteContext;
 use Docuccino\Core\Extensions\Contracts\OperationExtension;
 use Docuccino\Core\Extensions\Contracts\OperationPhase;
 use Docuccino\Core\Facts\ParameterFact;
-use Docuccino\Core\Facts\ParameterFactApplier;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Laravel\Integrations\Support\PaginationTerminalVisitor;
 
@@ -39,7 +38,7 @@ final class JsonApiPaginateParametersExtension implements OperationExtension
     {
         $facts = $this->facts($context);
         foreach ($facts as $fact) {
-            ParameterFactApplier::apply($fact, $operation);
+            $operation->state($fact);
         }
 
         if ($facts !== [] && ! $this->config->recovered) {
@@ -47,12 +46,8 @@ final class JsonApiPaginateParametersExtension implements OperationExtension
         }
     }
 
-    /**
-     * @internal
-     *
-     * @return list<ParameterFact>
-     */
-    public function facts(RouteContext $context): array
+    /** @return list<ParameterFact> */
+    private function facts(RouteContext $context): array
     {
         // The visitor also folds the outermost call's int args — jsonPaginate(?maxResults, ?defaultSize)
         // per-call-site overrides.

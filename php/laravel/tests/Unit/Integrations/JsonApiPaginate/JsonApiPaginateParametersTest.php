@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Docuccino\Core\Draft\OperationDraft;
-use Docuccino\Core\Facts\ParameterFactApplier;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateConfig;
 use Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateFacts;
@@ -33,7 +32,7 @@ function paginationSchemas(JsonApiPaginateConfig $config, JsonApiPaginateFacts $
 {
     $operation = new OperationDraft;
     foreach ((new JsonApiPaginateParameters)->build($config, $facts, Contribution::integration('json-api-paginate')) as $fact) {
-        ParameterFactApplier::apply($fact, $operation);
+        $operation->state($fact);
     }
 
     return array_column(stripDocuccino($operation->freeze()->toArray())['parameters'] ?? [], 'schema', 'name');

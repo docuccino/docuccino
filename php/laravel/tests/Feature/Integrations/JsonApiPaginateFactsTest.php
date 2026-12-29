@@ -47,6 +47,8 @@ it('builds the same document from its pagination facts written down and read bac
     'by number, with no total' => [['use_simple_pagination' => true], ['page[number]', 'page[size]']],
     'by cursor' => [['use_cursor_pagination' => true], ['page[cursor]', 'page[size]']],
     'under the application\'s own names' => [['pagination_parameter' => 'p', 'number_parameter' => 'n', 'size_parameter' => 's'], ['p[n]', 'p[s]']],
+    // The package reads both from one parameter, so each fact says part of what is published for it.
+    'under one name for both' => [['number_parameter' => 'size'], ['page[size]', 'page[size]']],
     'in the application\'s own sizes' => [['default_size' => 5, 'max_results' => 7], ['page[number]', 'page[size]']],
 ]);
 

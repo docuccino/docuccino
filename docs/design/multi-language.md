@@ -113,7 +113,10 @@ Pagination has no fact, see §5.
   `filter[status]` or one deepObject; `representation.filters` decides. That is why a fact is better
   than an `openapi` fragment whenever one exists.
 - **Paths are relative to the project root.** The schema refuses a leading `/`.
-- **Every fact has a producer and a layer**, so today's precedence rules carry over unchanged.
+- **Every fact has a producer and a layer**, so today's precedence rules carry over unchanged. Within a layer
+  the higher `specificity` wins, and the first stated wins where that is equal too.
+- **An operation's facts are an ordered log.** Every one is applied, and what wins is decided field by field, so
+  two facts about one parameter can each supply part of it.
 - **The adapter translates validation rules.** `required_if` or `not_in` reaches the core as a neutral
   constraint, never as a rule name. Rule names are a framework's, and what they mean moves between its
   releases, so only the adapter can read them. Each adapter writes its own translation.

@@ -11,7 +11,6 @@ use Docuccino\Core\Extensions\Contracts\OperationPhase;
 use Docuccino\Core\Extensions\Ordering\ExtensionOrder;
 use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Core\Facts\ParameterFact;
-use Docuccino\Core\Facts\ParameterFactApplier;
 use Docuccino\Laravel\Extensions\AttributeParametersExtension;
 use Docuccino\Laravel\Extensions\SignedRouteParametersExtension;
 use Docuccino\Laravel\Routing\OasPath;
@@ -33,10 +32,10 @@ class BundledParametersExtension implements OperationExtension
 
     public function handle(OperationDraft $operation, RouteContext $context): void
     {
-        $facts = $this->bundle->parameters(strtoupper($context->httpMethod()), OasPath::of($context->route->uri), $context->route->domain);
+        $facts = $this->bundle->facts(strtoupper($context->httpMethod()), OasPath::of($context->route->uri), $context->route->domain);
         foreach ($facts as $fact) {
-            if ($this->writes($fact)) {
-                ParameterFactApplier::apply($fact, $operation);
+            if ($fact instanceof ParameterFact && $this->writes($fact)) {
+                $operation->state($fact);
             }
         }
     }
