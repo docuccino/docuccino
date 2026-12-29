@@ -20,8 +20,8 @@ Shared behavior:
   every configured document. An unknown key errors and exits `1`. Per-document results
   aggregate: any single document failing fails the whole command.
 - **Diagnostics.** `export`, `validate` and `cache` print diagnostics grouped by route signature in
-  deterministic order; `explain` prints only the ones about the operation it is explaining; `diff`,
-  `clear` and `coverage` print none. `watch` and `install`
+  deterministic order; `explain` prints only the ones about the operation it is explaining, and `diff`
+  only the ones behind a removal it reports; `clear` and `coverage` print none. `watch` and `install`
   print whatever the export they run prints, and nothing of their own — what they report is about your
   setup rather than about the document, which is a console message.
 - **`--memory-limit`.** Accepted by every command that builds a document — `export`, `validate`,
@@ -295,6 +295,10 @@ payload): check whether the artifact belongs to another document or predates a c
 minted, and re-export it if it does. The warning is advisory — `--enforce` never reads it — and stays
 quiet when either side carries a single identity of that kind, where one node replaced by another says
 the same thing and is far likelier.
+
+An operation that failed to build is [left out of the document](/laravel/reference/diagnostics/#routes-operations-and-names),
+so it reads as removed although nobody removed it. The terminal output prints the failure under the diff;
+with `--format=json`, run `docuccino:validate` to see it.
 
 Every node OpenAPI lets a Reference Object stand in for — a path item, a request body, a response, a
 parameter, a security scheme, a schema — is read through `components` on **both** sides, so one that

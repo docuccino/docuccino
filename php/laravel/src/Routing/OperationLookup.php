@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docuccino\Laravel\Routing;
 
+use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Document\PathItem;
 use Docuccino\Core\Support\Hydrate;
 use Illuminate\Routing\Route;
@@ -66,6 +67,22 @@ final readonly class OperationLookup
         usort($operations, static fn (OperationMatch $a, OperationMatch $b): int => [$a->path, $a->method, $a->document] <=> [$b->path, $b->method, $b->document]);
 
         return $operations;
+    }
+
+    /**
+     * The operation a build failure left out, as `GET /api/forms/{form}`: the document's own spelling,
+     * where a diagnostic's signature has the route's host and optional segments. Null for any other
+     * diagnostic.
+     */
+    public static function failed(Diagnostic $diagnostic): ?string
+    {
+        $signature = (string) $diagnostic->routeSignature;
+
+        return match ($diagnostic->code) {
+            'route.build-failed' => strstr($signature, ' ', true).' '.OasPath::of((string) strstr($signature, '/')),
+            'webhook.build-failed' => $signature,
+            default => null,
+        };
     }
 
     /**
