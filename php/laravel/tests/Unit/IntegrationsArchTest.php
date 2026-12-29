@@ -181,8 +181,8 @@ function publicExtensionSurface(): array
         // allow-lists and the set of API versions a request may pin are both enums of strings no
         // generator could name a constant after, and a second minting is how one of them starts
         // renaming a neighbour when a value is added. Versioning may not import an integration, so the
-        // rule lives under Laravel\Support rather than being written twice.
-        'Docuccino\Laravel\Support\ListValueNames',
+        // rule lives beside EnumDecoration rather than being written twice.
+        'Docuccino\Core\Extensions\Schema\ListValueNames',
         // And again: the ONE list of the framework's authentication middleware and of the spellings a
         // route can name it by. Whether a route is authenticated is one fact with readers on both sides
         // of the line — the security layer and the implicit 401 are extensions, Sanctum's mode detection

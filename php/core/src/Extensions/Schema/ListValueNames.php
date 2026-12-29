@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Support;
+namespace Docuccino\Core\Extensions\Schema;
 
 /**
  * Mints the SDK member names for a published enum's values — a Query Builder sort/include allow-list,

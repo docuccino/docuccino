@@ -8,6 +8,7 @@ use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Draft\ParameterDraft;
 use Docuccino\Core\Draft\SchemaDraft;
 use Docuccino\Core\Draft\SchemaKeywords;
+use Docuccino\Core\Extensions\Schema\EnumDecoration;
 use Docuccino\Core\Extensions\Validation\DeepObjectMembers;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Patch\Layer;
@@ -63,11 +64,14 @@ final readonly class ParameterFact implements TypedFact
 
     public function applyTo(OperationDraft $operation): void
     {
+        // An author's own list stays as they wrote it.
+        $named = $this->schema === null ? null : EnumDecoration::named($this->schema, $operation->representation()->enumNaming, derive: ! $this->isDeclared());
+
         if ($this->isDeclared() && $this->in === 'query') {
             $members = new DeepObjectMembers($operation);
             $member = $members->schemaFor($this->name);
             if ($member !== null) {
-                $this->applyToMember($member);
+                $this->applyToMember($member, $named);
                 $members->stateRequired($this->name, $this->required);
                 $members->flush($this->by);
 
@@ -94,19 +98,23 @@ final readonly class ParameterFact implements TypedFact
 
         $schema = $parameter->schema();
         if ($this->isDeclared()) {
-            $this->declareType($schema);
+            $this->declareType($schema, $named);
             $schema->set('format', $this->format, $this->by);
             $schema->set('default', $this->default, $this->by);
         } else {
-            $this->addType($schema);
+            $this->addType($schema, $named);
             $schema->set('format', $this->format, $this->by);
         }
     }
 
-    /** What an author says of `filter[status]`, on the schema that is all there is of it. */
-    private function applyToMember(SchemaDraft $member): void
+    /**
+     * What an author says of `filter[status]`, on the schema that is all there is of it.
+     *
+     * @param  array<string, mixed>|null  $type
+     */
+    private function applyToMember(SchemaDraft $member, ?array $type): void
     {
-        $this->declareType($member);
+        $this->declareType($member, $type);
         $member->set('format', $this->format, $this->by);
         $member->set('description', $this->description, $this->by);
         $this->addNotes($member);
@@ -119,10 +127,11 @@ final readonly class ParameterFact implements TypedFact
         return $this->by->layer === Layer::Attribute;
     }
 
-    private function declareType(SchemaDraft $schema): void
+    /** @param  array<string, mixed>|null  $type */
+    private function declareType(SchemaDraft $schema, ?array $type): void
     {
-        if ($this->schema !== []) {
-            $schema->declareShape($this->schema ?? [], $this->by);
+        if ($type !== []) {
+            $schema->declareShape($type ?? [], $this->by);
 
             return;
         }
@@ -135,12 +144,16 @@ final readonly class ParameterFact implements TypedFact
         }
     }
 
-    /** The type, then the default, then what limits it. */
-    private function addType(SchemaDraft $schema): void
+    /**
+     * The type and its values, then the default, then what else limits it.
+     *
+     * @param  array<string, mixed>|null  $type
+     */
+    private function addType(SchemaDraft $schema, ?array $type): void
     {
         $default = $this->default;
-        foreach ($this->schema ?? [] as $keyword => $value) {
-            if (FactType::isConstraint($keyword)) {
+        foreach ($type ?? [] as $keyword => $value) {
+            if ($keyword !== 'enum' && FactType::isConstraint($keyword)) {
                 $schema->set('default', $default, $this->by);
                 $default = null;
             }

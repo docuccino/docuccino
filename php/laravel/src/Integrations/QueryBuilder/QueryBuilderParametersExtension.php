@@ -16,6 +16,7 @@ use Docuccino\Core\Extensions\Contracts\OperationPhase;
 use Docuccino\Core\Extensions\Ordering\ExtensionOrder;
 use Docuccino\Core\Extensions\Ordering\Priorities;
 use Docuccino\Core\Extensions\Schema\EnumReflection;
+use Docuccino\Core\Extensions\Schema\ListValueNames;
 use Docuccino\Core\Extensions\Validation\ResponseDraftApplier;
 use Docuccino\Core\Inference\ClassMetadata;
 use Docuccino\Core\Inference\ClassRef;
@@ -29,7 +30,6 @@ use Docuccino\Core\TypeGrammar\TypeStringParser;
 use Docuccino\Laravel\Integrations\Eloquent\CastSchema;
 use Docuccino\Laravel\Integrations\Support\PageSizeDefaultExtension;
 use Docuccino\Laravel\Support\IgnoredResponses;
-use Docuccino\Laravel\Support\ListValueNames;
 use ReflectionClass;
 
 /**

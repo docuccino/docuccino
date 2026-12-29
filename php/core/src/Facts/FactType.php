@@ -7,6 +7,7 @@ namespace Docuccino\Core\Facts;
 use Docuccino\Core\Contract\Pointer;
 use Docuccino\Core\Draft\SchemaKeywords;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
+use Docuccino\Core\Extensions\Schema\EnumDecoration;
 use stdClass;
 
 /**
@@ -45,7 +46,7 @@ final class FactType
             foreach ($constraints as $constraint) {
                 $read = $read === null ? null : self::constrained($read, $constraint, '', $reader);
             }
-            if ($read === $schema && $reader->problems() === []) {
+            if ($read !== null && $reader->problems() === [] && self::same($read, $schema)) {
                 return ['type' => $kind, 'constraints' => $constraints];
             }
         }
@@ -53,6 +54,22 @@ final class FactType
         $sent = LiteralObjects::spelled($schema, sent: true);
 
         return ['schema' => $sent === [] ? new stdClass : $sent, 'constraints' => []];
+    }
+
+    /**
+     * Whether two schemas have the same keywords in the same order. A list may have been named in one spelling, which
+     * is a setting of the document and not part of the fact.
+     *
+     * @param  array<string, mixed>  $read
+     * @param  array<string, mixed>  $schema
+     */
+    private static function same(array $read, array $schema): bool
+    {
+        $items = $schema['items'] ?? null;
+        $naming = EnumDecoration::namingOf(is_array($items) ? $items : $schema);
+        $spelled = static fn (array $schema): string|false => json_encode($schema, JSON_PRESERVE_ZERO_FRACTION | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+        return $spelled(EnumDecoration::named($read, $naming, derive: false)) === $spelled($schema);
     }
 
     /**
@@ -66,12 +83,33 @@ final class FactType
         $constraints = [];
         foreach ($schema as $keyword => $value) {
             if (is_string($keyword) && self::isConstraint($keyword)) {
-                $constraints[] = $keyword === 'enum' ? ['is' => 'oneOf', 'values' => $value, 'closed' => true] : ['is' => $keyword, 'value' => $value];
+                $constraints[] = $keyword === 'enum' ? self::closedList($value, $schema) : ['is' => $keyword, 'value' => $value];
                 unset($schema[$keyword]);
             }
         }
 
-        return [$schema, $constraints];
+        // What names or describes the values went with them.
+        return [array_diff_key($schema, array_flip(EnumDecoration::KEYS)), $constraints];
+    }
+
+    /**
+     * The values of an `enum`, with the names and the descriptions they came with.
+     *
+     * @param  array<array-key, mixed>  $schema
+     * @return array<string, mixed>
+     */
+    private static function closedList(mixed $values, array $schema): array
+    {
+        $names = $schema['x-enum-varnames'] ?? $schema['x-enumNames'] ?? null;
+        $descriptions = $schema['x-enum-descriptions'] ?? null;
+
+        return [
+            'is' => 'oneOf',
+            'values' => $values,
+            'closed' => true,
+            ...($names === null ? [] : ['names' => $names]),
+            ...($descriptions === null ? [] : ['descriptions' => $descriptions]),
+        ];
     }
 
     /** Whether a keyword is sent as a constraint beside the type. A scalar's `format` is part of its type. */
@@ -325,7 +363,7 @@ final class FactType
             return $schema;
         }
 
-        $reader->reportUnread($constraint, $is === 'oneOf' ? ['is', 'values', 'closed'] : ['is', 'value'], $at);
+        $reader->reportUnread($constraint, $is === 'oneOf' ? ['is', 'values', 'closed', 'names', 'descriptions'] : ['is', 'value'], $at);
         if ($is === 'oneOf' && ($constraint['closed'] ?? null) !== true) {
             $reader->report($at, 'does not say its values are all there are, so any is accepted');
 
@@ -337,7 +375,42 @@ final class FactType
             return $schema;
         }
 
-        return [...$schema, $keyword => $value];
+        return $is === 'oneOf' && is_array($value)
+            ? self::listed($schema, $value, $constraint, $at, $reader)
+            : [...$schema, $keyword => $value];
+    }
+
+    /**
+     * A closed list with a name and a description for each value, where they were sent.
+     *
+     * @param  array<string, mixed>  $schema
+     * @param  array<mixed>  $values
+     * @param  array<array-key, mixed>  $constraint
+     * @return array<string, mixed>
+     */
+    private static function listed(array $schema, array $values, array $constraint, string $at, ValueReader $reader): array
+    {
+        $beside = [
+            'names' => array_key_exists('names', $constraint) ? $reader->names($constraint['names'], $at.'.names') : null,
+            'descriptions' => array_key_exists('descriptions', $constraint)
+                ? $reader->proses($constraint['descriptions'], $at.'.descriptions')
+                : null,
+        ];
+        foreach ($beside as $member => $texts) {
+            if ($texts !== null && count($texts) !== count($values)) {
+                $reader->report("{$at}.{$member}", 'does not have one for each value');
+                $beside[$member] = null;
+            }
+        }
+
+        $keys = array_map(static fn (mixed $value): string => is_scalar($value) ? (string) $value : '', $values);
+
+        return EnumDecoration::apply(
+            [...$schema, 'enum' => $values],
+            'names',
+            $beside['names'] ?? [],
+            $beside['descriptions'] === null ? [] : array_combine($keys, $beside['descriptions']),
+        );
     }
 
     /**

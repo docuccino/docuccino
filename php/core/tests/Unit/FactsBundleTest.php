@@ -94,6 +94,8 @@ it('reads back every member of a fact', function (ParameterFact $fact) use ($bun
     'a default that is not checked' => [new ParameterFact('query', 'page', ['type' => 'integer', 'maximum' => 5], false, Contribution::integration('links'), default: 9, defaultUnchecked: true)],
     'a note in other words' => [new ParameterFact('query', 'token', ['type' => 'string'], true, Contribution::integration('links'), 'Two, with a comma.', ['a'], paraphrased: ['b', 'c'])],
     'keys in brackets' => [new ParameterFact('query', 'fields', ['type' => 'object', 'additionalProperties' => ['type' => 'string']], false, Contribution::integration('links'), bracketed: true)],
+    'values with names and descriptions' => [new ParameterFact('query', 'sort', ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['0', '-0'], 'x-enumDescriptions' => ['0' => 'Up.', '-0' => 'Down.'], 'x-enum-descriptions' => ['Up.', 'Down.'], 'x-enum-varnames' => ['Up', 'Down'], 'x-enumNames' => ['Up', 'Down']]], false, Contribution::integration('links'))],
+    'values of which one has a description' => [new ParameterFact('query', 'sort', ['type' => 'string', 'enum' => ['a', 'b'], 'x-enum-descriptions' => ['', 'Two.']], false, Contribution::integration('links'))],
     'how its record is found' => [new ParameterFact('path', 'link', ['type' => 'string'], true, Contribution::inference(), binding: ['key' => 'slug', 'scopedTo' => 'team', 'withTrashed' => true])],
     'only what it is matched on' => [new ParameterFact('path', 'link', ['type' => 'string'], true, Contribution::inference(), binding: ['key' => 'slug'])],
     'a source with no line' => [new ParameterFact('query', 'token', ['type' => 'string'], true, Contribution::integration('links', new Source('app/Links.php')))],
@@ -251,6 +253,19 @@ it('leaves out a fact it cannot trust, and says which', function (array $members
     'a specificity that is not a whole number' => [['specificity' => 1.5], '.specificity is not a whole number.'],
     'a specificity in words' => [['specificity' => '1'], '.specificity is not a whole number.'],
     'a layer by its rank' => [['layer' => 20], '.layer is not one an adapter may claim.'],
+]);
+
+it('reads the values of a list without the names or descriptions that are not one for each', function (array $beside, string $problem) use ($withFact, $only): void {
+    $read = FactsBundle::read($withFact(['constraints' => [['is' => 'oneOf', 'values' => ['a', 'b'], 'closed' => true, ...$beside]]]));
+
+    expect($only($read)->schema)->toBe(['type' => 'string', 'enum' => ['a', 'b']])
+        ->and($read->problems())->toBe(['operations[0].facts[0].constraints[0]'.$problem]);
+})->with([
+    'one name short' => [['names' => ['A']], '.names does not have one for each value.'],
+    'a name that is a number' => [['names' => ['A', 2]], '.names[1] is not text without control characters.'],
+    'one name for all' => [['names' => 'A'], '.names is not a list.'],
+    'one description short' => [['descriptions' => ['First.']], '.descriptions does not have one for each value.'],
+    'a description that is a number' => [['descriptions' => ['First.', 2]], '.descriptions[1] is not text.'],
 ]);
 
 it('publishes a fact without the part of it that cannot be trusted', function (array $sent, string $problem) use ($withFact, $only, $members): void {

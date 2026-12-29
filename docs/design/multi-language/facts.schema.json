@@ -191,7 +191,9 @@
           "properties": {
             "is": { "const": "oneOf" },
             "values": { "type": "array", "items": { "type": ["string", "number", "boolean"] } },
-            "closed": { "type": "boolean" }
+            "closed": { "type": "boolean" },
+            "names": { "description": "What the application calls each value, in the order of `values`. Left out where it has no names of its own.", "type": "array", "items": { "$ref": "#/$defs/label" } },
+            "descriptions": { "description": "What each value means, in the order of `values`, and empty where nothing says.", "type": "array", "items": { "type": "string" } }
           }
         },
         { "required": ["is", "note"], "additionalProperties": false, "properties": { "is": { "const": "note" }, "note": { "description": "Published as a paragraph, so not blank.", "type": "string", "pattern": "\\S" }, "inDescription": { "description": "Whether the fact's own description says it already in other words, so that it is published only beneath another's.", "type": "boolean" } } },

@@ -126,8 +126,6 @@ it('sends few types whole, and each for a reason that is known', function (): vo
 
     expect($typed)->toBeGreaterThan(50)
         ->and(array_keys($literal))->toBe([
-            // Its values have names, which are the core's to give once it names an enum itself.
-            '{"type":"string","enum":["draft","published"],"x-enum-varnames":["Draft","Published"],"x-enumNames":["Draft","Published"]}',
             // Members of an object written in place.
             '{"type":"object","properties":{"x":{"type":"integer"},"y":{"type":"integer"}},"required":["x"]}',
         ]);
@@ -260,7 +258,6 @@ it('makes the same parameters from the facts an operation is left with', functio
 
 /** What a value a request may send is has to be the same set, however the fact of it was written. */
 it('states a closed set of values whole, and no set it could not read', function (): void {
-    setDocuments(['path' => [...documentSettings('path'), 'representation' => ['enums' => ['naming' => 'none']]]]);
     $facts = [];
     foreach (json_decode(BundledBuild::collect('path')[0], true)['operations'] as $operation) {
         $facts[basename(dirname($operation['path']))] = $operation['facts'];

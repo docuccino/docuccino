@@ -214,6 +214,22 @@ final class ValueReader
     }
 
     /**
+     * A list of what {@see optionalProse()} reads, or null and a problem.
+     *
+     * @return list<string>|null
+     */
+    public function proses(mixed $value, string $at): ?array
+    {
+        return $this->items($value, $at, function (mixed $item, string $at): ?string {
+            if (! is_string($item)) {
+                $this->report($at, 'is not text');
+            }
+
+            return is_string($item) ? $item : null;
+        });
+    }
+
+    /**
      * A list with every item read, or null where it is no list or `$read` answers null for one of them.
      *
      * @template T

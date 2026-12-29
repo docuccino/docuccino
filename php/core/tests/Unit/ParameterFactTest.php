@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Docuccino\Core\Draft\OperationDraft;
+use Docuccino\Core\Extensions\Context\RepresentationPolicy;
 use Docuccino\Core\Facts\ParameterFact;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Patch\Layer;
@@ -94,3 +95,26 @@ it('adds what is found, and replaces it with what is declared', function (Contri
     'found' => [Contribution::integration('links'), ['type' => 'string', 'additionalProperties' => ['type' => 'string']]],
     'declared' => [Contribution::attribute(), ['type' => 'string']],
 ]);
+
+/** An SDK needs an identifier for `-a`. A fact need not know that, unless the application has a name for it already. */
+it('names the values of a closed list as the document is set to', function (string $naming, array $schema, bool $declared, array $expected) use ($fact): void {
+    $operation = new OperationDraft(new RepresentationPolicy(enumNaming: $naming));
+    $operation->state($fact(['schema' => $schema, 'by' => $declared ? Contribution::attribute() : Contribution::integration('links')]));
+    $published = $operation->freeze()->toArray()['parameters'][0]['schema'];
+
+    expect(array_intersect_key($published['items'] ?? $published, ['x-enum-varnames' => 1, 'x-enumNames' => 1]))->toBe($expected);
+})->with(static function (): array {
+    $list = ['type' => 'string', 'enum' => ['a', '-a']];
+    $own = [...$list, 'x-enum-varnames' => ['Up', 'Down'], 'x-enumNames' => ['Up', 'Down']];
+
+    return [
+        'both ways' => ['names', $list, false, ['x-enum-varnames' => ['A', 'ADesc'], 'x-enumNames' => ['A', 'ADesc']]],
+        'the values in a list' => ['names', ['type' => 'array', 'items' => $list], false, ['x-enum-varnames' => ['A', 'ADesc'], 'x-enumNames' => ['A', 'ADesc']]],
+        'one way' => ['x-enumNames', $list, false, ['x-enumNames' => ['A', 'ADesc']]],
+        'no way' => ['none', $list, false, []],
+        'by names the application has' => ['x-enum-varnames', $own, false, ['x-enum-varnames' => ['Up', 'Down']]],
+        'by no name, though it has some' => ['none', $own, false, []],
+        'numbers, which make no name' => ['names', ['type' => 'integer', 'enum' => [1, 2]], false, []],
+        'as an author wrote it' => ['names', $list, true, []],
+    ];
+});

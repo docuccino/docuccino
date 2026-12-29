@@ -98,7 +98,7 @@ A type may arrive as a finished JSON Schema in `schema`. It is how PHP moves ove
 a test counts what is left. A literal may leave out `identity`, because some shapes stand for no type.
 
 A `parameter` fact may do the same, with a `schema` in place of its `type`. PHP sends one only where no `type` would
-publish the same schema, such as an `enum` with names for its values. A test counts these too. A `$ref` in one, like
+publish the same schema, such as an object with properties. A test counts these too. A `$ref` in one, like
 a `ref`, names a key of `types`.
 
 ### Limits
@@ -144,6 +144,10 @@ A whole document nests at most 128 deep, and one that nested deeper could not be
 - **Expression choices stay in the core.** `query.filters` does not say whether to publish
   `filter[status]` or one deepObject; `representation.filters` decides. That is why a fact is better
   than an `openapi` fragment whenever one exists.
+- **The core names the values of a closed list**, because an SDK needs an identifier for `-title` and
+  `representation.enums.naming` says how it is given one. An adapter sends `names` only where the application has
+  them, such as the cases of an enum, and `descriptions` where it has those: one for each value, in their order. The
+  list an author declares is published as they wrote it.
 - **Paths are relative to the project root.** The schema refuses a leading `/`.
 - **Every fact has a producer and a layer**, so today's precedence rules carry over unchanged. Within a layer
   the higher `specificity` wins, and the first stated wins where that is equal too.
