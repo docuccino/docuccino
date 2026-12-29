@@ -110,7 +110,7 @@ final class TypeReader
         }
 
         $namespace = $identified ? self::namespace($type['namespace'] ?? null, $at.'.namespace', $reader) : [];
-        $schema = self::schema($type['schema'] ?? null, $at.'.schema', $reader);
+        $schema = self::literal($type['schema'] ?? null, $at.'.schema', $reader);
         if ($texts['name'] === null || in_array(null, $texts, true) || $namespace === null || $schema === null) {
             return null;
         }
@@ -144,8 +144,12 @@ final class TypeReader
         return $segments;
     }
 
-    /** @return array<string, mixed>|null */
-    private static function schema(mixed $value, string $at, ValueReader $reader): ?array
+    /**
+     * A literal schema as a component holds one, or null where it cannot be read or resolved.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function literal(mixed $value, string $at, ValueReader $reader): ?array
     {
         $schema = $reader->object($value, $at);
         if ($schema === null) {
