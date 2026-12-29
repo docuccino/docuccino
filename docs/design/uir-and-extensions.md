@@ -2604,7 +2604,9 @@ provenance, serialized as UIR JSON fragments) — and NOT its identities, which 
 out (below). Key = sha256(tool ver ‖ spec ver ‖ identity-algo ver ‖ document scope ‖ fragment config
 hash ‖ environment digest ‖ build fingerprint ‖ resolved extension list (FQCNs + package versions +
 source digests) ‖ route cache-signature ‖ sha256 of each file in `ActionAnalysis::$dependencyFiles`).
-Assembly → canonicalize → validate always run fresh. Watch mode later = loop incremental build + SSE
+The facts an operation was built from travel on its fragment only where the build is to write a bundle
+of them; those entries have a key of their own, so a fragment without facts is a miss where they are
+asked for. Assembly → canonicalize → validate always run fresh. Watch mode later = loop incremental build + SSE
 push.
 
 The route cache-signature (`RouteDescriptor::cacheSignature()`) is method + URI + NAME + resolved
