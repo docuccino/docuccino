@@ -13,6 +13,7 @@ use Docuccino\Core\Extensions\Validation\DeepObjectMembers;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Patch\Layer;
 use Docuccino\Core\Patch\Remove;
+use stdClass;
 
 /**
  * What is known of one parameter, or part of it: the `parameter` fact of docs/design/multi-language.md §4. A part
@@ -24,6 +25,9 @@ final readonly class ParameterFact implements TypedFact
 {
     public const string KIND = 'parameter';
 
+    /** What may be a header's name, which is a token of RFC 9110. */
+    private const string TOKEN = '/\A[!#$%&\'*+.^_`|~0-9A-Za-z-]+\z/';
+
     /**
      * @param  'path'|'query'|'header'|'cookie'  $in
      * @param  array<string, mixed>|null  $schema  the type and what limits it; `[]` says that anything is accepted
@@ -34,6 +38,10 @@ final readonly class ParameterFact implements TypedFact
      * @param  bool  $bracketed  whether each key of a map or an object is sent as `name[key]=value`
      * @param  array{key?: string, scopedTo?: string, withTrashed?: true}|null  $binding  how the record a path names is found
      * @param  bool  $defaultUnchecked  whether the server uses its default without holding it to the limits of the type
+     * @param  bool  $commaSeparated  whether the values of a list are sent as one, with a `,` between them
+     * @param  string|null  $memberOf  the query parameter this is one key of, sent as `memberOf[name]=value`
+     * @param  bool  $keyOptional  whether `memberOf=value` says the same, with the key left out
+     * @param  bool  $group  whether this only names what others are a key of, and is sent only as them
      */
     public function __construct(
         public string $in,
@@ -50,7 +58,33 @@ final readonly class ParameterFact implements TypedFact
         public bool $bracketed = false,
         public ?array $binding = null,
         public bool $defaultUnchecked = false,
+        public bool $commaSeparated = false,
+        public ?string $memberOf = null,
+        public bool $keyOptional = false,
+        public bool $group = false,
     ) {}
+
+    /** Whether a request can send one of this name. An author may declare another, which only a document can say. */
+    public static function canBeNamed(string $in, string $name): bool
+    {
+        return preg_match($in === 'header' ? self::TOKEN : ValueReader::TEXT, $name) === 1;
+    }
+
+    /** One key of a query parameter, as a request sends it. */
+    public static function memberName(string $of, string $name): string
+    {
+        return "{$of}[{$name}]";
+    }
+
+    /** What it is called as a parameter of its own. */
+    public function parameterName(): string
+    {
+        return match (true) {
+            $this->memberOf === null => $this->name,
+            $this->keyOptional => $this->memberOf,
+            default => self::memberName($this->memberOf, $this->name),
+        };
+    }
 
     public function schema(): ?array
     {
@@ -59,20 +93,33 @@ final readonly class ParameterFact implements TypedFact
 
     public function withSchema(array $schema): static
     {
-        return new self($this->in, $this->name, $schema, $this->required, $this->by, $this->description, $this->notes, $this->default, $this->format, $this->example, $this->paraphrased, $this->bracketed, $this->binding, $this->defaultUnchecked);
+        return new self($this->in, $this->name, $schema, $this->required, $this->by, $this->description, $this->notes, $this->default, $this->format, $this->example, $this->paraphrased, $this->bracketed, $this->binding, $this->defaultUnchecked, $this->commaSeparated, $this->memberOf, $this->keyOptional, $this->group);
     }
 
     public function applyTo(OperationDraft $operation): void
     {
+        $representation = $operation->representation();
+        $schema = $this->group ? ['type' => 'object'] : $this->schema;
         // An author's own list stays as they wrote it.
-        $named = $this->schema === null ? null : EnumDecoration::named($this->schema, $operation->representation()->enumNaming, derive: ! $this->isDeclared());
+        $named = $schema === null ? null : EnumDecoration::named($schema, $representation->enumNaming, derive: ! $this->isDeclared());
 
+        if ($this->memberOf !== null && $representation->filtersDeepObject()) {
+            $this->addMember($operation->parameter($this->in, $this->memberOf), $named);
+
+            return;
+        }
+        // With each key a parameter of its own, there is nothing to publish of what they share.
+        if ($this->group && ! $representation->filtersDeepObject()) {
+            return;
+        }
+
+        $name = $this->parameterName();
         if ($this->isDeclared() && $this->in === 'query') {
             $members = new DeepObjectMembers($operation);
-            $member = $members->schemaFor($this->name);
+            $member = $members->schemaFor($name);
             if ($member !== null) {
                 $this->applyToMember($member, $named);
-                $members->stateRequired($this->name, $this->required);
+                $members->stateRequired($name, $this->required);
                 $members->flush($this->by);
 
                 return;
@@ -80,13 +127,17 @@ final readonly class ParameterFact implements TypedFact
         }
 
         // The order fields are first written in is the order the trail lists what they overrode.
-        $parameter = $operation->parameter($this->in, $this->name);
+        $parameter = $operation->parameter($this->in, $name);
         $parameter->setRequired($this->required, $this->by);
         $parameter->setDescription($this->description, $this->by);
         $this->addNotes($parameter);
-        if ($this->bracketed) {
+        if ($this->bracketed || $this->group) {
             $parameter->set('style', 'deepObject', $this->by);
             $parameter->set('explode', true, $this->by);
+        }
+        if ($this->commaSeparated) {
+            $parameter->set('style', 'form', $this->by);
+            $parameter->set('explode', false, $this->by);
         }
         $parameter->set('example', $this->example, $this->by);
         if ($this->binding !== null) {
@@ -105,6 +156,33 @@ final readonly class ParameterFact implements TypedFact
             $this->addType($schema, $named);
             $schema->set('format', $this->format, $this->by);
         }
+    }
+
+    /**
+     * What is found of one key of an object, on the schema that is all there is of it. Nothing there says how its
+     * values are separated.
+     *
+     * @param  array<string, mixed>|null  $type
+     */
+    private function addMember(ParameterDraft $object, ?array $type): void
+    {
+        $object->set('style', 'deepObject', $this->by);
+        $object->set('explode', true, $this->by);
+        $object->schema()->set('type', 'object', $this->by);
+        // A key is optional until something says otherwise, so finding that it is takes nothing from what does.
+        if ($this->required === true || ($this->required === false && $this->isDeclared())) {
+            $object->schema()->stateMemberRequired($this->name, $this->required, $this->by);
+        }
+
+        $member = $object->schema()->property($this->name);
+        foreach ($type ?? [] as $keyword => $value) {
+            $member->set($keyword, $value, $this->by);
+        }
+        $member->set('format', $this->format, $this->by);
+        $member->set('description', $this->description, $this->by);
+        $this->addNotes($member);
+        $member->set('example', $this->example, $this->by);
+        $member->set('default', $this->default, $this->by);
     }
 
     /**
@@ -174,6 +252,15 @@ final readonly class ParameterFact implements TypedFact
 
     public function toArray(): array
     {
+        if (! self::canBeNamed($this->in, $this->name)) {
+            // Sent as what it publishes, so whoever reads the bundle hears of it.
+            return [
+                ...FactReader::envelope('openapi', $this->in, $this->by),
+                'target' => '/parameters/-',
+                'value' => ['in' => $this->in, 'name' => $this->parameterName(), 'schema' => LiteralObjects::spelled($this->schema ?? [], sent: true) ?: new stdClass],
+            ];
+        }
+
         ['constraints' => $limits] = $type = $this->schema === null ? ['constraints' => []] : FactType::toArray($this->schema);
         $constraints = [
             ...array_map(static fn (string $note): array => ['is' => 'note', 'note' => $note], $this->notes),
@@ -185,6 +272,9 @@ final readonly class ParameterFact implements TypedFact
         return [
             ...FactReader::envelope(self::KIND, $this->in, $this->by),
             'name' => $this->name,
+            ...($this->memberOf === null ? [] : ['memberOf' => $this->memberOf]),
+            ...($this->keyOptional ? ['keyOptional' => true] : []),
+            ...($this->group ? ['group' => true] : []),
             ...array_diff_key($type, ['constraints' => true]),
             ...($this->required === null ? [] : ['presence' => $this->required ? 'required' : 'optional']),
             ...($this->description === null ? [] : ['description' => $this->description]),
@@ -192,6 +282,7 @@ final readonly class ParameterFact implements TypedFact
             ...($this->defaultUnchecked ? ['defaultUnchecked' => true] : []),
             ...($this->example === null ? [] : ['examples' => [$this->example]]),
             ...($this->bracketed ? ['keys' => 'brackets'] : []),
+            ...($this->commaSeparated ? ['delimiter' => ','] : []),
             ...($this->binding === null ? [] : ['binding' => $this->binding]),
             ...($constraints === [] ? [] : ['constraints' => $constraints]),
         ];

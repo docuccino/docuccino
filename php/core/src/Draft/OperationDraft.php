@@ -174,9 +174,14 @@ final class OperationDraft
                 return true;
             }
 
-            $stated = ParameterDraft::keyFor($fact->in, $fact->name);
+            if ($fact->memberOf !== null && $this->representation->filtersDeepObject()) {
+                return $fact->memberOf !== $name && ! self::isInside(FieldPath::toQueryName([$fact->memberOf, $fact->name]), $name);
+            }
 
-            return $stated !== $key && (isset($this->parameters[$stated]) || $in !== 'query' || ! self::isInside($fact->name, $name));
+            $published = $fact->parameterName();
+            $stated = ParameterDraft::keyFor($fact->in, $published);
+
+            return $stated !== $key && (isset($this->parameters[$stated]) || $in !== 'query' || ! self::isInside($published, $name));
         }));
     }
 
@@ -188,6 +193,27 @@ final class OperationDraft
     public function hasMember(string $name): bool
     {
         return (new DeepObjectMembers($this))->claims($name);
+    }
+
+    /**
+     * The schema one key of a query parameter is published with, wherever the document puts it: in one object, or on a
+     * parameter of its own. Null where it publishes none.
+     *
+     * @internal Asked by whoever states facts, which are still a draft.
+     */
+    public function memberSchema(string $of, string $name): ?SchemaDraft
+    {
+        $published = $this->representation->filtersDeepObject() ? $of : ParameterFact::memberName($of, $name);
+        if (! $this->hasParameter('query', $published)) {
+            return null;
+        }
+
+        $schema = $this->parameter('query', $published)->schema();
+        if ($published !== $of) {
+            return $schema;
+        }
+
+        return $schema->hasProperty($name) ? $schema->property($name) : null;
     }
 
     /**

@@ -8,6 +8,8 @@ use Docuccino\Core\Contract\Pointer;
 use Docuccino\Core\Draft\SchemaKeywords;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Extensions\Schema\EnumDecoration;
+use Docuccino\Core\Extensions\Validation\FieldExample;
+use Docuccino\Core\Support\Arr;
 use stdClass;
 
 /**
@@ -378,6 +380,27 @@ final class FactType
         return $is === 'oneOf' && is_array($value)
             ? self::listed($schema, $value, $constraint, $at, $reader)
             : [...$schema, $keyword => $value];
+    }
+
+    /**
+     * Whether a value is one the type and its limits accept. A `format` says no more than what the text is for.
+     *
+     * @param  array<array-key, mixed>  $schema
+     */
+    public static function accepts(array $schema, mixed $value): bool
+    {
+        return FieldExample::rejection(self::limits($schema), $value) === null;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $schema
+     * @return array<string, mixed>
+     */
+    private static function limits(array $schema): array
+    {
+        $limits = array_filter(Arr::stringKeyed($schema), static fn (string $keyword): bool => $keyword === 'type' || self::isConstraint($keyword), ARRAY_FILTER_USE_KEY);
+
+        return is_array($schema['items'] ?? null) ? [...$limits, 'items' => (object) self::limits($schema['items'])] : $limits;
     }
 
     /**

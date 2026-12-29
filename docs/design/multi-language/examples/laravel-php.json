@@ -153,41 +153,48 @@
       ],
       "facts": [
         {
-          "fact": "query.filters",
+          "fact": "parameter",
           "affects": "query",
           "producer": "integration:query-builder",
           "layer": "integration",
-          "name": "filter",
-          "closed": true,
-          "rejectsUnknown": true,
-          "members": [
-            {
-              "name": "title",
-              "match": "partial",
-              "type": {
-                "kind": "scalar",
-                "scalar": "string"
-              },
-              "delimiter": ","
-            }
-          ],
+          "name": "title",
+          "memberOf": "filter",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "optional",
+          "description": "Substring match on `title`.",
           "source": {
             "file": "app/Http/Controllers/PostController.php",
             "symbol": "App\\Http\\Controllers\\PostController::index"
           }
         },
         {
-          "fact": "query.list",
+          "fact": "parameter",
           "affects": "query",
           "producer": "integration:query-builder",
           "layer": "integration",
           "name": "sort",
+          "type": {
+            "kind": "list",
+            "items": {
+              "kind": "scalar",
+              "scalar": "string"
+            },
+            "itemConstraints": [
+              {
+                "is": "oneOf",
+                "values": [
+                  "title",
+                  "-title"
+                ],
+                "closed": true
+              }
+            ]
+          },
           "delimiter": ",",
-          "values": [
-            "title",
-            "-title"
-          ],
-          "closed": true,
+          "presence": "optional",
           "source": {
             "file": "app/Http/Controllers/PostController.php",
             "symbol": "App\\Http\\Controllers\\PostController::index"

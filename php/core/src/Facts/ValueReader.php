@@ -20,7 +20,7 @@ use stdClass;
 final class ValueReader
 {
     /** What may end up in an id or a name: something, and no control characters. */
-    private const string TEXT = '/\A[^\x00-\x1F\x7F-\x{9F}]+\z/u';
+    public const string TEXT = '/\A[^\x00-\x1F\x7F-\x{9F}]+\z/u';
 
     /** How many characters may end up in an id or a name. */
     public const int MAX_SPELLING = 512;

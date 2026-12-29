@@ -32,8 +32,8 @@ OpenAPI 3.1 golden byte for byte and diffs two documents. It still imports a few
 wrong side (`Draft\SchemaKeywords`, `Extensions\Schema\ComponentNames`, `DocumentTransformer`).
 
 The Query Builder integration shows where the middle row divides. `QueryBuilderParameters` turns
-recovered facts into parameters and reads no PHP. `QueryBuilderTraceVisitor` walks PHP syntax. The
-first can be shared; the second is what each language writes for itself.
+what was recovered into parameters and reads no PHP, so another language can port it line for line.
+`QueryBuilderTraceVisitor` walks PHP syntax, and is what each language writes for itself.
 
 ## 3. Layers
 
@@ -80,8 +80,6 @@ because what is found of one depends on those settings.
 |---|---|
 | `operation` | What is said of the operation as a whole: its operation id, prose and tags, and whether it is deprecated or internal |
 | `parameter` | One path, query, header or cookie parameter, or part of what is known of one |
-| `query.list` | A delimited list: sorts, includes, sparse fields |
-| `query.filters` | A group of named filters |
 | `body` | The request body, its media types, and whether it may be left out |
 | `response`, `error` | A status, its body and media type. The status may be `5XX` or `default` |
 | `response.header` | One header sent with a status |
@@ -90,7 +88,10 @@ because what is found of one depends on those settings.
 | `native` | "I saw this and could not translate it" (§6) |
 | `openapi` | A literal OpenAPI fragment, for anything no fact covers |
 
-Pagination has no fact, see §5.
+Pagination has no fact, see §5. Nor has a Query Builder: a sort, an include or a filter is a `parameter`, because once an
+adapter has read its package's configuration there is nothing left to say of one that a `parameter` does not. We
+looked for a difference in grammar between the PHP, Go and Rust packages that a kind of its own would have to state,
+and the three examples say the same.
 
 ### Literal types
 
@@ -126,8 +127,10 @@ A whole document nests at most 128 deep, and one that nested deeper could not be
 - **`closed` says a list is complete.** For a set of values it also promises that nothing else is accepted,
   and only then does the core publish an `enum`. A partly read set is `closed: false`, which publishes a
   string and a diagnostic.
-- **A filter that is not listed** may be refused or ignored, so `query.filters` says which in `rejectsUnknown`.
-  Left out, it is not known, and the core claims nothing.
+- **A list of values is what the server accepts, as a request sends it**: `title` and `-title`, never "`title`, in
+  either direction". `delimiter` says they may be sent together in one value.
+- **A filter that is not listed** may be refused or ignored. An adapter that knows it is refused states the `error`
+  that answers it.
 - **A default does not make a value optional.** A framework can apply a default and then refuse it, so the core
   never works `presence` out from `default`. One fact of a parameter has to say it, and the others may leave it out.
   Where none does, a path parameter is reported and published as required, because a path always has all its
@@ -141,9 +144,15 @@ A whole document nests at most 128 deep, and one that nested deeper could not be
   the attribute's are two facts. PHP's `tags` have been through `tags.map` already, because a mapper can be a
   class of the application's. An adapter that states no tags sends a `group`, such as `Post` for a
   `PostController`, which `tags.default_strategy` may use.
-- **Expression choices stay in the core.** `query.filters` does not say whether to publish
-  `filter[status]` or one deepObject; `representation.filters` decides. That is why a fact is better
-  than an `openapi` fragment whenever one exists.
+- **`representation.filters` is the core's to follow**, and no adapter reads it. An adapter says what a request may
+  send: `status`, with `"memberOf": "filter"`, its type and its `delimiter`. The core publishes that as
+  `filter[status]`, or as a member of one `filter` object, where OpenAPI has no place for the `delimiter`.
+- **`keyOptional` says a request may leave the key out.** The Query Builder reads `fields=id` as `fields[_]=id`, so
+  the fact is `_`, a member of `fields`, with `"keyOptional": true`. It is published as `fields`, or as `_` in an object.
+- **`group` describes the members together**, as "Filter the result set." does. It is sent only as them, so it is
+  published only where they are one object.
+- **The core spells what is sent.** `keys`, `delimiter` and `memberOf` say how a request looks, and the core knows
+  which `style` and `explode` that is. That is why a fact is better than an `openapi` fragment whenever one exists.
 - **The core names the values of a closed list**, because an SDK needs an identifier for `-title` and
   `representation.enums.naming` says how it is given one. An adapter sends `names` only where the application has
   them, such as the cases of an enum, and `descriptions` where it has those: one for each value, in their order. The
@@ -175,8 +184,9 @@ The core is lenient, and never rejects a bundle for one:
 - **A type the core refuses** is reported, and every type that leads to it, directly or through others, becomes
   `{}` whole, with a report naming what was lost. So does the type of a fact that leads to it. Widening only the
   reference would not do: under `not` or `oneOf`, accepting more in one place refuses more in another.
-- **An author can declare what no request can carry**, such as a header called `Bad Name` or a `format` of `""`. The
-  PHP adapter publishes and sends it as it was declared. The core refuses it in a bundle, and says so.
+- **An author can declare what no request can carry**, such as a header called `Bad Name` or a parameter called `""`.
+  The PHP adapter publishes it as it was declared, and sends it as an `openapi` fragment, since no `parameter` may be
+  called that. The core does not read those, and says so.
 
 ### When an operation is left out
 
@@ -204,7 +214,7 @@ An operation the bundle does not have is left out too, as is a route that fails 
 | A renamed parameter or delimiter the adapter already reads from config | Nothing |
 | A changed default in one language's port | That adapter |
 | A feature one port lacks, such as `trashed` filters in the Rust Query Builder | Nothing. That adapter never sends it |
-| A new filter that fits an existing `match` | That adapter |
+| A new kind of filter | That adapter |
 | A new query syntax | That adapter sends `openapi`, and we consider a new fact |
 
 ## 5. Identity
