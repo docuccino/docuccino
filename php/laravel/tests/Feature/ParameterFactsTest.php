@@ -6,15 +6,29 @@ use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Emit\UirEmitter;
 use Docuccino\Core\Facts\FactReader;
 use Docuccino\Core\Facts\ValueReader;
+use Docuccino\Core\Inference\ActionAnalysis;
+use Docuccino\Core\Inference\DType\ClassT;
+use Docuccino\Core\Inference\ReturnSite;
+use Docuccino\Core\Inference\SourceLocation;
 use Docuccino\Core\Inference\TypeEngine;
 use Docuccino\Laravel\Facades\Docuccino;
+use Docuccino\Laravel\Tests\Fixtures\ApiResources\ArticleJsonApiResource;
+use Docuccino\Laravel\Tests\Fixtures\ApiResources\ArticleResource;
 use Docuccino\Laravel\Tests\Fixtures\ParameterFacts\DeclaredParametersController;
+use Docuccino\Laravel\Tests\Fixtures\ParameterFacts\FoundParametersController;
+use Docuccino\Laravel\Tests\Fixtures\ParameterFacts\LaterRulesExtension;
 use Docuccino\Laravel\Tests\Fixtures\ParameterFacts\ObjectFilterExtension;
 use Docuccino\Laravel\Tests\Fixtures\ParameterFacts\ReplacedObjectController;
 use Docuccino\Laravel\Tests\Fixtures\RouteBindings\BindingController;
 use Docuccino\Laravel\Tests\Fixtures\RouteConstraints\ConstraintController;
+use Docuccino\Laravel\Tests\Fixtures\SpatieData\WrappedData;
+use Docuccino\Laravel\Tests\Fixtures\TimacdonaldJsonApi\TimacdonaldArticleResource;
 use Docuccino\Laravel\Tests\Support\BundledBuild;
+use Docuccino\Laravel\Tests\Support\TraceScript;
 use Docuccino\Laravel\Tests\Support\WorkbenchEngine;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Routing\Router;
 
 /*
@@ -22,7 +36,22 @@ use Illuminate\Routing\Router;
  * whoever found each part of one and whatever it overruled.
  */
 beforeEach(function (): void {
-    app()->instance(TypeEngine::class, WorkbenchEngine::make());
+    $page = new ClassT(AnonymousResourceCollection::class, [new ClassT(ArticleResource::class)]);
+    $analyses = [];
+    foreach ([
+        'resource' => new ClassT(ArticleJsonApiResource::class),
+        'package' => new ClassT(TimacdonaldArticleResource::class),
+        'data' => new ClassT(WrappedData::class),
+        'paged' => $page,
+        'byCursor' => $page,
+    ] as $action => $returns) {
+        $analyses[FoundParametersController::class.'::'.$action] = new ActionAnalysis(returns: [new ReturnSite($returns, new SourceLocation(''))]);
+    }
+    $trace = static fn (string $chain): Closure => TraceScript::forChain($chain, Builder::class, variableTypes: ['request' => new ClassT(Request::class)]);
+    app()->instance(TypeEngine::class, WorkbenchEngine::make(analysisOverrides: $analyses, traceOverrides: [
+        FoundParametersController::class.'::paged' => $trace("\$q->paginate(\$request->integer('per_page', 50))"),
+        FoundParametersController::class.'::byCursor' => $trace("\$q->cursorPaginate(\$request->integer('per_page', 10))"),
+    ]));
 
     /** @var Router $router */
     $router = app('router');
@@ -49,8 +78,14 @@ beforeEach(function (): void {
         $router->get("api/declared/objects/{$action}", [ReplacedObjectController::class, $action]);
     }
 
+    // Found of what each returns, and said more of afterwards.
+    Docuccino::extend(LaterRulesExtension::class);
+    foreach (['resource', 'package', 'data', 'paged', 'byCursor'] as $action) {
+        $router->get("api/found/{$action}", [FoundParametersController::class, $action]);
+    }
+
     $documents = [];
-    foreach (['path', 'declared'] as $key) {
+    foreach (['path', 'declared', 'found'] as $key) {
         $documents[$key] = ['info' => ['title' => $key, 'version' => '1.0.0'], 'routes' => ['include' => ["api/{$key}/*"]]];
     }
     setDocuments($documents);
@@ -65,6 +100,7 @@ it('builds the same document from its facts, cold, warm and in parallel', functi
 })->with([
     'of a path' => ['path', ['route-binding.untyped', 'route-constraint.unportable']],
     'declared by an author' => ['declared', []],
+    'found of what an action returns' => ['found', []],
 ]);
 
 /** Without this the test above would pass on a stand-in that ignored what it was given. */
@@ -87,6 +123,9 @@ it('builds another document from a bundle with none of the facts', function (str
     'found of a binding or a constraint' => ['path', 'inference'],
     'found of the path alone' => ['path', 'fallback'],
     'declared by an author' => ['declared', 'attribute'],
+    'of a JSON:API resource, and of its pages' => ['found', 'integration:api-resources'],
+    'of a JSON:API resource of the package' => ['found', 'integration:timacdonald-json-api'],
+    'of the parts of a data object' => ['found', 'integration:spatie-data'],
 ]);
 
 /** The first declaration of a part is the one published, and the trail lists what it overruled as it was written. */
@@ -126,6 +165,24 @@ it('lets an object declared after its members replace them', function (string $a
     'text' => ['thenString', ['type' => 'string', 'required' => ['status']]],
     'either of two types' => ['thenUnion', ['anyOf' => [['type' => 'integer'], ['type' => 'string']], 'required' => ['status']]],
 ]);
+
+it('keeps what was found first over a rule found later, and its default where the rule refuses it', function (): void {
+    $paths = json_decode(BundledBuild::from(BundledBuild::collect('found')[0], 'found')[0], true)['paths'];
+    $of = static fn (string $action): array => paramsByName($paths["/api/found/{$action}"]['get']);
+    $overrode = static fn (array $parameter): array => array_column($parameter['x-docuccino']['provenance'][0]['overrode'], 'field');
+
+    foreach ([[$of('resource'), 'include'], [$of('resource'), 'fields'], [$of('data'), 'include'], [$of('data'), 'only']] as [$parameters, $name]) {
+        expect($parameters[$name]['required'])->toBeFalse()
+            ->and($overrode($parameters[$name]))->toBe(['description', 'required']);
+    }
+    expect($overrode($of('paged')['per_page']))->toBe(['required', 'description'])
+        // The server still pages by 50, which is no value a request may send.
+        ->and($of('paged')['per_page']['schema'])->not->toHaveKey('default')
+        ->and($of('paged')['per_page']['description'])->toBe("Number of items per page.\n\nDefaults to `50`.")
+        ->and($of('byCursor')['per_page']['schema']['default'])->toBe(10)
+        ->and($of('byCursor')['cursor']['schema']['type'])->toBe('string')
+        ->and($of('package')['include'])->toMatchArray(['description' => "Of the action.\n\nValues are separated by `,`.", 'required' => true]);
+});
 
 /** What is taken away is gone from the facts, so stating them again in order makes the same parameters. */
 it('makes the same parameters from the facts an operation is left with', function (): void {

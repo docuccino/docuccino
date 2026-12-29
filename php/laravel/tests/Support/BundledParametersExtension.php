@@ -11,12 +11,12 @@ use Docuccino\Core\Facts\ParameterFact;
 use Docuccino\Laravel\Extensions\AttributeParametersExtension;
 
 /**
- * Stands where {@see AttributeParametersExtension} does and writes only what a bundle says, bar the facts
- * {@see BundledPathExtension} and {@see BundledPaginationExtension} write from their own places. Equal priorities
- * run in order of class name, which this one's would lose, so it has a higher one.
+ * Stands where {@see AttributeParametersExtension} does and writes everything a bundle says of a parameter, bar
+ * the facts {@see BundledPathExtension} writes from its own place: whatever ran between the producers of them
+ * states facts too. Equal priorities run in order of class name, which this one's would lose, so it has a higher one.
  */
 #[ExtensionOrder(priority: 1)]
-class BundledParametersExtension extends BundledExtension
+final class BundledParametersExtension extends BundledExtension
 {
     public function phase(): OperationPhase
     {
@@ -25,6 +25,6 @@ class BundledParametersExtension extends BundledExtension
 
     protected function writes(Fact $fact): bool
     {
-        return $fact instanceof ParameterFact && ! BundledPathExtension::isFound($fact) && $fact->by->producer !== BundledPaginationExtension::PRODUCER;
+        return $fact instanceof ParameterFact && ! BundledPathExtension::isFound($fact);
     }
 }

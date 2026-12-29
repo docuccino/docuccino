@@ -17,11 +17,15 @@ use Docuccino\Laravel\Extensions\PathParametersExtension;
 use Docuccino\Laravel\Extensions\SecurityExtension;
 use Docuccino\Laravel\Extensions\SignedRouteParametersExtension;
 use Docuccino\Laravel\Facades\Docuccino;
+use Docuccino\Laravel\Integrations\ApiResources\JsonApiParametersExtension;
+use Docuccino\Laravel\Integrations\ApiResources\PaginatedResourceParametersExtension;
 use Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension;
 use Docuccino\Laravel\Integrations\Passport\PassportSecurityExtension;
 use Docuccino\Laravel\Integrations\Permission\PermissionExtension;
 use Docuccino\Laravel\Integrations\Sanctum\SanctumAbilitiesExtension;
 use Docuccino\Laravel\Integrations\Sanctum\SanctumSecurityExtension;
+use Docuccino\Laravel\Integrations\SpatieData\DataPartialsExtension;
+use Docuccino\Laravel\Integrations\TimacdonaldJsonApi\TimacdonaldJsonApiParametersExtension;
 use Docuccino\Laravel\Pipeline\DocumentGenerator;
 use stdClass;
 
@@ -133,8 +137,16 @@ final class BundledBuild
         app()->instance(BundledTypes::class, new BundledTypes($bundle));
         app()->instance(PathParametersExtension::class, new BundledPathExtension($bundle));
         app()->instance(AttributeParametersExtension::class, new BundledParametersExtension($bundle));
-        app()->instance(SignedRouteParametersExtension::class, new BundledParametersExtension);
-        app()->instance(JsonApiPaginateParametersExtension::class, new BundledPaginationExtension($bundle));
+        foreach ([
+            SignedRouteParametersExtension::class,
+            JsonApiParametersExtension::class,
+            JsonApiPaginateParametersExtension::class,
+            DataPartialsExtension::class,
+            TimacdonaldJsonApiParametersExtension::class,
+            PaginatedResourceParametersExtension::class,
+        ] as $extension) {
+            app()->instance($extension, new BundledParametersExtension);
+        }
         app()->instance(SecurityExtension::class, new BundledSecurityExtension($bundle));
         foreach ([AttributeSecurityExtension::class, PassportSecurityExtension::class, PermissionExtension::class, SanctumAbilitiesExtension::class, SanctumSecurityExtension::class] as $extension) {
             app()->instance($extension, new BundledSecurityExtension);

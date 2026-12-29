@@ -17,10 +17,8 @@ use Docuccino\Core\Inference\SourceLocation;
 use Docuccino\Core\Inference\TypeEngine;
 use Docuccino\Laravel\Extensions\AttributeParametersExtension;
 use Docuccino\Laravel\Extensions\PathParametersExtension;
-use Docuccino\Laravel\Extensions\SignedRouteParametersExtension;
-use Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension;
+use Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParametersExtension;
 use Docuccino\Laravel\Tests\Support\BundledBuild;
-use Docuccino\Laravel\Tests\Support\BundledPaginationExtension;
 use Docuccino\Laravel\Tests\Support\BundledParametersExtension;
 use Docuccino\Laravel\Tests\Support\BundledPathExtension;
 use Docuccino\Laravel\Tests\Support\CountingTypeEngine;
@@ -267,17 +265,16 @@ it('builds another document from another bundle', function (Closure $change): vo
 ]);
 
 /** Extensions at one layer are first come, first served, so a stand-in run elsewhere would prove less. */
-it('runs each stand-in where the extension it replaces runs', function (): void {
+it('runs each stand-in where the extensions it replaces start, and nothing that writes between them', function (): void {
     [$direct, $after] = operationExtensionsBesideStandIns('signed', OperationPhase::Parameters);
-    $standIns = [
-        PathParametersExtension::class => BundledPathExtension::class,
-        AttributeParametersExtension::class => BundledParametersExtension::class,
-        SignedRouteParametersExtension::class => BundledParametersExtension::class,
-        JsonApiPaginateParametersExtension::class => BundledPaginationExtension::class,
-    ];
 
-    expect($direct)->toContain(...array_keys($standIns))
-        ->and($after)->toBe(array_map(static fn (string $class): string => $standIns[$class] ?? $class, $direct));
+    // Only the Query Builder's parameters are not facts yet, and it runs before all of the others but the path.
+    expect(array_slice($direct, 0, 3))->toBe([PathParametersExtension::class, QueryBuilderParametersExtension::class, AttributeParametersExtension::class])
+        ->and($after)->toBe([
+            BundledPathExtension::class,
+            QueryBuilderParametersExtension::class,
+            ...array_fill(0, count($direct) - 2, BundledParametersExtension::class),
+        ]);
 });
 
 it('gives each host and method of one path its own facts', function (): void {
