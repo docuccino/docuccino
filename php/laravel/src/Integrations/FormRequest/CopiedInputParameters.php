@@ -7,7 +7,7 @@ namespace Docuccino\Laravel\Integrations\FormRequest;
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Draft\ParameterDraft;
 use Docuccino\Core\Draft\SchemaNotes;
-use Docuccino\Core\Extensions\Context\RouteContext;
+use Docuccino\Core\Extensions\Context\OperationContext;
 use Docuccino\Core\Extensions\Contracts\OperationExtension;
 use Docuccino\Core\Extensions\Contracts\OperationPhase;
 use Docuccino\Core\Extensions\Ordering\ExtensionOrder;
@@ -44,7 +44,7 @@ final class CopiedInputParameters implements OperationExtension
         return OperationPhase::Security;
     }
 
-    public function handle(OperationDraft $operation, RouteContext $context): void
+    public function handle(OperationDraft $operation, OperationContext $context): void
     {
         // Exactly what the body gave up: a rule reaches a parameter here only by having left the body.
         foreach (MovedInputs::of($operation) as $key => $moved) {
@@ -64,7 +64,7 @@ final class CopiedInputParameters implements OperationExtension
     /**
      * @param  list<ValidationRule>  $rules
      */
-    private function publish(ParameterDraft $parameter, RouteContext $context, string $key, array $rules, bool $required): void
+    private function publish(ParameterDraft $parameter, OperationContext $context, string $key, array $rules, bool $required): void
     {
         $contribution = Contribution::integration('form-request', $context->actionSource(), specificity: 1);
 
@@ -75,7 +75,7 @@ final class CopiedInputParameters implements OperationExtension
         if ($shape !== []) {
             $result = $context->validation()->convert($this->ordering->order(new RuleSet([$key => $shape])), $context->converter());
             foreach ($result->diagnostics as $diagnostic) {
-                $context->components->addDiagnostic($diagnostic);
+                $context->components()->addDiagnostic($diagnostic);
             }
 
             $properties = $result->schema['properties'] ?? null;

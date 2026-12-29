@@ -78,55 +78,16 @@ return [
     'Docuccino\Core\Provenance\Source' => [
         'Docuccino\Core\Provenance\RootRelativeSourcePathResolver',
     ],
-    'Docuccino\Laravel\Extensions\AttributeParametersExtension' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
-    'Docuccino\Laravel\Extensions\AttributeRequestBodyExtension' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
-    'Docuccino\Laravel\Extensions\AttributeResponsesExtension' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
-    'Docuccino\Laravel\Extensions\AttributeSecurityExtension' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
-    'Docuccino\Laravel\Extensions\IgnoredParametersExtension' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
-    'Docuccino\Laravel\Extensions\RecordedExamplesExtension' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
-    'Docuccino\Laravel\Extensions\UnmatchedIgnoredResponsesExtension' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
-    'Docuccino\Laravel\Integrations\FormRequest\CopiedInputParameters' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
     'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParameters' => [
         'Docuccino\Laravel\Integrations\Support\PaginatorPageParameter',
-    ],
-    'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderUntypedFilterExtension' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
-    'Docuccino\Laravel\Integrations\QueryBuilder\UntypedFilters' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
-    'Docuccino\Laravel\Integrations\Support\AppRenderedErrors' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
     ],
     'Docuccino\Laravel\Integrations\Support\PageComponent' => [
         'Docuccino\Core\Extensions\Schema\SchemaIdentity',
         'Docuccino\Core\Support\Fqcn',
     ],
-    'Docuccino\Laravel\Integrations\Support\PageSizeDefaultExtension' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
-    ],
     'Docuccino\Laravel\Integrations\Validation\ChoiceValues' => [
         'ReflectionEnum',
         'enum_exists()',
-    ],
-    'Docuccino\Laravel\Integrations\Validation\RuleSetNormalizer' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
     ],
     'Docuccino\Laravel\Integrations\Validation\Transformers\ChoiceRuleTransformer' => [
         'Docuccino\Core\Extensions\Schema\EnumReflection',
@@ -146,8 +107,5 @@ return [
     ],
     'Docuccino\Laravel\Versioning\SchemaFacet' => [
         'Docuccino\Core\Extensions\Schema\SchemaIdentity',
-    ],
-    'Docuccino\Laravel\Workflows\DeclaredSteps' => [
-        'Docuccino\Core\Extensions\Context\RouteContext',
     ],
 ];
