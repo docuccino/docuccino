@@ -5,11 +5,17 @@ declare(strict_types=1);
 namespace Docuccino\Core\Extensions\Schema;
 
 use Docuccino\Core\Diagnostics\Diagnostic;
+use Docuccino\Core\Extensions\Contracts\SchemaContext;
+use Docuccino\Core\Inference\ClassMetadata;
+use Docuccino\Core\Inference\DType\ClassT;
+use Docuccino\Core\Inference\DType\EnumT;
 
 /**
  * What the code that writes schemas may ask about a type the application named. Each question is answered when
  * it is asked: a declaration that cannot be read fails, or is reported, only where its answer is wanted, so
  * never gather them ahead of that.
+ *
+ * @phpstan-import-type MockHint from MockHints
  *
  * @internal
  */
@@ -78,4 +84,68 @@ interface NamedTypes
      * @return list<Diagnostic>
      */
     public function unreadableIdentity(string $name): array;
+
+    /** The name as a diagnostic may print it: no path of the build machine's, which an anonymous class carries. */
+    public function publishableName(string $name): string;
+
+    /**
+     * The types a value of this one is limited to, in the order declared, beside what the declaration names that is
+     * not one. Null for a type that limits nothing, or is one of its own values.
+     *
+     * @return array{0: list<ClassT|EnumT>, 1: list<string>}|null
+     */
+    public function sealed(string $name): ?array;
+
+    /**
+     * The properties in the order they are published, hidden ones included, and the files they were read from.
+     * Answered by the analyser of the build `$context` belongs to.
+     */
+    public function properties(string $name, SchemaContext $context): ClassMetadata;
+
+    /**
+     * The properties the type itself says to leave out. Throws where that cannot be read, since what it was written
+     * to keep out would otherwise be published.
+     *
+     * @return list<string>
+     */
+    public function hiddenProperties(string $name): array;
+
+    /** Whether the property says so of itself. */
+    public function hidesProperty(string $name, string $property): bool;
+
+    /**
+     * A report for each of {@see hiddenProperties()} that none of `$considered` is, for a caller whose list is the
+     * type's own declaration ({@see SchemaIdentity::unmatchedHidden()} says why no other may ask).
+     *
+     * @param  list<string>  $considered  every property weighed, the hidden ones included
+     * @return list<Diagnostic>
+     */
+    public function unmatchedHidden(string $name, array $considered): array;
+
+    /**
+     * Whether a response always has the key, null where nothing says. `$initialised` is what the analyser proved
+     * of the property.
+     */
+    public function writesProperty(string $name, string $property, ?bool $initialised): ?bool;
+
+    /** Whether a default supplies the value when a client leaves the key out. */
+    public function defaultsProperty(string $name, string $property): bool;
+
+    /**
+     * The `description` and `example` each published property is given by attribute, beside a report for each that
+     * cannot be read or that a property schema cannot hold. No property but `$published` is read.
+     *
+     * @param  list<string>  $published
+     * @return array{0: array<string, array{description?: string, example?: mixed}>, 1: list<Diagnostic>}
+     */
+    public function propertyProse(string $name, array $published): array;
+
+    /**
+     * The mock hint of each property that has one, beside a report for each that says nothing or names none of
+     * `$published`. Throws where one cannot be read.
+     *
+     * @param  list<string>  $published
+     * @return array{0: array<string, MockHint>, 1: list<Diagnostic>}
+     */
+    public function mockHints(string $name, array $published): array;
 }

@@ -12,14 +12,6 @@ return [
         'Docuccino\Core\Provenance\MessagePaths',
         'Docuccino\Core\Provenance\RootRelativeSourcePathResolver',
     ],
-    'Docuccino\Core\Extensions\BuiltIn\ClassTypeToSchema' => [
-        '->engine()',
-        'Docuccino\Core\Extensions\Schema\MockHints',
-        'Docuccino\Core\Extensions\Schema\PropertyAnnotations',
-        'Docuccino\Core\Extensions\Schema\SchemaIdentity',
-        'Docuccino\Core\Extensions\Schema\SealedHierarchy',
-        'Docuccino\Core\Provenance\ClassNames',
-    ],
     'Docuccino\Core\Extensions\Context\DocumentConfig' => [
         'Docuccino\Core\Extensions\Contracts\RouteFilter',
         'Docuccino\Core\Support\Fqcn',
@@ -35,16 +27,6 @@ return [
     ],
     'Docuccino\Core\Extensions\Contracts\SchemaContext' => [
         'Docuccino\Core\Inference\TypeEngine',
-    ],
-    'Docuccino\Core\Extensions\Schema\DocumentedExamples' => [
-        'Docuccino\Core\Provenance\ClassNames',
-    ],
-    'Docuccino\Core\Extensions\Schema\RequestShape' => [
-        '->engine()',
-        'Docuccino\Core\Extensions\Schema\DeclarationFiles',
-        'Docuccino\Core\Extensions\Schema\PropertyPresence',
-        'Docuccino\Core\Extensions\Schema\SchemaIdentity',
-        'Docuccino\Core\Extensions\Schema\SealedHierarchy',
     ],
     'Docuccino\Core\Extensions\Schema\SchemaConverter' => [
         'Docuccino\Core\Extensions\Schema\ReflectedTypes',

@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Docuccino\Core\Extensions\Schema;
 
+use Docuccino\Core\Extensions\Contracts\SchemaContext;
+use Docuccino\Core\Inference\ClassMetadata;
+use Docuccino\Core\Inference\ClassRef;
+use Docuccino\Core\Provenance\ClassNames;
 use Docuccino\Core\Support\Fqcn;
 use ReflectionEnum;
 
 /**
- * {@see NamedTypes} for PHP classes, read by reflection. Every answer belongs to the reader it calls.
+ * {@see NamedTypes} for PHP classes, read by reflection, and by the engine where properties are asked for. Every
+ * answer belongs to the reader it calls.
  *
  * @internal
  */
@@ -70,5 +75,57 @@ final class ReflectedTypes implements NamedTypes
     public function unreadableIdentity(string $name): array
     {
         return SchemaIdentity::unreadable($name);
+    }
+
+    public function publishableName(string $name): string
+    {
+        return ClassNames::publishable($name);
+    }
+
+    public function sealed(string $name): ?array
+    {
+        $sealed = SealedHierarchy::of($name);
+
+        return $sealed === null ? null : [$sealed->members, $sealed->unreadable];
+    }
+
+    public function properties(string $name, SchemaContext $context): ClassMetadata
+    {
+        return $context->engine()->classMetadata(new ClassRef($name));
+    }
+
+    public function hiddenProperties(string $name): array
+    {
+        return SchemaIdentity::hidden($name);
+    }
+
+    public function hidesProperty(string $name, string $property): bool
+    {
+        return SchemaIdentity::hidesProperty($name, $property);
+    }
+
+    public function unmatchedHidden(string $name, array $considered): array
+    {
+        return SchemaIdentity::unmatchedHidden($name, $considered);
+    }
+
+    public function writesProperty(string $name, string $property, ?bool $initialised): ?bool
+    {
+        return PropertyPresence::written($name, $property, $initialised);
+    }
+
+    public function defaultsProperty(string $name, string $property): bool
+    {
+        return PropertyPresence::defaulted($name, $property);
+    }
+
+    public function propertyProse(string $name, array $published): array
+    {
+        return PropertyAnnotations::read($name, $published);
+    }
+
+    public function mockHints(string $name, array $published): array
+    {
+        return MockHints::read($name, $published);
     }
 }
