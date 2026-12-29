@@ -2185,8 +2185,10 @@ when a registration path exists and the `emit()` signature settles.
       What that component publishes — values, `x-enumDescriptions`, the naming hints, and the enum's own
       `#[Description]` as its `description` — is built in ONE place, `Schema\EnumComponent`, which states
       why: several producers reach an enum, and the registry settles a disagreement between two of them
-      silently. An enum is a class, so the description goes through `Schema\ClassAnnotations` like any
-      other schema class's, and a `file:`/`request:` declaration is refused there on the same terms.
+      silently. It reads PHP only through `Schema\NamedTypes`, one question at a time, which `SchemaConverter`
+      carries and `SchemaConverter::typesOf()` finds; `SchemaContext` does not, so an outside implementer keeps
+      working and gets the reflected answers. An enum is a class, so the description goes through
+      `Schema\ClassAnnotations` like any other schema class's, and a `file:`/`request:` declaration is refused there on the same terms.
       A field publishing the set INLINE asks that same class for the sentence, so the policy decides
       where an enum's description sits and never whether it has one. The one thing that does: a rule
       stating a SUBSET of the cases declines the `$ref` AND the sentence, both being facts about a domain

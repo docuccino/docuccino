@@ -16,6 +16,7 @@ use Docuccino\Laravel\Integrations\FormRequest\CopiedInputs;
 use Docuccino\Laravel\Integrations\FormRequest\MovedInputs;
 use Docuccino\Laravel\Integrations\FormRequest\NullRejection;
 use Docuccino\Laravel\Integrations\Support\RuleParsing;
+use Docuccino\Laravel\Integrations\Validation\TaggedRules;
 use Docuccino\Laravel\Tests\Fixtures\CopiedInputs\AfterHooksAction;
 use Docuccino\Laravel\Tests\Fixtures\CopiedInputs\AfterHooksRequest;
 use Docuccino\Laravel\Tests\Fixtures\CopiedInputs\AliasedRequest;
@@ -587,7 +588,7 @@ it('moves a key a partition is read off with the rules it has where no partition
     $plain = $normalizer->normalize($rules);
     $operation = new OperationDraft;
 
-    $kept = (new CopiedInputs)->move($operation, (new CopiedInputs)->of(copiedInputContext(), $class), $normalizer->normalize($rules, true));
+    $kept = (new CopiedInputs)->move($operation, (new CopiedInputs)->of(copiedInputContext(), $class), $normalizer->normalize(TaggedRules::split($rules, schemaConverter())));
 
     // The split had moved the tag's `required` and the member's gated `required` onto the partition; the
     // parameter publishes what the server validates the copied value by, and the body is given up whole.
