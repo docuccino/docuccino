@@ -187,6 +187,7 @@ return [
     'Docuccino\Laravel\Extensions\SignedRouteParametersExtension' => 'source',
     'Docuccino\Laravel\Extensions\ViewMediaType' => 'source',
     'Docuccino\Laravel\Extensions\ViewTypeToSchema' => 'source',
+    'Docuccino\Laravel\Facts\\' => 'source',
     'Docuccino\Laravel\Integrations\ApiResources\\' => 'source',
     'Docuccino\Laravel\Integrations\ApiResources\ApiResourcesIntegration' => 'host',
     'Docuccino\Laravel\Integrations\ApiResources\JsonResourceSchema' => 'split',
