@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Docuccino\Core\Inference\DType\ArrayShapeField;
 use Docuccino\Core\Inference\DType\ArrayShapeT;
 use Docuccino\Core\Inference\DType\ClassT;
+use Docuccino\Core\Inference\DType\DType;
 use Docuccino\Core\Inference\DType\EnumT;
 use Docuccino\Core\Inference\DType\IntersectionT;
 use Docuccino\Core\Inference\DType\ListT;
@@ -561,3 +562,18 @@ it('resolves unqualified class names against a file import context', function ()
 it('leaves short class names unqualified without an import context (back-compat)', function (): void {
     expect(parseType('MfaChallengeData'))->toEqual(new ClassT('MfaChallengeData'));
 });
+
+it('reads self, static and parent as a class only where it is told which one it is inside', function (string $type, ?ReflectionClass $within, DType $expected): void {
+    $imports = ImportContext::forFile(dirname(__DIR__).'/Fixtures/ImportSample.php');
+
+    expect((new TypeStringParser)->parse($type, $within === null ? $imports : $imports->within($within)))->toEqual($expected);
+})->with([
+    'self' => ['self', new ReflectionClass(LogicException::class), new ClassT('LogicException')],
+    'static' => ['static', new ReflectionClass(LogicException::class), new ClassT('LogicException')],
+    'parent' => ['parent', new ReflectionClass(LogicException::class), new ClassT('Exception')],
+    // PHP reads the three words in any case.
+    'any case' => ['list<SELF>', new ReflectionClass(LogicException::class), new ListT(new ClassT('LogicException'))],
+    // Neither names a class, so each stays a name nothing loads.
+    'parent of a class with none' => ['parent', new ReflectionClass(ArrayObject::class), new ClassT('Docuccino\\Sample\\Http\\parent')],
+    'no class given' => ['self', null, new ClassT('Docuccino\\Sample\\Http\\self')],
+]);
