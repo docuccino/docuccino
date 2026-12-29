@@ -3983,10 +3983,56 @@ function expectSameFromBundle(string $key, string $slug, array $finders = []): v
     expect(BundledBuild::from($json, $key))->toBe($direct)
         ->and(BundledBuild::from($json, $key))->toBe($direct);
 
-    if (BuildWorkers::forkable()) {
-        fragmentCacheDir($slug);
-        app()->instance(BuildWorkers::class, new BuildWorkers(static fn (): int => 3));
-        expect(BundledBuild::from($json, $key))->toBe($direct);
+    expectSameInWorkers($slug, static fn (): array => BundledBuild::from($json, $key), $direct);
+}
+
+/**
+ * Holds what `$build` answers to `$expected` where three workers build its operations, and where they have
+ * nothing left to build. A worker is started for the lints either way, so the difference is the operations'.
+ *
+ * @param  Closure(): mixed  $build
+ */
+function expectSameInWorkers(string $slug, Closure $build, mixed $expected): void
+{
+    if (! BuildWorkers::forkable()) {
+        return;
+    }
+
+    $directory = fragmentCacheDir($slug);
+    [$cold, $building] = inWorkers(3, $build);
+    $operations = count(glob($directory.'/*.json') ?: []);
+    [$warm, $others] = inWorkers(3, $build);
+
+    expect($operations)->toBeGreaterThanOrEqual(3)
+        ->and($cold)->toBe($expected)
+        ->and($warm)->toBe($expected)
+        ->and($building - $others)->toBe(3);
+}
+
+/**
+ * What `$build` answers with `$limit` workers at most, however few operations it has, and how many it started.
+ *
+ * @template T
+ *
+ * @param  Closure(): T  $build
+ * @return array{T, int}
+ */
+function inWorkers(int $limit, Closure $build): array
+{
+    $count = (string) tempnam(sys_get_temp_dir(), 'docuccino-workers-');
+    $bound = app()->getBindings()[BuildWorkers::class];
+    // Bound rather than put there, or a build that starts by forgetting what is scoped would forget these too.
+    app()->singleton(BuildWorkers::class, static fn (): BuildWorkers => new BuildWorkers(
+        static fn (): int => $limit,
+        inWorker: static fn () => file_put_contents($count, '.', FILE_APPEND),
+        minOperations: 1,
+    ));
+
+    try {
+        return [$build(), strlen((string) file_get_contents($count))];
+    } finally {
+        app()->bind(BuildWorkers::class, $bound['concrete'], $bound['shared']);
+        unlink($count);
     }
 }
 

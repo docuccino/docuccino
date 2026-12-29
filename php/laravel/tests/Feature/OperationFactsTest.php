@@ -6,7 +6,8 @@ use Docuccino\Core\Extensions\BuiltIn\AttributeOverridesExtension;
 use Docuccino\Core\Extensions\Contracts\OperationPhase;
 use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Core\Inference\TypeEngine;
-use Docuccino\Core\Pipeline\BuildWorkers;
+use Docuccino\Core\Pipeline\GenerationResult;
+use Docuccino\Laravel\Config\BuildConfig;
 use Docuccino\Laravel\Tests\Fixtures\OperationFacts\StatedOperationController;
 use Docuccino\Laravel\Tests\Support\BundledBuild;
 use Docuccino\Laravel\Tests\Support\BundledOverridesExtension;
@@ -90,10 +91,9 @@ it('builds another document from another bundle', function (Closure $change): vo
 /** Its facts say the same whether they were stated here, in a worker, or on an earlier run. */
 it('keeps the same facts for every operation, however it was built', function (): void {
     $kept = static function (): array {
-        $directory = fragmentCacheDir('operation-facts');
-        generateDocument(key: 'stated');
+        BundledBuild::types(static fn (): GenerationResult => generateDocument(key: 'stated'));
         $facts = [];
-        foreach (glob($directory.'/*.json') ?: [] as $file) {
+        foreach (glob(app(BuildConfig::class)->cache()['path'].'/*.json') ?: [] as $file) {
             $fragment = json_decode((string) file_get_contents($file), true)['fragment'];
             $facts[$fragment['method'].' '.$fragment['path']] = $fragment['facts'];
         }
@@ -108,13 +108,11 @@ it('keeps the same facts for every operation, however it was built', function ()
     ), 1, 0);
     ksort($stated);
 
+    fragmentCacheDir('operation-facts');
     expect($stated)->toHaveCount(7)
         ->and($kept())->toBe($stated);
 
-    if (BuildWorkers::forkable()) {
-        app()->instance(BuildWorkers::class, new BuildWorkers(static fn (): int => 3));
-        expect($kept())->toBe($stated);
-    }
+    expectSameInWorkers('operation-facts', $kept, $stated);
 });
 
 it('runs the stand-in where the extension it replaces runs', function (): void {
