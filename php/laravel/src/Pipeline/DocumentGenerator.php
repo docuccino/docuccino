@@ -99,6 +99,7 @@ final class DocumentGenerator
      * @param  (Closure(UirDocument): void)|null  $meanwhile  what the caller does with the finished document
      *                                                        while it is checked against its schema: handed
      *                                                        it once, before that check has answered
+     * @param  (Closure(list<OperationFragment>, ComponentRegistry): list<OperationFragment>)|null  $assembling  answers with what to assemble, for a facts bundle
      */
     public function generate(
         DocumentConfig $document,
@@ -106,6 +107,7 @@ final class DocumentGenerator
         array $configExtensions = [],
         array $overlays = [],
         ?Closure $meanwhile = null,
+        ?Closure $assembling = null,
     ): GenerationResult {
         $resolved = $this->registry->resolve($this->container, DefaultExtensions::all($document), $configExtensions);
 
@@ -228,6 +230,10 @@ final class DocumentGenerator
             if ($scratch !== null) {
                 BuildWorkers::remove($scratch);
             }
+        }
+
+        if ($assembling !== null) {
+            $fragments = $assembling($fragments, $components);
         }
 
         $assembly = $this->assembler->assemble(

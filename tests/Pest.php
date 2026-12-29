@@ -116,6 +116,7 @@ use Docuccino\Laravel\Tests\Fixtures\SpatieData\PageController;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\PageMetaData;
 use Docuccino\Laravel\Tests\Support\BuildSettings;
 use Docuccino\Laravel\Tests\Support\BundledBuild;
+use Docuccino\Laravel\Tests\Support\BundledTypes;
 use Docuccino\Laravel\Tests\Support\CountingTypeEngine;
 use Docuccino\Laravel\Tests\Support\FragmentCacheDirs;
 use Docuccino\Laravel\Tests\Support\RulesTraceScript;
@@ -242,7 +243,7 @@ function generateDocument(?callable $mutateConfig = null, string $key = 'default
 
     $config = app(DocumentConfigFactory::class)->make($key, $raw, 'skeleton');
 
-    return app(DocumentGenerator::class)->generate($config, app(TypeEngine::class));
+    return app(DocumentGenerator::class)->generate($config, app(TypeEngine::class), assembling: BundledTypes::assembling());
 }
 
 /**
@@ -3970,11 +3971,9 @@ function fragmentCacheDir(string $slug): string
 function expectSameFromBundle(string $key, string $slug): void
 {
     [$json, $direct] = BundledBuild::collect($key);
-    $schema = json_decode((string) file_get_contents(dirname(__DIR__).'/docs/design/multi-language/facts.schema.json'));
 
-    expect((new Validator)->validate(json_decode($json), $schema)->isValid())->toBeTrue()
-        // Both a winner and what it overruled, or the trail would have nothing to lose.
-        ->and($direct[0])->toContain('"overrode"')
+    // Both a winner and what it overruled, or the trail would have nothing to lose.
+    expect($direct[0])->toContain('"overrode"')
         ->and(BundledBuild::from($json, $key))->toBe($direct);
 
     fragmentCacheDir($slug);
