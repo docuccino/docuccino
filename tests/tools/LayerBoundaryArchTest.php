@@ -66,7 +66,7 @@ it('names each class still to be divided, and adds none', function (): void {
     $split = array_keys(layerRows(), 'split', true);
 
     // Lower this as each is divided. The rows are classes: a namespace of them would take in new ones unseen.
-    expect(count($split))->toBeLessThanOrEqual(50)
+    expect(count($split))->toBeLessThanOrEqual(49)
         ->and(array_values(array_filter($split, static fn (string $row): bool => str_ends_with($row, '\\'))))->toBe([]);
 });
 

@@ -107,8 +107,6 @@ return [
     ],
     'Docuccino\Laravel\Integrations\FormRequest\CopiedInputParameters' => [
         'Docuccino\Core\Extensions\Context\RouteContext',
-        'Docuccino\Laravel\Integrations\FormRequest\CopiedInputs',
-        'Docuccino\Laravel\Integrations\FormRequest\NullRejection',
     ],
     'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParameters' => [
         'Docuccino\Laravel\Integrations\QueryBuilder\ListValueDescriber',
@@ -141,11 +139,6 @@ return [
     ],
     'Docuccino\Laravel\Integrations\Validation\RuleSetNormalizer' => [
         'Docuccino\Core\Extensions\Context\RouteContext',
-        'Docuccino\Core\Extensions\Validation\RecoveredRequest',
-        'Docuccino\Laravel\Integrations\Validation\NotInElements',
-    ],
-    'Docuccino\Laravel\Integrations\Validation\Transformers\BooleanConstRuleTransformer' => [
-        'Docuccino\Laravel\Integrations\Validation\BlankString',
     ],
     'Docuccino\Laravel\Integrations\Validation\Transformers\ChoiceRuleTransformer' => [
         'Docuccino\Core\Extensions\Schema\EnumReflection',
@@ -156,9 +149,6 @@ return [
     ],
     'Docuccino\Laravel\Integrations\Validation\Transformers\DateWireRuleTransformer' => [
         'Docuccino\Laravel\Integrations\Support\DateWireFormat',
-    ],
-    'Docuccino\Laravel\Integrations\Validation\Transformers\PresenceRuleTransformer' => [
-        'Docuccino\Laravel\Integrations\Validation\BlankString',
     ],
     'Docuccino\Laravel\Integrations\Validation\Transformers\RegexRuleTransformer' => [
         'Docuccino\Core\Support\PortablePattern',
