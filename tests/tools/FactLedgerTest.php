@@ -24,7 +24,6 @@ function extensionsWritingWithoutFacts(): array
         'Docuccino\Laravel\Extensions\IgnoredParametersExtension',
         'Docuccino\Laravel\Extensions\ImplicitResponsesExtension',
         'Docuccino\Laravel\Extensions\InferredResponsesExtension',
-        'Docuccino\Laravel\Extensions\PathParametersExtension',
         'Docuccino\Laravel\Extensions\RecordedExamplesExtension',
         'Docuccino\Laravel\Extensions\RequestHeadersExtension',
         'Docuccino\Laravel\Extensions\RouteServersExtension',
@@ -70,10 +69,10 @@ it('lists every built-in extension that writes to the draft without a fact', fun
 
     expect($writing)->toBe(extensionsWritingWithoutFacts())
         // Lower this with each one that goes. It never rises.
-        ->and(count($writing))->toBeLessThanOrEqual(31)
+        ->and(count($writing))->toBeLessThanOrEqual(30)
         // A scan that stopped seeing either sort would pass the first line for an empty list.
         ->and(count($extensions))->toBeGreaterThan(30)
-        ->and($stating)->toContain('Docuccino\Laravel\Extensions\SecurityExtension', 'Docuccino\Core\Extensions\BuiltIn\AttributeOverridesExtension', 'Docuccino\Laravel\Extensions\SignedRouteParametersExtension', 'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension');
+        ->and($stating)->toContain('Docuccino\Laravel\Extensions\SecurityExtension', 'Docuccino\Laravel\Extensions\PathParametersExtension', 'Docuccino\Core\Extensions\BuiltIn\AttributeOverridesExtension', 'Docuccino\Laravel\Extensions\SignedRouteParametersExtension', 'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension');
 });
 
 it('asks the draft only questions it has, none of which writes', function (): void {

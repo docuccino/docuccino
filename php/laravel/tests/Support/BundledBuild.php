@@ -12,6 +12,7 @@ use Docuccino\Core\Inference\TypeEngine;
 use Docuccino\Core\Pipeline\GenerationResult;
 use Docuccino\Laravel\Config\DocumentConfigFactory;
 use Docuccino\Laravel\Extensions\AttributeSecurityExtension;
+use Docuccino\Laravel\Extensions\PathParametersExtension;
 use Docuccino\Laravel\Extensions\SecurityExtension;
 use Docuccino\Laravel\Extensions\SignedRouteParametersExtension;
 use Docuccino\Laravel\Facades\Docuccino;
@@ -72,10 +73,12 @@ final class BundledBuild
      * somewhere else.
      *
      * @param  Closure(): GenerationResult  $build
+     * @param  list<string>  $finders  as {@see withoutFinders()} takes them
      */
-    public static function expectGolden(string $golden, Closure $build): void
+    public static function expectGolden(string $golden, Closure $build, array $finders = []): void
     {
         [$json, $direct] = self::collect(build: $build);
+        $direct = self::withoutFinders($direct, $finders);
         assertGolden($golden, $direct[0]);
         $emptied = json_decode($json);
 
@@ -83,7 +86,9 @@ final class BundledBuild
             ->and(self::from($json, build: $build))->toBe($direct);
 
         $emptied->types = new stdClass;
-        expect(self::from((string) json_encode($emptied), build: $build)[0])->not->toBe($direct[0]);
+        // A fact that names one of them then says it leads nowhere.
+        self::standIn(self::read((string) json_encode($emptied), 'default'));
+        expect(self::outcome($build())[0])->not->toBe($direct[0]);
     }
 
     /**
@@ -125,6 +130,7 @@ final class BundledBuild
             Docuccino::extend(BundledOmissions::class);
         }
         app()->instance(BundledTypes::class, new BundledTypes($bundle));
+        app()->instance(PathParametersExtension::class, new BundledPathExtension($bundle));
         app()->instance(SignedRouteParametersExtension::class, new BundledParametersExtension($bundle));
         app()->instance(JsonApiPaginateParametersExtension::class, new BundledPaginationExtension($bundle));
         app()->instance(SecurityExtension::class, new BundledSecurityExtension($bundle));
@@ -132,6 +138,26 @@ final class BundledBuild
             app()->instance($extension, new BundledSecurityExtension);
         }
         app()->instance(AttributeOverridesExtension::class, new BundledOverridesExtension($bundle));
+    }
+
+    /**
+     * A build without the reports of the extensions a bundle takes the place of. What one could not read is not a
+     * fact, so no bundle carries it; every report named has to have been made.
+     *
+     * @param  array{string, list<array<string, mixed>>}  $direct
+     * @param  list<string>  $finders  each the code of their diagnostics, or how the message of one starts
+     * @return array{string, list<array<string, mixed>>}
+     */
+    public static function withoutFinders(array $direct, array $finders): array
+    {
+        [$document, $diagnostics] = $direct;
+        foreach ($finders as $finder) {
+            $others = array_filter($diagnostics, static fn (array $diagnostic): bool => $diagnostic['code'] !== $finder && ! str_starts_with($diagnostic['message'], $finder));
+            expect(count($others))->toBeLessThan(count($diagnostics));
+            $diagnostics = array_values($others);
+        }
+
+        return [$document, $diagnostics];
     }
 
     /** @return array{string, list<array<string, mixed>>} */
