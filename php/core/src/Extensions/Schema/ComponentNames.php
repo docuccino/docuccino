@@ -10,12 +10,12 @@ use Docuccino\Core\Document\DocumentMembers;
 use Docuccino\Core\Identity\Base32;
 
 /**
- * Decides the name every component is published under, and reads and rewrites the `$ref`s pointing at
- * them. Owns the rule that a published name is a function of the claims contesting it and never of the
- * order they were met — registration slots are first-come, and first-come is route order. The claim
- * ladder and why it has those rungs: design §2 "Component naming".
+ * Decides the name every component is published under, and reads and rewrites the `$ref`s pointing at them:
+ * a function of the claims contesting a name and never of the order they were met (design §2 "Component
+ * naming"). A claim's `namespace` is its type's, outermost first and already split; segments that collide
+ * once sanitised tie and climb the ladder.
  *
- * @phpstan-type Claim array{base: string, identity: string|null, content: string}
+ * @phpstan-type Claim array{base: string, identity: string|null, namespace: list<string>, content: string}
  *
  * @internal
  */
@@ -115,8 +115,8 @@ final class ComponentNames
     }
 
     /**
-     * The names one claim will propose, in order: what it asked for, then each further namespace
-     * segment of its identity, then the hash rung — which is unique per claim, so the ladder always
+     * The names one claim will propose, in order: what it asked for, then each further segment of its
+     * namespace, innermost first, then the hash rung — which is unique per claim, so the ladder always
      * ends somewhere nobody else can be.
      *
      * @param  Claim  $claim
@@ -128,9 +128,8 @@ final class ComponentNames
 
         $rungs = [$stem];
 
-        $segments = self::segments($claim['identity'] ?? '');
-        for ($depth = 1; $depth <= count($segments); $depth++) {
-            $rungs[] = self::sanitize(implode('', array_slice($segments, -$depth)).$stem);
+        for ($depth = 1; $depth <= count($claim['namespace']); $depth++) {
+            $rungs[] = self::sanitize(implode('', array_slice($claim['namespace'], -$depth)).$stem);
         }
 
         $rungs[] = $stem.'_'.self::discriminator($claim['identity'] ?? $claim['content']);
@@ -296,21 +295,6 @@ final class ComponentNames
     private static function discriminator(string $source): string
     {
         return substr(Base32::encode(hash('sha256', $source, binary: true)), 0, self::DISCRIMINATOR);
-    }
-
-    /**
-     * The namespace segments of an identity, outermost first — the class's own short name, and any
-     * facet hanging off it, excluded. An identity with no namespace to walk yields none.
-     *
-     * @return list<string>
-     */
-    private static function segments(string $identity): array
-    {
-        $hash = strpos($identity, '#');
-        $parts = explode('\\', trim($hash === false ? $identity : substr($identity, 0, $hash), '\\'));
-        array_pop($parts);
-
-        return $parts;
     }
 
     /**

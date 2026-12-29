@@ -3710,13 +3710,16 @@ function namesInSource(string $source): array
 /**
  * One schema's claim on a component name, as ComponentNames reads it: the name it asked for,
  * the identity behind it, and the bytes it publishes — the last standing in for the identity a schema
- * that names none doesn't have.
+ * that names none doesn't have. Its namespace is the PHP class name's, unless another language's is given.
  *
- * @return array{base: string, identity: string|null, content: string}
+ * @param  list<string>|null  $namespace
+ * @return array{base: string, identity: string|null, namespace: list<string>, content: string}
  */
-function claim(string $base, ?string $identity, string $content = '{"type":"object"}'): array
+function claim(string $base, ?string $identity, string $content = '{"type":"object"}', ?array $namespace = null): array
 {
-    return ['base' => $base, 'identity' => $identity, 'content' => $content];
+    $namespace ??= array_slice(explode('\\', trim(explode('#', (string) $identity)[0], '\\')), 0, -1);
+
+    return ['base' => $base, 'identity' => $identity, 'namespace' => $namespace, 'content' => $content];
 }
 
 /*
