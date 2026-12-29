@@ -124,6 +124,7 @@ return [
     'Docuccino\Core\Pipeline\IgnoredHeaderAudit' => 'shared',
     'Docuccino\Core\Pipeline\OperationFragment' => 'assemble',
     'Docuccino\Core\Pipeline\OperationPipeline' => 'source',
+    'Docuccino\Core\Pipeline\RestoredComponents' => 'assemble',
     'Docuccino\Core\Pipeline\SecurityAudit' => 'shared',
     'Docuccino\Core\Pipeline\TaskRunner' => 'assemble',
     'Docuccino\Core\Provenance\\' => 'shared',
