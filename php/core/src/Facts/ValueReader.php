@@ -22,6 +22,12 @@ final class ValueReader
     /** What may end up in an id or a name: something, and no control characters. */
     private const string TEXT = '/\A[^\x00-\x1F\x7F-\x{9F}]+\z/u';
 
+    /** How many characters may end up in an id or a name. */
+    public const int MAX_SPELLING = 512;
+
+    /** Why {@see isSpelling()} says no, for a problem to end with. */
+    public const string NOT_A_SPELLING = 'not text of 1 to '.self::MAX_SPELLING.' characters, none of them a control character';
+
     /** How much of a problem is kept: it may quote what an adapter sent, at any length. */
     private const int MAX_PROBLEM = 512;
 
@@ -263,6 +269,26 @@ final class ValueReader
         }
 
         return is_bool($value) ? $value : null;
+    }
+
+    /** Text short enough to become part of an id or a name. */
+    public function spelling(mixed $value, string $at): ?string
+    {
+        if (is_string($value) && $this->isSpelling($value)) {
+            return $value;
+        }
+
+        $this->report($at, 'is '.self::NOT_A_SPELLING);
+
+        return null;
+    }
+
+    public function isSpelling(string $value): bool
+    {
+        // Bytes first, as no character takes more than four, so a huge one is refused without being read.
+        return strlen($value) <= self::MAX_SPELLING * 4
+            && preg_match('/\A.{1,'.self::MAX_SPELLING.'}\z/su', $value) === 1
+            && preg_match(self::TEXT, $value) === 1;
     }
 
     /**

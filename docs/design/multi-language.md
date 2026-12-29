@@ -250,8 +250,8 @@ What it costs:
   inside one.
 - Renaming `Post`, or adding a type parameter, moves the id of every instance involved. A pin prevents the first.
 - An argument that never reaches the JSON gives two identical components, and shows in their names.
-- `ComponentNames` is given the segments. `ComponentRegistry` still reads them off a PHP class name, and has to
-  take the ones an adapter sends.
+- `ComponentRegistry` takes the segments a bundle declares, and reads them off a PHP class name only where nothing
+  declared any.
 - **PHP sends no `arguments` for now**, so its documents do not change. Every `Result<X, Y>` still shares one
   `Result`. Splitting them is better, but it renames components, so it will be a separate, announced, opt-in
   change.
