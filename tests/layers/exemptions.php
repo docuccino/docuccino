@@ -20,9 +20,6 @@ return [
         'Docuccino\Core\Extensions\Schema\SealedHierarchy',
         'Docuccino\Core\Provenance\ClassNames',
     ],
-    'Docuccino\Core\Extensions\BuiltIn\EnumSchema' => [
-        'Docuccino\Core\Extensions\Schema\EnumReflection',
-    ],
     'Docuccino\Core\Extensions\Context\DocumentConfig' => [
         'Docuccino\Core\Extensions\Contracts\RouteFilter',
         'Docuccino\Core\Support\Fqcn',
@@ -48,14 +45,6 @@ return [
     'Docuccino\Core\Extensions\Schema\DocumentedExamples' => [
         'Docuccino\Core\Provenance\ClassNames',
     ],
-    'Docuccino\Core\Extensions\Schema\EnumComponent' => [
-        'Docuccino\Core\Extensions\Schema\ClassAnnotations',
-        'Docuccino\Core\Extensions\Schema\DeclarationFiles',
-        'Docuccino\Core\Extensions\Schema\EnumReflection',
-        'Docuccino\Core\Extensions\Schema\SchemaIdentity',
-        'Docuccino\Core\Support\Fqcn',
-        'enum_exists()',
-    ],
     'Docuccino\Core\Extensions\Schema\RequestShape' => [
         '->engine()',
         'Docuccino\Core\Extensions\Schema\DeclarationFiles',
@@ -64,6 +53,7 @@ return [
         'Docuccino\Core\Extensions\Schema\SealedHierarchy',
     ],
     'Docuccino\Core\Extensions\Schema\SchemaConverter' => [
+        'Docuccino\Core\Extensions\Schema\ReflectedTypes',
         'Docuccino\Core\Inference\TypeEngine',
     ],
     'Docuccino\Core\Extensions\Validation\DeclaredFields' => [
@@ -84,14 +74,6 @@ return [
     'Docuccino\Laravel\Integrations\Support\PageComponent' => [
         'Docuccino\Core\Extensions\Schema\SchemaIdentity',
         'Docuccino\Core\Support\Fqcn',
-    ],
-    'Docuccino\Laravel\Integrations\Validation\ChoiceValues' => [
-        'ReflectionEnum',
-        'enum_exists()',
-    ],
-    'Docuccino\Laravel\Integrations\Validation\Transformers\ChoiceRuleTransformer' => [
-        'Docuccino\Core\Extensions\Schema\EnumReflection',
-        'enum_exists()',
     ],
     'Docuccino\Laravel\Integrations\Validation\Transformers\DateFormatRuleTransformer' => [
         'Docuccino\Laravel\Integrations\Support\DateWireFormat',

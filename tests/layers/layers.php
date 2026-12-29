@@ -77,6 +77,7 @@ return [
     'Docuccino\Core\Extensions\Schema\DocumentedExamples' => 'assemble',
     'Docuccino\Core\Extensions\Schema\EnumComponent' => 'assemble',
     'Docuccino\Core\Extensions\Schema\EnumDecoration' => 'shared',
+    'Docuccino\Core\Extensions\Schema\NamedTypes' => 'assemble',
     'Docuccino\Core\Extensions\Schema\RequestShape' => 'assemble',
     'Docuccino\Core\Extensions\Schema\SchemaConverter' => 'assemble',
     'Docuccino\Core\Extensions\Schema\SchemaResult' => 'assemble',

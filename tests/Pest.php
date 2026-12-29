@@ -5652,7 +5652,7 @@ function taggedSetNames(array $rules): string
  */
 function taggedRules(array $fields): RuleSet
 {
-    return TaggedRules::split(new RuleSet(array_map(RuleParsing::tokens(...), $fields)));
+    return TaggedRules::split(new RuleSet(array_map(RuleParsing::tokens(...), $fields)), schemaConverter());
 }
 
 /**
