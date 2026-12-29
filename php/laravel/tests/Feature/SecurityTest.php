@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Docuccino\Laravel\Config\BuildConfig;
 use Docuccino\Laravel\Tests\Fixtures\Middleware\ApplicationAuthenticate;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -121,4 +122,54 @@ it('applies the default requirement to an authenticator whatever alias the appli
     'a pattern narrowed to the guard the alias names' => ['auth:web', 'signed-in:web', true],
     'a pattern narrowed to another guard' => ['auth:api', 'signed-in:web', false],
     'an alias of middleware that does not authenticate' => ['auth*', 'throttled:60,1', false],
+]);
+
+/*
+ * A setting that asks for a scheme never publishes `security: []` or `[{}]`, each of which says that anybody
+ * may call the API. The list around one requirement is what an author most easily leaves off.
+ */
+it('reads a requirement written without its list as the requirement it states', function (string $setting, mixed $written): void {
+    app('router')->get('api/protected', [FormController::class, 'index'])->middleware('auth:sanctum');
+    setBuild('documents.default.security.schemes', ['bearer' => ['type' => 'http', 'scheme' => 'bearer']]);
+    setBuild('documents.default.security.'.$setting, $written);
+
+    $document = stubDocumentArray();
+    $published = $setting === 'document' ? $document : $document['paths']['/api/protected']['get'];
+
+    expect($published['security'])->toBe([['bearer' => []]])
+        // It was read, so nothing may say it was replaced by a default.
+        ->and(diagnosticsCoded(app(BuildConfig::class)->diagnostics(), 'config.value-type'))->toBe([]);
+})->with(['default', 'document'])->with([
+    'a list' => [[['bearer' => []]]],
+    'one requirement' => [['bearer' => []]],
+    'a list of names' => [['bearer']],
+    'one name' => ['bearer'],
+]);
+
+it('reports a security setting that is no requirement rather than publishing an open API', function (string $setting, mixed $written): void {
+    app('router')->get('api/protected', [FormController::class, 'index'])->middleware('auth:sanctum');
+    setBuild('documents.default.security.'.$setting, $written);
+    bindStubEngine();
+
+    $result = generateDocument();
+    $document = $result->document->toArray();
+    $published = $setting === 'document' ? $document : $document['paths']['/api/protected']['get'];
+
+    expect($published['security'])->not->toBe([])->not->toContain([])
+        ->and(diagnosticsCoded($result->diagnostics, 'security.undefined-scheme'))->toHaveCount(1);
+})->with(['default', 'document'])->with([
+    'a switch' => [true],
+    'a number' => [5],
+    'a list holding nothing' => [[null]],
+]);
+
+it('keeps what an author writes on purpose', function (mixed $written, mixed $published): void {
+    setBuild('documents.default.security.document', $written);
+
+    expect(stubDocumentArray()['security'] ?? 'absent')->toBe($published);
+})->with([
+    'nobody has to sign in' => [[], []],
+    'signing in is optional' => [[[], ['bearer' => []]], [[], ['bearer' => []]]],
+    'nothing' => [null, 'absent'],
+    'off' => [false, 'absent'],
 ]);

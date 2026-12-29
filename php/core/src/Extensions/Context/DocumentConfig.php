@@ -528,7 +528,7 @@ final readonly class DocumentConfig
      */
     public function documentSecurity(): ?array
     {
-        return Hydrate::listOfMaps($this->security['document'] ?? null);
+        return self::requirements($this->security['document'] ?? null);
     }
 
     /**
@@ -539,7 +539,29 @@ final readonly class DocumentConfig
      */
     public function defaultSecurity(): ?array
     {
-        return Hydrate::listOfMaps($this->security['default'] ?? null);
+        return self::requirements($this->security['default'] ?? null);
+    }
+
+    /**
+     * A setting's requirements, however the author wrapped them: a requirement or a scheme's name may stand
+     * without its list. What is no requirement is kept as a name nothing defines, which the document's audit
+     * reports, since dropping it would publish that anybody may call.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    private static function requirements(mixed $value): ?array
+    {
+        if ($value === null || $value === false) {
+            return null;
+        }
+
+        $named = static fn (mixed $item): mixed => is_array($item) ? $item : [is_string($item) ? $item : get_debug_type($item) => []];
+
+        return Hydrate::securityRequirements(match (true) {
+            ! is_array($value) => [$named($value)],
+            array_is_list($value) => array_map($named, $value),
+            default => $value,
+        });
     }
 
     /**
