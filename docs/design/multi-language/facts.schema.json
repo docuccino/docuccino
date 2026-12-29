@@ -194,7 +194,7 @@
             "closed": { "type": "boolean" }
           }
         },
-        { "required": ["is", "note"], "additionalProperties": false, "properties": { "is": { "const": "note" }, "note": { "description": "Published as a paragraph, so not blank.", "type": "string", "pattern": "\\S" } } },
+        { "required": ["is", "note"], "additionalProperties": false, "properties": { "is": { "const": "note" }, "note": { "description": "Published as a paragraph, so not blank.", "type": "string", "pattern": "\\S" }, "inDescription": { "description": "Whether the fact's own description says it already in other words, so that it is published only beneath another's.", "type": "boolean" } } },
         { "required": ["native"], "additionalProperties": false, "properties": { "native": { "$ref": "#/$defs/native" } } }
       ]
     },
@@ -289,13 +289,51 @@
         {
           "if": { "properties": { "fact": { "const": "parameter" } } },
           "then": {
-            "required": ["name", "type", "presence"],
-            "properties": { "name": { "$ref": "#/$defs/label" }, "type": { "$ref": "#/$defs/type" }, "presence": { "enum": ["required", "optional"] }, "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } }, "description": { "type": "string" }, "default": true, "examples": { "type": "array" }, "deprecated": { "type": "boolean" } }
+            "description": "A part left out is not stated, so several facts can each supply some.",
+            "required": ["name"],
+            "dependentRequired": { "defaultUnchecked": ["default"] },
+            "not": { "required": ["type", "schema"] },
+            "properties": {
+              "name": { "$ref": "#/$defs/label" },
+              "type": { "$ref": "#/$defs/type" },
+              "schema": { "description": "The type as a literal JSON Schema, where no `type` says what is published. As in `types`, a reference is `#/components/schemas/<key>`.", "type": "object" },
+              "presence": { "enum": ["required", "optional"] },
+              "constraints": { "description": "One `format` here is stated apart from the type, which may have its own.", "type": "array", "items": { "$ref": "#/$defs/constraint" } },
+              "description": { "type": "string" },
+              "default": true,
+              "defaultUnchecked": { "description": "Whether the server uses its default without holding it to the constraints. Where they refuse it, the default is published in words.", "type": "boolean" },
+              "examples": { "type": "array" },
+              "deprecated": { "type": "boolean" },
+              "keys": { "description": "How each key of a map or an object is sent, for a query parameter: `name[key]=value`. Left out when not known.", "enum": ["brackets"] },
+              "binding": {
+                "description": "How the record that a path parameter names is found.",
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "key": { "description": "The field of the record the value is matched on.", "$ref": "#/$defs/label" },
+                  "scopedTo": { "description": "The path parameter whose record it has to belong to.", "$ref": "#/$defs/label" },
+                  "withTrashed": { "description": "Whether a record that was deleted but kept is found too.", "type": "boolean" }
+                }
+              }
+            }
           }
         },
         {
           "if": { "properties": { "fact": { "const": "parameter" }, "affects": { "const": "header" } } },
           "then": { "properties": { "name": { "$ref": "#/$defs/token" } } }
+        },
+        {
+          "if": { "properties": { "fact": { "const": "parameter" }, "affects": { "const": "path" } } },
+          "then": { "properties": { "presence": { "const": "required" } } }
+        },
+        {
+          "if": { "required": ["binding"], "properties": { "fact": { "const": "parameter" } } },
+          "then": { "properties": { "affects": { "const": "path" } } }
+        },
+        {
+          "if": { "required": ["keys"], "properties": { "fact": { "const": "parameter" } } },
+          "then": { "properties": { "affects": { "const": "query" } } }
         },
         {
           "if": { "properties": { "fact": { "const": "query.list" } } },

@@ -38,16 +38,16 @@ const FLOORS = [
     // Fully in-process-measurable: UIR model, canonicalizer, identities, drafts, emitters, diff, the
     // phpdoc type grammar, the contract checker. The floor sits at the measured integer and 98 is out of
     // reach:
-    // Measured 97.93% (19799/20218): 97% of it is 19611.46 statements, 187.54 of margin (0.93pp).
+    // Measured 97.98% (20367/20787): 97% of it is 20163.39 statements, 203.61 of margin (0.98pp).
     // It was ratcheted 96 → 97 back when
     // the figure was 97.51% over a denominator 1189 statements smaller, dipped to 97.39% as core absorbed
     // work at slightly under its own average, and has come back up without the floor needing to move
     // either time — the ordinary shape for a package this size, and why 97 is where it stays.
-    'core' => ['floor' => 97, 'measured' => 97.93],
+    'core' => ['floor' => 97, 'measured' => 97.98],
     // Fully in-process-measurable: provider, registry, pipeline, commands, Integrations/, the
     // contract-testing assertions. The floor sat at 96 while 97 would have been a hair-trigger, and was to
     // ratchet once the figure cleared 97.20% — about 28 statements. It has:
-    // Measured 97.35% (17681/18163): 97% of it is 17618.11 statements, 62.89 of margin (0.35pp).
+    // Measured 97.35% (17723/18205): 97% of it is 17658.85 statements, 64.15 of margin (0.35pp).
     // The margin is thinner than `core`'s, and the risk it carries is a denominator change rather than a
     // lost proof — deleting about 1,200 fully covered adapter statements would drop the ratio under 97 with
     // no change in test quality. The record check further down fires at ten statements either way, so the

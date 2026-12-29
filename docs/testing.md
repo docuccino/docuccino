@@ -327,11 +327,11 @@ would sit too close to the figure for an ordinary change to survive it (see `lar
 
 | Package             | Measured   | Floor | Why                                              |
 |---------------------|------------|-------|--------------------------------------------------|
-| `core`              | **97.93%** | 97    | fully in-process-measurable; 0.93pp above it, ~188 statements |
-| `laravel`           | **97.35%** | 97    | ratcheted 95 → 96 → 97, the last once the figure cleared 97.20%, see below; 0.35pp above it, ~63 statements |
+| `core`              | **97.98%** | 97    | fully in-process-measurable; 0.98pp above it, ~204 statements |
+| `laravel`           | **97.35%** | 97    | ratcheted 95 → 96 → 97, the last once the figure cleared 97.20%, see below; 0.35pp above it, ~64 statements |
 | `inference-phpstan` | **59.75%** | 58    | real path is subprocess-only → `fixture`-proven; ratcheted 49 → 51 → 53 → 54 → 55 → 56 → 58; 1.75pp, ~102 statements |
 | `attributes`        | —          | —     | dep-free attribute classes, not in `<source>`    |
-| Overall             | 92.68%     | —     | informational only; no longer a gate (statement sum of the rows above) |
+| Overall             | 92.78%     | —     | informational only; no longer a gate (statement sum of the rows above) |
 
 Every figure here is one `composer test:coverage` run of the whole set — CI's coverage job on PHP 8.4,
 which is what the record describes — so the three read off the same clover report and the floors file
