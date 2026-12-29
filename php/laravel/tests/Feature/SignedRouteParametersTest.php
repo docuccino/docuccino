@@ -15,6 +15,7 @@ use Docuccino\Core\Inference\DType\ScalarT;
 use Docuccino\Core\Inference\ReturnSite;
 use Docuccino\Core\Inference\SourceLocation;
 use Docuccino\Core\Inference\TypeEngine;
+use Docuccino\Laravel\Extensions\AttributeParametersExtension;
 use Docuccino\Laravel\Extensions\PathParametersExtension;
 use Docuccino\Laravel\Extensions\SignedRouteParametersExtension;
 use Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension;
@@ -270,6 +271,7 @@ it('runs each stand-in where the extension it replaces runs', function (): void 
     [$direct, $after] = operationExtensionsBesideStandIns('signed', OperationPhase::Parameters);
     $standIns = [
         PathParametersExtension::class => BundledPathExtension::class,
+        AttributeParametersExtension::class => BundledParametersExtension::class,
         SignedRouteParametersExtension::class => BundledParametersExtension::class,
         JsonApiPaginateParametersExtension::class => BundledPaginationExtension::class,
     ];

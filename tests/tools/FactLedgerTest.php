@@ -16,7 +16,6 @@ function extensionsWritingWithoutFacts(): array
 {
     return [
         'Docuccino\Core\Extensions\BuiltIn\AttributeExamplesExtension',
-        'Docuccino\Laravel\Extensions\AttributeParametersExtension',
         'Docuccino\Laravel\Extensions\AttributeRequestBodyExtension',
         'Docuccino\Laravel\Extensions\AttributeResponsesExtension',
         'Docuccino\Laravel\Extensions\DeclaredErrorComponentsExtension',
@@ -51,7 +50,7 @@ function extensionsWritingWithoutFacts(): array
 /** What an extension may ask of its draft without having written to it. */
 function draftQuestions(): array
 {
-    return ['hasparameter', 'hasresponse', 'parameterkeys', 'responsestatuses', 'producerfor', 'producersfor', 'resolvedfield', 'validatesinput'];
+    return ['hasmember', 'hasparameter', 'hasresponse', 'parameterkeys', 'responsestatuses', 'producerfor', 'producersfor', 'resolvedfield', 'validatesinput'];
 }
 
 it('lists every built-in extension that writes to the draft without a fact', function (): void {
@@ -69,10 +68,10 @@ it('lists every built-in extension that writes to the draft without a fact', fun
 
     expect($writing)->toBe(extensionsWritingWithoutFacts())
         // Lower this with each one that goes. It never rises.
-        ->and(count($writing))->toBeLessThanOrEqual(30)
+        ->and(count($writing))->toBeLessThanOrEqual(29)
         // A scan that stopped seeing either sort would pass the first line for an empty list.
         ->and(count($extensions))->toBeGreaterThan(30)
-        ->and($stating)->toContain('Docuccino\Laravel\Extensions\SecurityExtension', 'Docuccino\Laravel\Extensions\PathParametersExtension', 'Docuccino\Core\Extensions\BuiltIn\AttributeOverridesExtension', 'Docuccino\Laravel\Extensions\SignedRouteParametersExtension', 'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension');
+        ->and($stating)->toContain('Docuccino\Laravel\Extensions\SecurityExtension', 'Docuccino\Laravel\Extensions\PathParametersExtension', 'Docuccino\Laravel\Extensions\AttributeParametersExtension', 'Docuccino\Core\Extensions\BuiltIn\AttributeOverridesExtension', 'Docuccino\Laravel\Extensions\SignedRouteParametersExtension', 'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension');
 });
 
 it('asks the draft only questions it has, none of which writes', function (): void {

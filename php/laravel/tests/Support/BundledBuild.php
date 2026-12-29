@@ -11,6 +11,7 @@ use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Core\Inference\TypeEngine;
 use Docuccino\Core\Pipeline\GenerationResult;
 use Docuccino\Laravel\Config\DocumentConfigFactory;
+use Docuccino\Laravel\Extensions\AttributeParametersExtension;
 use Docuccino\Laravel\Extensions\AttributeSecurityExtension;
 use Docuccino\Laravel\Extensions\PathParametersExtension;
 use Docuccino\Laravel\Extensions\SecurityExtension;
@@ -131,7 +132,8 @@ final class BundledBuild
         }
         app()->instance(BundledTypes::class, new BundledTypes($bundle));
         app()->instance(PathParametersExtension::class, new BundledPathExtension($bundle));
-        app()->instance(SignedRouteParametersExtension::class, new BundledParametersExtension($bundle));
+        app()->instance(AttributeParametersExtension::class, new BundledParametersExtension($bundle));
+        app()->instance(SignedRouteParametersExtension::class, new BundledParametersExtension);
         app()->instance(JsonApiPaginateParametersExtension::class, new BundledPaginationExtension($bundle));
         app()->instance(SecurityExtension::class, new BundledSecurityExtension($bundle));
         foreach ([AttributeSecurityExtension::class, PassportSecurityExtension::class, PermissionExtension::class, SanctumAbilitiesExtension::class, SanctumSecurityExtension::class] as $extension) {

@@ -133,6 +133,18 @@ it('forgets what was stated about the members of a parameter that is taken away'
         ->and($stated($operation->facts())->freeze()->toArray())->toBe($operation->freeze()->toArray());
 });
 
+it('says which names are a member of a parameter, and makes none by asking', function (): void {
+    $operation = new OperationDraft;
+    $operation->parameter('query', 'filter')->set('style', 'deepObject', Contribution::integration('links'));
+    $operation->parameter('query', 'page')->setRequired(true, Contribution::integration('links'));
+    $before = $operation->freeze()->toArray();
+
+    $members = array_filter(['filter[status]', 'filter[a][b]', 'filter', 'filters[a]', 'page[size]', 'other[a]'], $operation->hasMember(...));
+
+    expect($members)->toBe(['filter[status]', 'filter[a][b]'])
+        ->and($operation->freeze()->toArray())->toBe($before);
+});
+
 /**
  * A fact outlives what it was applied to in two ways: the draft drops that part, or the components it names
  * are renamed. Every kind says here which methods drop it, and gives one of itself that names a component.
