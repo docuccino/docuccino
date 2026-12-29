@@ -20,7 +20,7 @@ use Docuccino\Laravel\Tests\Support\WorkbenchEngine;
  * bag is half of what is on trial here.
  */
 it('emits the no-configuration document byte-identical to its committed golden', function (): void {
-    BuildSettings::none();
+    BuildSettings::only('on_route_error', 'omit');
     bindStubEngine();
 
     $result = app(DocumentBuilder::class)->build('default', WorkbenchEngine::make());

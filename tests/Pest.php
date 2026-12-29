@@ -241,7 +241,7 @@ function generateDocument(?callable $mutateConfig = null, string $key = 'default
         $raw = $mutateConfig($raw);
     }
 
-    $config = app(DocumentConfigFactory::class)->make($key, $raw, 'skeleton');
+    $config = app(DocumentConfigFactory::class)->make($key, $raw, 'omit');
 
     return app(DocumentGenerator::class)->generate($config, app(TypeEngine::class), assembling: BundledTypes::assembling());
 }
