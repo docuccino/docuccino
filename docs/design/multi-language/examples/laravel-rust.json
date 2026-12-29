@@ -15,8 +15,8 @@
       "identity": "rust:app::models::Post",
       "name": "Post",
       "namespace": [
-        "app",
-        "models"
+        "App",
+        "Models"
       ],
       "fields": [
         {
@@ -54,10 +54,10 @@
       "identity": "rust:app::http::handlers::posts::StorePost",
       "name": "StorePost",
       "namespace": [
-        "app",
-        "http",
-        "handlers",
-        "posts"
+        "App",
+        "Http",
+        "Handlers",
+        "Posts"
       ],
       "view": "request",
       "fields": [
@@ -104,8 +104,8 @@
       "identity": "rust:laravel::validation::ValidationErrors",
       "name": "ValidationErrors",
       "namespace": [
-        "laravel",
-        "validation"
+        "Laravel",
+        "Validation"
       ],
       "fields": [
         {

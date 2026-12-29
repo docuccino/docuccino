@@ -67,7 +67,7 @@ Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
 | `packages` | Installed packages and their resolved versions |
 | `securitySchemes` | What each scheme named by a `security` fact is. One in `docuccino.yaml` with the same name wins, with a diagnostic when they differ |
 | `packs` | Packs the adapter found, inlined (§6) |
-| `types` | Every named type: fields, enum cases, or another type such as a union |
+| `types` | Every named type: fields, enum cases, another type such as a union, or a literal JSON Schema |
 | `operations` | One entry per method, path and host: who may call it, and a list of facts |
 | `diagnostics` | What the adapter has to report itself |
 
@@ -91,6 +91,27 @@ because what is found of one depends on those settings.
 | `openapi` | A literal OpenAPI fragment, for anything no fact covers |
 
 Pagination has no fact, see §5.
+
+### Literal types
+
+A type may arrive as a finished JSON Schema in `schema`. It is how PHP moves over one kind of type at a time, and
+a test counts what is left. A literal may leave out `identity`, because some shapes stand for no type.
+
+### Limits
+
+A bundle comes from another program, so the core reports what goes past one of these. A type past its own is left
+out, no type is read past their number, and nothing at all past the size:
+
+| | At most | Largest seen in PHP |
+|---|---|---|
+| Bytes of a bundle, asked before it is decoded | 16 MiB | 0.5 MB of types |
+| Types | 20,000 | 375 |
+| Nesting of a literal | 64 | 12 |
+| Segments of a `namespace` | 32 | 10 |
+| Characters of a whole `namespace` | 512 | 78 |
+| Characters of a key, `identity`, `name`, `view`, `component` or segment | 512 | 78 |
+
+A whole document nests at most 128 deep, and one that nested deeper could not be written.
 
 ### Rules
 
@@ -138,6 +159,9 @@ The core is lenient, and never rejects a bundle for one:
   others mean may not be added: it has to be a new fact. A `security` or `authorization` fact with one is
   refused all the same, because ignoring a mistake there could publish an operation as easier to call.
 - **An unknown major version** is refused.
+- **A type the core refuses** is reported, and every type that leads to it, directly or through others, becomes
+  `{}` whole, with a report naming what was lost. Widening only the reference would not do: under `not` or `oneOf`,
+  accepting more in one place refuses more in another.
 
 ### When an operation is left out
 
@@ -179,8 +203,9 @@ Ids are what `diff` pairs on, so none of this may move an id an existing PHP doc
 - **Named types** send `identity`, an opaque string the core hashes and never parses. PHP keeps the bare
   class name it uses now. Other languages prefix theirs: `go:app/models/Post`,
   `rust:app::models::Post`.
-- **`namespace` arrives already split**, because `ComponentNames` walks it to tell two `Post`s apart and
-  must not learn `\`, `/` and `::`.
+- **`namespace` arrives already split and already cased**, because `ComponentNames` walks it to tell two `Post`s
+  apart and must not learn `\`, `/` and `::`. A segment goes into a name as it is, so an adapter sends the word
+  it wants read: `shop-api` as `ShopApi`. PHP sends its own segments unchanged, so no PHP name moves.
 - **`view`** separates several wire shapes of one type. The id hashes `identity`, then `#` and the view where
   there is one, so an identity may not contain `#`. That is how `#request` ids are built today, so no PHP id
   moves.

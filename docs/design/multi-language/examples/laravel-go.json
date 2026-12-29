@@ -15,8 +15,8 @@
       "identity": "go:app/models/Post",
       "name": "Post",
       "namespace": [
-        "app",
-        "models"
+        "App",
+        "Models"
       ],
       "fields": [
         {
@@ -54,9 +54,9 @@
       "identity": "go:app/handlers/posts/StorePost",
       "name": "StorePost",
       "namespace": [
-        "app",
-        "handlers",
-        "posts"
+        "App",
+        "Handlers",
+        "Posts"
       ],
       "view": "request",
       "fields": [
@@ -103,8 +103,8 @@
       "identity": "go:go.laravel.com/web/ValidationErrors",
       "name": "ValidationErrors",
       "namespace": [
-        "go.laravel.com",
-        "web"
+        "GoLaravelCom",
+        "Web"
       ],
       "fields": [
         {
@@ -139,8 +139,8 @@
       "identity": "go:go.laravel.com/pagination/Paginator",
       "name": "Paginator",
       "namespace": [
-        "go.laravel.com",
-        "pagination"
+        "GoLaravelCom",
+        "Pagination"
       ],
       "arguments": [
         {

@@ -380,3 +380,88 @@ it('refuses performance evidence that would mislead', function (Closure $spoil):
         unset($e->scenarios[0]->queries[1]->plan->statistics);
     }],
 ]);
+
+it('holds a literal type, and what every type may spell, to the rules the design states', function (Closure $change, bool $accepted): void {
+    $root = dirname(__DIR__, 2).'/docs/design/multi-language';
+    $bundle = json_decode((string) file_get_contents($root.'/examples/symfony.json'));
+    $literal = (object) ['identity' => 'App\Page', 'name' => 'Page', 'namespace' => ['App'], 'schema' => (object) ['type' => 'object']];
+    $bundle->types->Page = $literal;
+    $change($literal, $bundle);
+    $draft = json_decode((string) file_get_contents($root.'/facts.schema.json'));
+
+    expect((new Validator)->validate($bundle, $draft)->isValid())->toBe($accepted);
+})->with([
+    'a literal' => [function (): void {}, true],
+    'a view of one' => [function (stdClass $t): void {
+        $t->view = 'request/kind=a';
+    }, true],
+    'one that stands for no type' => [function (stdClass $t): void {
+        unset($t->identity, $t->namespace);
+    }, true],
+    'a view of no type' => [function (stdClass $t): void {
+        unset($t->identity, $t->namespace);
+        $t->view = 'page';
+    }, false],
+    'an identity with no namespace' => [function (stdClass $t): void {
+        unset($t->namespace);
+    }, false],
+    'a namespace with no identity' => [function (stdClass $t): void {
+        unset($t->identity);
+    }, false],
+    'fields that stand for no type' => [function (stdClass $t): void {
+        unset($t->identity, $t->namespace, $t->schema);
+        $t->fields = [];
+    }, false],
+    'a literal and fields' => [function (stdClass $t): void {
+        $t->fields = [];
+    }, false],
+    'a literal that is not an object' => [function (stdClass $t): void {
+        $t->schema = true;
+    }, false],
+    'as many segments as may be' => [function (stdClass $t): void {
+        $t->namespace = array_fill(0, 32, 'App');
+    }, true],
+    'one segment too many' => [function (stdClass $t): void {
+        $t->namespace = array_fill(0, 33, 'App');
+    }, false],
+    'spellings as long as may be' => [function (stdClass $t): void {
+        $t->identity = $t->name = $t->view = $t->component = str_repeat('a', 512);
+        $t->namespace = [str_repeat('é', 512)];
+    }, true],
+    'an identity too long' => [function (stdClass $t): void {
+        $t->identity = str_repeat('a', 513);
+    }, false],
+    'a name too long' => [function (stdClass $t): void {
+        $t->name = str_repeat('a', 513);
+    }, false],
+    'a view too long' => [function (stdClass $t): void {
+        $t->view = str_repeat('a', 513);
+    }, false],
+    'a component name too long' => [function (stdClass $t): void {
+        $t->component = str_repeat('a', 513);
+    }, false],
+    'a segment too long' => [function (stdClass $t): void {
+        $t->namespace = [str_repeat('a', 513)];
+    }, false],
+    'a key too long' => [function (stdClass $t, stdClass $b): void {
+        $b->types->{str_repeat('a', 513)} = $t;
+    }, false],
+    'as many types as may be' => [function (stdClass $t, stdClass $b): void {
+        $b->types = (object) array_fill_keys(array_map(static fn (int $n): string => "t{$n}", range(1, 20_000)), $t);
+    }, true],
+    'one type too many' => [function (stdClass $t, stdClass $b): void {
+        $b->types = (object) array_fill_keys(array_map(static fn (int $n): string => "t{$n}", range(1, 20_001)), $t);
+    }, false],
+]);
+
+/** Every adapter owes this: the core joins the segments into a published name and never recases one. */
+it('sends namespace segments that read as words', function (string $example): void {
+    $bundle = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/docs/design/multi-language/examples/'.$example), true);
+    $segments = array_merge(...array_column($bundle['types'], 'namespace'));
+
+    expect($segments)->not->toBe([]);
+
+    foreach ($segments as $segment) {
+        expect($segment)->toMatch('/\A[A-Z][A-Za-z0-9]*\z/');
+    }
+})->with(['laravel-go.json', 'laravel-php.json', 'laravel-rust.json', 'symfony.json']);

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:docuccino:draft:facts",
   "title": "Docuccino facts bundle (DRAFT 0.1, unpublished)",
-  "description": "What a language adapter tells the core about an application. Strict on purpose: it is what an adapter is tested against. The core reads more leniently, see multi-language.md.",
+  "description": "What a language adapter tells the core about an application. Strict on purpose: it is what an adapter is tested against. The core reads more leniently, see multi-language.md. A bundle has at most 16777216 bytes (16 MiB), which JSON Schema cannot say.",
   "type": "object",
   "required": ["facts", "adapter", "packages", "types", "operations"],
   "additionalProperties": false,
@@ -42,7 +42,13 @@
         }
       }
     },
-    "types": { "type": "object", "additionalProperties": { "$ref": "#/$defs/typeDeclaration" } },
+    "types": {
+      "description": "Every named type, under any key the bundle's own references use. The core never publishes a key.",
+      "type": "object",
+      "maxProperties": 20000,
+      "propertyNames": { "$ref": "#/$defs/spelling" },
+      "additionalProperties": { "$ref": "#/$defs/typeDeclaration" }
+    },
     "operations": { "type": "array", "items": { "$ref": "#/$defs/operation" } },
     "diagnostics": { "type": "array", "items": { "type": "object", "required": ["severity", "code", "message"] } }
   },
@@ -57,7 +63,7 @@
         "symbol": { "description": "Never starts with an absolute path, as one naming a closure by its file could.", "type": "string", "pattern": "^(?![/\\\\]|[A-Za-z]:[/\\\\])[^\\x00-\\x1f\\x7f-\\x9f]+$" }
       }
     },
-    "spelling": { "description": "Ends up in an id or a name, so no control characters.", "type": "string", "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$" },
+    "spelling": { "description": "Ends up in an id or a name, so no control characters.", "type": "string", "maxLength": 512, "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$" },
     "layer": { "enum": ["fallback", "inference", "integration", "docblock", "attribute"] },
     "status": { "oneOf": [{ "type": "integer", "minimum": 100, "maximum": 599 }, { "enum": ["1XX", "2XX", "3XX", "4XX", "5XX", "default"] }] },
     "label": { "description": "Free text with no control characters.", "type": "string", "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$" },
@@ -194,13 +200,15 @@
     },
     "typeDeclaration": {
       "type": "object",
-      "required": ["identity", "name", "namespace"],
+      "required": ["name"],
+      "anyOf": [{ "required": ["identity", "namespace"] }, { "required": ["schema"] }],
+      "dependentRequired": { "identity": ["namespace"], "namespace": ["identity"], "view": ["identity"], "arguments": ["identity"] },
       "not": { "required": ["component", "arguments"] },
       "additionalProperties": false,
       "properties": {
-        "identity": { "description": "Opaque to the core: hashed, never parsed. `#` is refused because it starts the view.", "$ref": "#/$defs/spelling", "not": { "pattern": "#" } },
+        "identity": { "description": "Opaque to the core: hashed, never parsed. `#` is refused because it starts the view. Left out only by a literal `schema` that stands for no type of the application, which is then told apart by its name and content.", "$ref": "#/$defs/spelling", "not": { "pattern": "#" } },
         "name": { "description": "The type's own short name, never an instance's.", "$ref": "#/$defs/spelling", "pattern": "^[^\\s\\[\\]<>(),]+$" },
-        "namespace": { "description": "Outermost first, already split, so the core never learns a language's separator.", "type": "array", "items": { "$ref": "#/$defs/spelling" } },
+        "namespace": { "description": "Outermost first, already split, so the core never learns a language's separator. Each segment is a word cased as it should read inside a component name: `GoLaravelCom`, not `go.laravel.com`. The core joins them as they are and never recases one. PHP sends its own segments unchanged. Together they have at most 512 characters, which JSON Schema cannot say.", "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/spelling" } },
         "arguments": {
           "description": "The type arguments of one instance of a generic type, in declaration order, defaults filled in. `identity`, `name` and `namespace` stay the generic type's own, and the shape is already substituted. Left out when the type is not generic, or when any argument is not known.",
           "type": "array",
@@ -209,16 +217,17 @@
         },
         "view": { "description": "Which of one type's several wire shapes this is.", "$ref": "#/$defs/spelling" },
         "description": { "type": "string" },
-        "component": { "description": "The component name to ask for, where the type's own name and view would not read as a type. Not for an instance of a generic type, whose name comes from its arguments.", "$ref": "#/$defs/componentKey" },
+        "component": { "description": "The component name to ask for, where the type's own name and view would not read as a type. Not for an instance of a generic type, whose name comes from its arguments.", "$ref": "#/$defs/componentKey", "maxLength": 512 },
         "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } },
         "cases": {
           "type": "array",
           "items": { "type": "object", "required": ["name", "value"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "value": { "type": ["string", "integer"] }, "description": { "type": "string" } } }
         },
         "type": { "description": "For a named type that is neither an object nor an enum, such as a union.", "$ref": "#/$defs/type" },
+        "schema": { "description": "A literal JSON Schema, for a shape the other three cannot say yet. A `$ref`, and each value of a discriminator's `mapping`, is `#/components/schemas/<key>`: a whole key of `types`, escaped as a JSON Pointer escapes it. No other reference is allowed: not a URL, a pointer into a type or a schema's bare name, and none of `$id`, `$anchor`, `$dynamicAnchor`, `$dynamicRef`, `$recursiveAnchor`, `$recursiveRef`, `defaultMapping` or `dependencies`. Objects and lists nest at most 64 deep, the schema itself counted, which JSON Schema cannot say.", "type": "object" },
         "source": { "$ref": "#/$defs/source" }
       },
-      "oneOf": [{ "required": ["fields"] }, { "required": ["cases"] }, { "required": ["type"] }]
+      "oneOf": [{ "required": ["fields"] }, { "required": ["cases"] }, { "required": ["type"] }, { "required": ["schema"] }]
     },
     "requirements": { "type": "array", "items": { "type": "object", "propertyNames": { "$ref": "#/$defs/componentKey" }, "additionalProperties": { "type": "array", "items": { "type": "string" } } } },
     "grants": {
