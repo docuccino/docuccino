@@ -10,9 +10,15 @@ use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Core\Inference\TypeEngine;
 use Docuccino\Core\Pipeline\GenerationResult;
 use Docuccino\Laravel\Config\DocumentConfigFactory;
+use Docuccino\Laravel\Extensions\AttributeSecurityExtension;
+use Docuccino\Laravel\Extensions\SecurityExtension;
 use Docuccino\Laravel\Extensions\SignedRouteParametersExtension;
 use Docuccino\Laravel\Facades\Docuccino;
 use Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension;
+use Docuccino\Laravel\Integrations\Passport\PassportSecurityExtension;
+use Docuccino\Laravel\Integrations\Permission\PermissionExtension;
+use Docuccino\Laravel\Integrations\Sanctum\SanctumAbilitiesExtension;
+use Docuccino\Laravel\Integrations\Sanctum\SanctumSecurityExtension;
 use Docuccino\Laravel\Pipeline\DocumentGenerator;
 
 /**
@@ -44,11 +50,17 @@ final class BundledBuild
      */
     public static function from(string $json, string $key = 'default'): array
     {
-        $bundle = FactsBundle::read($json);
+        $bundle = self::read($json, $key);
         expect($bundle->problems())->toBe([]);
         self::standIn($bundle);
 
         return self::outcome(generateDocument(key: $key));
+    }
+
+    /** The bundle, beside the settings of the document it is for. */
+    public static function read(string $json, string $key): FactsBundle
+    {
+        return FactsBundle::read($json, app(DocumentConfigFactory::class)->make($key, documentSettings($key), 'skeleton')->documentSecurity());
     }
 
     /** The document a bundle in any state makes, under either setting for a route that fails. */
@@ -70,6 +82,10 @@ final class BundledBuild
         }
         app()->instance(SignedRouteParametersExtension::class, new BundledParametersExtension($bundle));
         app()->instance(JsonApiPaginateParametersExtension::class, new BundledPaginationExtension($bundle));
+        app()->instance(SecurityExtension::class, new BundledSecurityExtension($bundle));
+        foreach ([AttributeSecurityExtension::class, PassportSecurityExtension::class, PermissionExtension::class, SanctumAbilitiesExtension::class, SanctumSecurityExtension::class] as $extension) {
+            app()->instance($extension, new BundledSecurityExtension);
+        }
         app()->instance(AttributeOverridesExtension::class, new BundledOverridesExtension($bundle));
     }
 

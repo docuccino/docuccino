@@ -285,14 +285,19 @@ final class ValueReader
     /**
      * @param  array<array-key, mixed>  $object
      * @param  list<string>  $read
+     * @return bool whether every member is one of them
      */
-    public function reportUnread(array $object, array $read, string $at): void
+    public function reportUnread(array $object, array $read, string $at): bool
     {
+        $all = true;
         foreach (array_keys($object) as $member) {
             if (! in_array((string) $member, $read, true)) {
                 $this->report($at, "has a `{$member}`, which is not read");
+                $all = false;
             }
         }
+
+        return $all;
     }
 
     public function report(string $at, string $problem): void

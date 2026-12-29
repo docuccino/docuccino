@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Docuccino\Core\Facts;
 
+use Docuccino\Core\Draft\OperationDraft;
+use Docuccino\Core\Patch\Contribution;
+use Docuccino\Core\Support\Arr;
 use Docuccino\Core\Support\JsonValue;
 use JsonException;
 
@@ -28,12 +31,23 @@ final class FactsBundle
      */
     private array $operations = [];
 
-    private function __construct(private readonly ValueReader $reader) {}
+    /** @var array<array-key, array<string, mixed>> by name, which PHP makes a number where it looks like one */
+    private array $securitySchemes = [];
 
-    public static function read(string $json): self
+    /** @param  list<array<string, mixed>>|null  $documentSecurity */
+    private function __construct(
+        private readonly ValueReader $reader,
+        private readonly ?array $documentSecurity,
+    ) {}
+
+    /**
+     * @param  list<array<string, mixed>>|null  $documentSecurity  what the settings of the document ask of an operation
+     *                                                             that names no requirement of its own
+     */
+    public static function read(string $json, ?array $documentSecurity = null): self
     {
         $reader = new ValueReader;
-        $bundle = new self($reader);
+        $bundle = new self($reader, $documentSecurity);
 
         try {
             $root = $reader->object(JsonValue::decode($json), 'bundle');
@@ -54,7 +68,11 @@ final class FactsBundle
             return $bundle;
         }
 
-        $reader->reportUnread($root, ['facts', 'adapter', 'packages', 'types', 'operations'], 'bundle');
+        $reader->reportUnread($root, ['facts', 'adapter', 'packages', 'securitySchemes', 'types', 'operations'], 'bundle');
+
+        if (array_key_exists('securitySchemes', $root)) {
+            $bundle->securitySchemes($root['securitySchemes']);
+        }
 
         foreach ($reader->list($root['operations'] ?? null, 'operations') as $index => $operation) {
             $bundle->operation($operation, "operations[{$index}]");
@@ -85,6 +103,17 @@ final class FactsBundle
     }
 
     /**
+     * What a scheme a {@see SecurityFact} names is, or null where the bundle does not say or could not be read.
+     * The project's own settings may say instead; an operation asks for the scheme either way.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function securityScheme(string $name): ?array
+    {
+        return $this->securitySchemes[$name] ?? null;
+    }
+
+    /**
      * What was left out and where, each safe to print.
      *
      * @return list<string>
@@ -94,6 +123,23 @@ final class FactsBundle
         return $this->reader->problems();
     }
 
+    private function securitySchemes(mixed $value): void
+    {
+        foreach ($this->reader->object($value, 'securitySchemes') ?? [] as $name => $sent) {
+            $at = 'securitySchemes.'.$name;
+            if (preg_match('/\A[A-Za-z0-9._-]+\z/', (string) $name) !== 1) {
+                $this->reader->report($at, 'is not a name a component can have');
+
+                continue;
+            }
+
+            $scheme = $this->reader->object($sent, $at);
+            if ($scheme !== null && $this->reader->oneOf($scheme, 'type', ['apiKey', 'http', 'mutualTLS', 'oauth2', 'openIdConnect'], $at) !== null) {
+                $this->securitySchemes[$name] = Arr::stringKeyed($scheme);
+            }
+        }
+    }
+
     private function operation(mixed $value, string $at): void
     {
         $operation = $this->reader->object($value, $at);
@@ -101,7 +147,7 @@ final class FactsBundle
             return;
         }
 
-        $this->reader->reportUnread($operation, ['method', 'path', 'host', 'handler', 'group', 'facts'], $at);
+        $this->reader->reportUnread($operation, ['method', 'path', 'host', 'handler', 'group', 'security', 'authorization', 'facts'], $at);
 
         // Where the entry belongs, as near as can be told. One that is not written as it should be may be about an
         // operation that is, and restrict it, so neither is published.
@@ -150,7 +196,35 @@ final class FactsBundle
 
         $facts = $this->operationFacts($operation['facts'] ?? null, $at.'.facts');
 
-        return $facts === null ? null : ['facts' => $facts, 'group' => $this->reader->optionalText($operation, 'group', $at)];
+        $security = SecurityFactReader::requirements($operation['security'] ?? null, $at.'.security', $this->reader);
+        $requires = AuthorizationFactReader::requirements($operation['authorization'] ?? null, $at.'.authorization', $this->reader);
+        if ($facts === null || $security === null || $requires === null) {
+            return null;
+        }
+
+        // Both go through a draft, so what counts as the same is what publishes the same.
+        $by = Contribution::integration('bundle');
+        $said = Access::of(self::draft([new SecurityFact($security, $by), new AuthorizationFact($requires, $by)]), null);
+        foreach (Access::of(self::draft($facts), $this->documentSecurity) as $member => $found) {
+            if ($said[$member] !== $found) {
+                $this->reader->report("{$at}.{$member}", 'is not what the facts and the document\'s own security add up to, so the operation is left out');
+
+                return null;
+            }
+        }
+
+        return ['facts' => $facts, 'group' => $this->reader->optionalText($operation, 'group', $at)];
+    }
+
+    /** @param  list<Fact>  $facts */
+    private static function draft(array $facts): OperationDraft
+    {
+        $draft = new OperationDraft;
+        foreach ($facts as $fact) {
+            $draft->state($fact);
+        }
+
+        return $draft;
     }
 
     /** The one way to write a path. Two that a server would route alike come out the same. */

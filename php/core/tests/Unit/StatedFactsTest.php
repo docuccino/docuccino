@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use Docuccino\Core\Draft\OperationDraft;
+use Docuccino\Core\Facts\AuthorizationFact;
 use Docuccino\Core\Facts\Fact;
 use Docuccino\Core\Facts\FactReader;
 use Docuccino\Core\Facts\OperationFact;
 use Docuccino\Core\Facts\ParameterFact;
+use Docuccino\Core\Facts\SecurityFact;
 use Docuccino\Core\Facts\ValueReader;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Pipeline\FragmentCache;
@@ -95,14 +97,36 @@ it('keeps facts no bundle could carry', function (): void {
     expect(($this->cache)()->get('key')?->facts)->toBe($facts);
 });
 
+it('renames a scheme in the facts wherever it renames it in the operation', function () use ($stated): void {
+    $by = Contribution::integration('links');
+    $operation = $stated([
+        new SecurityFact([['oauth' => ['read'], 'key' => []], []], $by),
+        new SecurityFact([['oauth' => []]], Contribution::attribute()),
+        new OperationFact($by, summary: 'oauth'),
+    ]);
+    $built = new OperationFragment('/a', 'get', $operation->freeze(), 'GET /a', facts: $operation->factData());
+    ($this->cache)()->put('key', $built, []);
+
+    // What was read back is not quite what was built: `{}` is an object in both, and `{"key": []}` is not.
+    foreach ([$built, ($this->cache)()->get('key')] as $fragment) {
+        $renamed = $fragment?->withRenamedComponents([], [], ['oauth' => 'oauth_2']);
+
+        expect($renamed?->operation->security)->toBe([['oauth_2' => []]])
+            ->and(json_encode(array_column($renamed->facts, 'anyOf')))->toBe('[[{"oauth_2":["read"],"key":[]},{}],[{"oauth_2":[]}]]')
+            ->and($renamed->facts[2])->toBe($fragment->facts[2]);
+    }
+});
+
 /**
  * A fact outlives what it was applied to in two ways: the draft drops that part, or the components it names
  * are renamed. Every kind says here which methods drop it, and whether it names a component.
  */
 it('has every kind of fact answer for what takes it away and what renames it', function (): void {
     $kinds = [
+        AuthorizationFact::KIND => ['removers' => [], 'namesComponents' => false],
         OperationFact::KIND => ['removers' => [], 'namesComponents' => false],
         ParameterFact::KIND => ['removers' => ['removeParameter'], 'namesComponents' => false],
+        SecurityFact::KIND => ['removers' => [], 'namesComponents' => true],
     ];
 
     $found = [];
@@ -113,8 +137,8 @@ it('has every kind of fact answer for what takes it away and what renames it', f
         }
     }
     expect($found)->toBe(array_keys($kinds))
-        // OperationFragment::withRenamedComponents() leaves facts alone, so it has to change with the first that does.
-        ->and(array_filter(array_column($kinds, 'namesComponents')))->toBe([]);
+        // OperationFragment::withRenamedComponents() renames in these alone, so it has to change with the next that does.
+        ->and(array_keys(array_filter($kinds, static fn (array $kind): bool => $kind['namesComponents'])))->toBe([SecurityFact::KIND]);
 
     // Whatever unsets part of a draft takes something away, whatever it is called.
     $finder = new NodeFinder;

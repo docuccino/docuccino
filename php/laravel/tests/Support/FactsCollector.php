@@ -22,7 +22,7 @@ use Docuccino\Laravel\Facts\FactsWriter;
 #[ExtensionOrder(priority: Priorities::LAST)]
 final class FactsCollector implements OperationExtension
 {
-    /** @var list<array{RouteContext, list<array<string, mixed>>}> */
+    /** @var list<array{RouteContext, OperationDraft, list<array<string, mixed>>}> */
     private array $operations = [];
 
     public function phase(): OperationPhase
@@ -32,7 +32,7 @@ final class FactsCollector implements OperationExtension
 
     public function handle(OperationDraft $operation, RouteContext $context): void
     {
-        $this->operations[] = [$context, $operation->factData()];
+        $this->operations[] = [$context, $operation, $operation->factData()];
     }
 
     /** The operation last handled, as it stands at its end. */
@@ -40,7 +40,7 @@ final class FactsCollector implements OperationExtension
     {
         $last = array_key_last($this->operations);
         $others = array_values(array_filter($operation->factData(), static fn (array $fact): bool => $fact['fact'] !== ParameterFact::KIND));
-        $this->operations[$last][1] = [...$this->operations[$last][1], ...$others];
+        $this->operations[$last][2] = [...$this->operations[$last][2], ...$others];
     }
 
     public function bundle(): string

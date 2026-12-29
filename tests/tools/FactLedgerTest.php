@@ -19,7 +19,6 @@ function extensionsWritingWithoutFacts(): array
         'Docuccino\Laravel\Extensions\AttributeParametersExtension',
         'Docuccino\Laravel\Extensions\AttributeRequestBodyExtension',
         'Docuccino\Laravel\Extensions\AttributeResponsesExtension',
-        'Docuccino\Laravel\Extensions\AttributeSecurityExtension',
         'Docuccino\Laravel\Extensions\DeclaredErrorComponentsExtension',
         'Docuccino\Laravel\Extensions\ErrorResponsesExtension',
         'Docuccino\Laravel\Extensions\IgnoredParametersExtension',
@@ -29,7 +28,6 @@ function extensionsWritingWithoutFacts(): array
         'Docuccino\Laravel\Extensions\RecordedExamplesExtension',
         'Docuccino\Laravel\Extensions\RequestHeadersExtension',
         'Docuccino\Laravel\Extensions\RouteServersExtension',
-        'Docuccino\Laravel\Extensions\SecurityExtension',
         'Docuccino\Laravel\Integrations\ApiResources\CreatedResourceResponsesExtension',
         'Docuccino\Laravel\Integrations\ApiResources\JsonApiParametersExtension',
         'Docuccino\Laravel\Integrations\ApiResources\PaginatedResourceParametersExtension',
@@ -40,13 +38,9 @@ function extensionsWritingWithoutFacts(): array
         'Docuccino\Laravel\Integrations\LaravelActions\ActionAuthorizeResponsesExtension',
         'Docuccino\Laravel\Integrations\LaravelActions\ActionHtmlResponseExtension',
         'Docuccino\Laravel\Integrations\LaravelActions\ActionValidationExtension',
-        'Docuccino\Laravel\Integrations\Passport\PassportSecurityExtension',
-        'Docuccino\Laravel\Integrations\Permission\PermissionExtension',
         'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParametersExtension',
         'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderUntypedFilterExtension',
         'Docuccino\Laravel\Integrations\RateLimit\RateLimitResponsesExtension',
-        'Docuccino\Laravel\Integrations\Sanctum\SanctumAbilitiesExtension',
-        'Docuccino\Laravel\Integrations\Sanctum\SanctumSecurityExtension',
         'Docuccino\Laravel\Integrations\SpatieData\DataPartialsExtension',
         'Docuccino\Laravel\Integrations\SpatieData\DataRequestExtension',
         'Docuccino\Laravel\Integrations\Support\PageSizeDefaultExtension',
@@ -76,10 +70,10 @@ it('lists every built-in extension that writes to the draft without a fact', fun
 
     expect($writing)->toBe(extensionsWritingWithoutFacts())
         // Lower this with each one that goes. It never rises.
-        ->and(count($writing))->toBeLessThanOrEqual(37)
+        ->and(count($writing))->toBeLessThanOrEqual(31)
         // A scan that stopped seeing either sort would pass the first line for an empty list.
         ->and(count($extensions))->toBeGreaterThan(30)
-        ->and($stating)->toContain('Docuccino\Core\Extensions\BuiltIn\AttributeOverridesExtension', 'Docuccino\Laravel\Extensions\SignedRouteParametersExtension', 'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension');
+        ->and($stating)->toContain('Docuccino\Laravel\Extensions\SecurityExtension', 'Docuccino\Core\Extensions\BuiltIn\AttributeOverridesExtension', 'Docuccino\Laravel\Extensions\SignedRouteParametersExtension', 'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension');
 });
 
 it('asks the draft only questions it has, none of which writes', function (): void {
