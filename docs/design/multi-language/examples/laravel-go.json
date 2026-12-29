@@ -134,6 +134,171 @@
           "presence": "required"
         }
       ]
+    },
+    "go.laravel.com/pagination/Paginator[app/models/Post]": {
+      "identity": "go:go.laravel.com/pagination/Paginator",
+      "name": "Paginator",
+      "namespace": [
+        "go.laravel.com",
+        "pagination"
+      ],
+      "arguments": [
+        {
+          "kind": "ref",
+          "type": "app/models/Post"
+        }
+      ],
+      "fields": [
+        {
+          "name": "current_page",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "data",
+          "type": {
+            "kind": "list",
+            "items": {
+              "kind": "ref",
+              "type": "app/models/Post"
+            }
+          },
+          "presence": "required"
+        },
+        {
+          "name": "first_page_url",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "from",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required",
+          "nullable": true
+        },
+        {
+          "name": "last_page",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "last_page_url",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "links",
+          "type": {
+            "kind": "list",
+            "items": {
+              "kind": "object",
+              "fields": [
+                {
+                  "name": "url",
+                  "type": {
+                    "kind": "scalar",
+                    "scalar": "string"
+                  },
+                  "presence": "required",
+                  "nullable": true
+                },
+                {
+                  "name": "label",
+                  "type": {
+                    "kind": "scalar",
+                    "scalar": "string"
+                  },
+                  "presence": "required"
+                },
+                {
+                  "name": "page",
+                  "type": {
+                    "kind": "scalar",
+                    "scalar": "int"
+                  },
+                  "presence": "optional",
+                  "nullable": true
+                },
+                {
+                  "name": "active",
+                  "type": {
+                    "kind": "scalar",
+                    "scalar": "bool"
+                  },
+                  "presence": "required"
+                }
+              ]
+            }
+          },
+          "presence": "required"
+        },
+        {
+          "name": "next_page_url",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required",
+          "nullable": true
+        },
+        {
+          "name": "path",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "per_page",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "prev_page_url",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required",
+          "nullable": true
+        },
+        {
+          "name": "to",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required",
+          "nullable": true
+        },
+        {
+          "name": "total",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required"
+        }
+      ]
     }
   },
   "operations": [
@@ -266,6 +431,49 @@
             "type": "go.laravel.com/web/ValidationErrors"
           },
           "component": "ValidationFailed"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/posts/archive",
+      "handler": "app/handlers/posts.Archive",
+      "source": {
+        "file": "handlers/posts/posts.go",
+        "symbol": "app/handlers/posts.Archive"
+      },
+      "dependencies": [
+        "handlers/posts/posts.go",
+        "models/post.go"
+      ],
+      "facts": [
+        {
+          "fact": "parameter",
+          "affects": "query",
+          "producer": "inference",
+          "layer": "inference",
+          "name": "page",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "optional",
+          "source": {
+            "file": "handlers/posts/posts.go",
+            "symbol": "app/handlers/posts.Archive"
+          }
+        },
+        {
+          "fact": "response",
+          "affects": "response:200",
+          "producer": "inference",
+          "layer": "inference",
+          "status": 200,
+          "mediaType": "application/json",
+          "type": {
+            "kind": "ref",
+            "type": "go.laravel.com/pagination/Paginator[app/models/Post]"
+          }
         }
       ]
     }

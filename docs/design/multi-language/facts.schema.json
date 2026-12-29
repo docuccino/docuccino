@@ -51,6 +51,7 @@
         "symbol": { "type": "string" }
       }
     },
+    "spelling": { "description": "Ends up in an id or a name, so no control characters.", "type": "string", "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$" },
     "layer": { "enum": ["fallback", "inference", "integration", "docblock", "attribute"] },
     "native": {
       "description": "Something the adapter saw and could not translate. A pack may; otherwise the core widens.",
@@ -82,11 +83,28 @@
         { "additionalProperties": false, "required": ["key", "value"], "properties": { "kind": { "const": "map" }, "key": { "$ref": "#/$defs/type" }, "value": { "$ref": "#/$defs/type" } } },
         { "additionalProperties": false, "required": ["members"], "properties": { "kind": { "enum": ["union", "intersection"] }, "members": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/type" } } } },
         { "additionalProperties": false, "required": ["fields"], "properties": { "kind": { "const": "object" }, "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } } } },
-        { "additionalProperties": false, "required": ["type"], "properties": { "kind": { "const": "ref" }, "type": { "type": "string" }, "args": { "type": "array", "items": { "$ref": "#/$defs/type" } } } },
+        { "additionalProperties": false, "required": ["type"], "properties": { "kind": { "const": "ref" }, "type": { "type": "string" } } },
         { "additionalProperties": false, "required": ["native"], "properties": { "kind": { "const": "native" }, "native": { "$ref": "#/$defs/native" } } },
         { "additionalProperties": false, "required": ["reason"], "properties": { "kind": { "const": "unknown" }, "reason": { "type": "string" } } }
       ]
     },
+    "argument": {
+      "description": "A type that is known all the way down.",
+      "allOf": [{ "$ref": "#/$defs/type" }, { "$ref": "#/$defs/known" }]
+    },
+    "known": {
+      "properties": {
+        "kind": { "not": { "enum": ["unknown", "native"] } },
+        "items": { "$ref": "#/$defs/known" },
+        "key": { "$ref": "#/$defs/known" },
+        "value": { "$ref": "#/$defs/known" },
+        "members": { "items": { "$ref": "#/$defs/known" } },
+        "fields": { "items": { "$ref": "#/$defs/knownMember" } },
+        "itemConstraints": { "$ref": "#/$defs/knownConstraints" }
+      }
+    },
+    "knownMember": { "properties": { "type": { "$ref": "#/$defs/known" }, "constraints": { "$ref": "#/$defs/knownConstraints" } } },
+    "knownConstraints": { "items": { "not": { "required": ["native"] } } },
     "field": {
       "type": "object",
       "required": ["name", "type", "presence"],
@@ -131,19 +149,26 @@
       "required": ["identity", "name", "namespace"],
       "additionalProperties": false,
       "properties": {
-        "identity": { "description": "Opaque to the core: hashed, never parsed.", "type": "string" },
-        "name": { "type": "string" },
-        "namespace": { "description": "Outermost first, already split, so the core never learns a language's separator.", "type": "array", "items": { "type": "string" } },
-        "view": { "description": "Which of one type's several wire shapes this is.", "type": "string" },
+        "identity": { "description": "Opaque to the core: hashed, never parsed. `#` is refused because it starts the view.", "$ref": "#/$defs/spelling", "not": { "pattern": "#" } },
+        "name": { "description": "The type's own short name, never an instance's.", "$ref": "#/$defs/spelling", "pattern": "^[^\\s\\[\\]<>(),]+$" },
+        "namespace": { "description": "Outermost first, already split, so the core never learns a language's separator.", "type": "array", "items": { "$ref": "#/$defs/spelling" } },
+        "arguments": {
+          "description": "The type arguments of one instance of a generic type, in declaration order, defaults filled in. `identity`, `name` and `namespace` stay the generic type's own, and the shape is already substituted. Left out when the type is not generic, or when any argument is not known.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/argument" }
+        },
+        "view": { "description": "Which of one type's several wire shapes this is.", "$ref": "#/$defs/spelling" },
         "description": { "type": "string" },
         "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } },
         "cases": {
           "type": "array",
           "items": { "type": "object", "required": ["name", "value"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "value": { "type": ["string", "integer"] }, "description": { "type": "string" } } }
         },
+        "type": { "description": "For a named type that is neither an object nor an enum, such as a union.", "$ref": "#/$defs/type" },
         "source": { "$ref": "#/$defs/source" }
       },
-      "oneOf": [{ "required": ["fields"] }, { "required": ["cases"] }]
+      "oneOf": [{ "required": ["fields"] }, { "required": ["cases"] }, { "required": ["type"] }]
     },
     "operation": {
       "type": "object",

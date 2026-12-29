@@ -51,6 +51,83 @@ it('holds a fact to the rules the design states', function (array $fact, bool $a
     'an absolute path' => [['fact' => 'acme.new', 'affects' => 'query', 'producer' => 'inference', 'layer' => 'inference', 'source' => ['file' => '/home/app.go']], false],
 ]);
 
+it('holds a generic type to the rules the design states', function (Closure $change, bool $accepted): void {
+    $root = dirname(__DIR__, 2).'/docs/design/multi-language';
+    $bundle = json_decode((string) file_get_contents($root.'/examples/laravel-go.json'));
+    $change($bundle->types->{'go.laravel.com/pagination/Paginator[app/models/Post]'});
+    $draft = json_decode((string) file_get_contents($root.'/facts.schema.json'));
+
+    expect((new Validator)->validate($bundle, $draft)->isValid())->toBe($accepted);
+})->with([
+    'several arguments, one of them nested' => [function (stdClass $t): void {
+        $t->arguments[] = (object) ['kind' => 'list', 'items' => (object) ['kind' => 'scalar', 'scalar' => 'int']];
+    }, true],
+    'a const generic' => [function (stdClass $t): void {
+        $t->arguments = [(object) ['kind' => 'literal', 'value' => 3]];
+    }, true],
+    'an inline object as the argument' => [function (stdClass $t): void {
+        $field = (object) ['name' => 'id', 'presence' => 'required', 'type' => (object) ['kind' => 'scalar', 'scalar' => 'int']];
+        $t->arguments = [(object) ['kind' => 'object', 'fields' => [$field]]];
+    }, true],
+    'no arguments, for a type described at its bounds' => [function (stdClass $t): void {
+        unset($t->arguments);
+    }, true],
+    'a named union' => [function (stdClass $t): void {
+        unset($t->fields);
+        $t->type = (object) ['kind' => 'union', 'members' => [(object) ['kind' => 'ref', 'type' => 'app/models/Post'], (object) ['kind' => 'null']]];
+    }, true],
+    'an empty argument list' => [function (stdClass $t): void {
+        $t->arguments = [];
+    }, false],
+    'an argument that is not known' => [function (stdClass $t): void {
+        $t->arguments = [(object) ['kind' => 'unknown', 'reason' => 'not read']];
+    }, false],
+    'an argument that is not known further down' => [function (stdClass $t): void {
+        $t->arguments = [(object) ['kind' => 'list', 'items' => (object) ['kind' => 'unknown', 'reason' => 'not read']]];
+    }, false],
+    'an inline argument with a field nobody translated' => [function (stdClass $t): void {
+        $native = (object) ['kind' => 'native', 'native' => (object) ['kind' => 'type', 'id' => 'money']];
+        $t->arguments = [(object) ['kind' => 'object', 'fields' => [(object) ['name' => 'price', 'presence' => 'required', 'type' => $native]]]];
+    }, false],
+    'an instance spelled into the name' => [function (stdClass $t): void {
+        $t->name = 'Paginator[Post]';
+    }, false],
+    'arguments repeated on a reference' => [function (stdClass $t): void {
+        $t->fields[1]->type->items->args = [(object) ['kind' => 'scalar', 'scalar' => 'int']];
+    }, false],
+    'an inline argument with a rule nobody translated' => [function (stdClass $t): void {
+        $rule = (object) ['native' => (object) ['kind' => 'constraint', 'id' => 'iban']];
+        $field = (object) ['name' => 'account', 'presence' => 'required', 'type' => (object) ['kind' => 'scalar', 'scalar' => 'string'], 'constraints' => [$rule]];
+        $t->arguments = [(object) ['kind' => 'object', 'fields' => [$field]]];
+    }, false],
+    'an inline argument with a rule that is known' => [function (stdClass $t): void {
+        $rule = (object) ['is' => 'maxLength', 'value' => 34];
+        $field = (object) ['name' => 'account', 'presence' => 'required', 'type' => (object) ['kind' => 'scalar', 'scalar' => 'string'], 'constraints' => [$rule]];
+        $t->arguments = [(object) ['kind' => 'object', 'fields' => [$field]]];
+    }, true],
+    'a view' => [function (stdClass $t): void {
+        $t->view = 'simplePage';
+    }, true],
+    'an identity that spells a view' => [function (stdClass $t): void {
+        $t->identity .= '#page';
+    }, false],
+    'a control character in the identity' => [function (stdClass $t): void {
+        $t->identity .= "\0";
+    }, false],
+    'a line break at the end of the view' => [function (stdClass $t): void {
+        $t->view = "page\n";
+    }, false],
+    'a control character in the name' => [function (stdClass $t): void {
+        $t->name .= "\x07";
+    }, false],
+    'a control character in the namespace' => [function (stdClass $t): void {
+        $t->namespace[] = "web\x07";
+    }, false],
+    'both fields and a type' => [function (stdClass $t): void {
+        $t->type = (object) ['kind' => 'null'];
+    }, false],
+]);
+
 it('gives performance layers that sum to the total', function (): void {
     $evidence = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/docs/design/multi-language/examples/performance.json'), true);
     $iterations = $evidence['scenarios'][0]['iterations'];
