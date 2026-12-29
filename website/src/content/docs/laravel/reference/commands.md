@@ -1096,12 +1096,14 @@ php artisan docuccino:explain "GET /api/invoices"
 a URI one verb answers never asks for it.
 
 Several matches is an **answer**, not an error: the command lists them and exits `2` rather than
-picking one for you. Nothing matching at all exits `1` and prints the spellings it accepts, filled in
+picking one for you. An operation that [failed to build](/laravel/reference/diagnostics/#routes-operations-and-names)
+isn't in the document, so the command prints the failure instead of a trail and exits `1`; `--json`
+answers with the status `build-failed`. Nothing matching at all exits `1` and prints the spellings it accepts, filled in
 with an operation your document really has.
 
 | Flag | Values / default | Effect |
 | --- | --- | --- |
-| `route` (required) | route name \| operation id \| URI \| fragment | Which operation to explain. No match → exit 1; several → exit 2. |
+| `route` (required) | route name \| operation id \| URI \| fragment | Which operation to explain. No match, or an operation that failed to build → exit 1; several → exit 2. |
 | `document` | configured key / all documents | Which document(s) to search. Every configured document is built and searched when omitted, and the answer always names the one it is about. Unknown key → exit 1. |
 | `--method` | `get` \| `post` \| `put` \| `patch` \| `delete` \| … / unset | Narrows a URI several verbs answer. An invalid value errors (no silent fallback). |
 | `--field` | field name \| `node.field` path \| fragment / unset | Explains one field with every value printed in full. No match → exit 1; several → exit 2. |

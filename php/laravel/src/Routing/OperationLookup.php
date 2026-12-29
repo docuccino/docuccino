@@ -86,6 +86,36 @@ final readonly class OperationLookup
     }
 
     /**
+     * The operations one build left out because they would not build, less any another route answers for,
+     * so a reader asking for one finds it.
+     *
+     * @param  list<Diagnostic>  $diagnostics
+     * @param  list<OperationMatch>  $published
+     * @return list<OperationMatch>
+     */
+    public function leftOut(string $key, array $diagnostics, array $published): array
+    {
+        $taken = array_map(static fn (OperationMatch $match): string => $match->signature(), $published);
+        $routes = $this->routeIndex();
+
+        $operations = [];
+        foreach ($diagnostics as $diagnostic) {
+            $signature = $diagnostic->code === 'route.build-failed' ? (string) self::failed($diagnostic) : '';
+            if ($signature === '' || in_array($signature, $taken, true)) {
+                continue;
+            }
+
+            [$method, $path] = explode(' ', $signature, 2);
+            $method = strtolower($method);
+            $known = $routes[$method.' '.$path] ?? ['name' => [], 'action' => []];
+            // Two hosts can fail at one path, and they are one row to a reader.
+            $operations[$signature] = new OperationMatch($key, $path, $method, name: self::only($known['name']), action: self::only($known['action']));
+        }
+
+        return array_values($operations);
+    }
+
+    /**
      * The operations one query names. Empty when nothing matches; more than one when the query is
      * genuinely ambiguous.
      *
