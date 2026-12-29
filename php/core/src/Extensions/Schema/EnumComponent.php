@@ -25,7 +25,8 @@ use Docuccino\Core\Extensions\Contracts\SchemaContext;
 final class EnumComponent
 {
     /**
-     * The lookup these answers come from, for a producer in an integration that has a question of its own.
+     * The lookup these answers come from, for a producer in an integration that has a question of its own,
+     * about an enum or any other type the application named.
      *
      * @internal
      */

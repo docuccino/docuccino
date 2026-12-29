@@ -5,12 +5,17 @@ declare(strict_types=1);
 use Docuccino\Core\Extensions\BuiltIn\EnumSchema;
 use Docuccino\Core\Extensions\Context\RepresentationPolicy;
 use Docuccino\Core\Extensions\Context\RouteDependencies;
+use Docuccino\Core\Extensions\Schema\ComponentHoist;
 use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Extensions\Schema\EnumComponent;
+use Docuccino\Core\Extensions\Schema\NamedTypes;
+use Docuccino\Core\Extensions\Schema\ReflectedTypes;
 use Docuccino\Core\Extensions\Schema\SchemaConverter;
 use Docuccino\Core\Inference\DType\EnumT;
 use Docuccino\Core\Inference\NullTypeEngine;
 use Docuccino\Core\Tests\Fixtures\DescribedStatus;
+use Docuccino\Core\Tests\Fixtures\PinnedRequestClass;
+use Docuccino\Core\Tests\Fixtures\WidgetStock;
 use Docuccino\Core\Tests\Support\OutsideSchemaContext;
 use Docuccino\Core\Tests\Support\StatedTypes;
 
@@ -67,6 +72,24 @@ it('asks for the name and identity only to mint the component, and for a report 
         ->toBe(['componentName', 'publishedId']);
 });
 
+it('hoists a type from what the lookup says, asking for its sentence only where the body has none', function (): void {
+    $hoisted = static function (?array $body): array {
+        $types = new StatedTypes;
+        $components = new ComponentRegistry;
+        $dependencies = new RouteDependencies;
+        $result = (new ComponentHoist)->hoist(new SchemaConverter([], new NullTypeEngine, $components, new RepresentationPolicy, $dependencies, types: $types), StatedTypes::ENUM, static fn (): ?array => $body);
+
+        return [$result->schema, $components->schemas(), $components->schemaIds(), $dependencies->files(), $types->asked];
+    };
+    $ref = ['$ref' => '#/components/schemas/InvoiceStatus'];
+    $asked = ['publishedId', 'componentName', 'declarationFiles'];
+    $stated = ['type' => 'object', 'description' => 'Whether an invoice is paid.'];
+
+    expect($hoisted(['type' => 'object']))->toBe([$ref, ['InvoiceStatus' => $stated], ['InvoiceStatus' => 'billing-status'], ['billing/status'], [...$asked, 'description']])
+        ->and($hoisted(['description' => 'Known.']))->toBe([$ref, ['InvoiceStatus' => ['description' => 'Known.']], ['InvoiceStatus' => 'billing-status'], ['billing/status'], $asked])
+        ->and($hoisted(null))->toBe([$stated, [], [], ['billing/status'], [...$asked, 'description']]);
+});
+
 it('answers a context written outside this repository as it answers its own', function (): void {
     $published = static function (bool $outside): array {
         $components = new ComponentRegistry;
@@ -80,3 +103,12 @@ it('answers a context written outside this repository as it answers its own', fu
         ->and($published(true)[0])->toBe(['$ref' => '#/components/schemas/DescribedStatus'])
         ->and($published(true)[1]['DescribedStatus']['description'])->toBe('How far through review a submission has got.');
 });
+
+it('joins a facet to an identity the way the core splits them', function (NamedTypes $types, string $name, string $id): void {
+    expect($types->publishedId($name))->toBe($id)
+        ->and($types->publishedId($name, 'request'))->toBe($id.'#request');
+})->with([
+    'reflected' => [new ReflectedTypes, WidgetStock::class, WidgetStock::class],
+    'reflected, pinned' => [new ReflectedTypes, PinnedRequestClass::class, 'thing.v1'],
+    'stated' => [new StatedTypes, StatedTypes::ENUM, 'billing-status'],
+]);

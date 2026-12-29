@@ -36,12 +36,6 @@ return [
     'Docuccino\Core\Extensions\Contracts\SchemaContext' => [
         'Docuccino\Core\Inference\TypeEngine',
     ],
-    'Docuccino\Core\Extensions\Schema\ComponentHoist' => [
-        'Docuccino\Core\Extensions\Schema\ClassAnnotations',
-        'Docuccino\Core\Extensions\Schema\DeclarationFiles',
-        'Docuccino\Core\Extensions\Schema\SchemaIdentity',
-        'Docuccino\Core\Support\Fqcn',
-    ],
     'Docuccino\Core\Extensions\Schema\DocumentedExamples' => [
         'Docuccino\Core\Provenance\ClassNames',
     ],
@@ -70,10 +64,6 @@ return [
     ],
     'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParameters' => [
         'Docuccino\Laravel\Integrations\Support\PaginatorPageParameter',
-    ],
-    'Docuccino\Laravel\Integrations\Support\PageComponent' => [
-        'Docuccino\Core\Extensions\Schema\SchemaIdentity',
-        'Docuccino\Core\Support\Fqcn',
     ],
     'Docuccino\Laravel\Integrations\Validation\Transformers\DateFormatRuleTransformer' => [
         'Docuccino\Laravel\Integrations\Support\DateWireFormat',

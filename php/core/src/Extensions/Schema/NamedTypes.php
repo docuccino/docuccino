@@ -65,8 +65,12 @@ interface NamedTypes
     /** The name its component is published under. Throws where the declared one cannot be read. */
     public function componentName(string $name): string;
 
-    /** The identity its component is compared by. Throws where the declared one cannot be read. */
-    public function publishedId(string $name): string;
+    /**
+     * The identity its component is compared by: `id`, or `id#facet` where `$facet` names a shape that is not
+     * the type's plain one, such as `request` or `simplePage`. The core splits it at the `#` again. Throws where
+     * the declared one cannot be read.
+     */
+    public function publishedId(string $name, string $facet = ''): string;
 
     /**
      * A report for a declared component name or identity that cannot be read, for a caller minting no component.
