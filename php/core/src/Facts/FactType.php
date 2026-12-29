@@ -36,15 +36,7 @@ final class FactType
      */
     public static function toArray(array $schema): array
     {
-        $constraints = [];
-        $type = $schema;
-        foreach ($schema as $keyword => $value) {
-            if (self::isConstraint($keyword)) {
-                $constraints[] = $keyword === 'enum' ? ['is' => 'oneOf', 'values' => $value, 'closed' => true] : ['is' => $keyword, 'value' => $value];
-                unset($type[$keyword]);
-            }
-        }
-
+        [$type, $constraints] = self::split($schema);
         $kind = self::kind($type);
         if ($kind !== null) {
             // What reads it back decides whether it says the same.
@@ -61,6 +53,25 @@ final class FactType
         $sent = LiteralObjects::spelled($schema, sent: true);
 
         return ['schema' => $sent === [] ? new stdClass : $sent, 'constraints' => []];
+    }
+
+    /**
+     * A schema without what limits it, and those limits as constraints.
+     *
+     * @param  array<array-key, mixed>  $schema
+     * @return array{array<array-key, mixed>, list<array<string, mixed>>}
+     */
+    private static function split(array $schema): array
+    {
+        $constraints = [];
+        foreach ($schema as $keyword => $value) {
+            if (is_string($keyword) && self::isConstraint($keyword)) {
+                $constraints[] = $keyword === 'enum' ? ['is' => 'oneOf', 'values' => $value, 'closed' => true] : ['is' => $keyword, 'value' => $value];
+                unset($schema[$keyword]);
+            }
+        }
+
+        return [$schema, $constraints];
     }
 
     /** Whether a keyword is sent as a constraint beside the type. A scalar's `format` is part of its type. */
@@ -92,8 +103,8 @@ final class FactType
             $type === 'null' => ['kind' => 'null'],
             array_key_exists('const', $schema) => ['kind' => 'literal', 'value' => $schema['const']],
             $scalar !== false => ['kind' => 'scalar', 'scalar' => $scalar, ...(isset($schema['format']) ? ['format' => $schema['format']] : [])],
-            $type === 'array' => self::around('list', 'items', $schema['items'] ?? null),
-            $type === 'object' => self::around('map', 'value', $schema['additionalProperties'] ?? null),
+            $type === 'array' => self::listOf($schema['items'] ?? null),
+            $type === 'object' => self::mapOf($schema['additionalProperties'] ?? null),
             default => null,
         };
     }
@@ -110,15 +121,24 @@ final class FactType
     }
 
     /** @return array<string, mixed>|null */
-    private static function around(string $kind, string $member, mixed $schema): ?array
+    private static function listOf(mixed $schema): ?array
+    {
+        [$items, $constraints] = is_array($schema) ? self::split($schema) : [null, []];
+        $type = self::nested($items);
+
+        return $type === null ? null : ['kind' => 'list', 'items' => $type, ...($constraints === [] ? [] : ['itemConstraints' => $constraints])];
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function mapOf(mixed $schema): ?array
     {
         $type = self::nested($schema);
 
-        return $type === null ? null : ['kind' => $kind, ...($kind === 'map' ? ['key' => ['kind' => 'scalar', 'scalar' => 'string']] : []), $member => $type];
+        return $type === null ? null : ['kind' => 'map', 'key' => ['kind' => 'scalar', 'scalar' => 'string'], 'value' => $type];
     }
 
     /**
-     * A schema inside another, where no constraint can go with it.
+     * A schema inside another, where a constraint can go with it only in a list.
      *
      * @return array<string, mixed>|null
      */
@@ -150,7 +170,7 @@ final class FactType
             'scalar' => ['scalar', 'format'],
             'literal' => ['value'],
             'null' => [],
-            'list' => ['items'],
+            'list' => ['items', 'itemConstraints'],
             'map' => ['key', 'value'],
             'union' => ['members'],
             'ref' => ['type'],
@@ -162,7 +182,7 @@ final class FactType
             'scalar' => self::scalar($type, $at, $reader),
             'literal' => self::literal($type['value'] ?? null, $at.'.value', $reader),
             'null' => ['type' => 'null'],
-            'list' => self::holding($inner($type['items'] ?? null, $at.'.items'), 'array', 'items'),
+            'list' => self::holding(self::limited($inner($type['items'] ?? null, $at.'.items'), $type, $at, $reader), 'array', 'items'),
             'map' => self::keyed($inner($type['key'] ?? null, $at.'.key'), $at.'.key', $reader)
                 ? self::holding($inner($type['value'] ?? null, $at.'.value'), 'object', 'additionalProperties')
                 : null,
@@ -205,6 +225,25 @@ final class FactType
         }
 
         return ['type' => $type, 'const' => $value];
+    }
+
+    /**
+     * What a list holds, with the constraints on each of them.
+     *
+     * @param  array<string, mixed>|null  $items
+     * @param  array<array-key, mixed>  $type
+     * @return array<string, mixed>|null
+     */
+    private static function limited(?array $items, array $type, string $at, ValueReader $reader): ?array
+    {
+        $constraints = array_key_exists('itemConstraints', $type) ? $reader->list($type['itemConstraints'], $at.'.itemConstraints') : [];
+        foreach ($constraints as $index => $item) {
+            $where = "{$at}.itemConstraints[{$index}]";
+            $constraint = $reader->object($item, $where);
+            $items = $items === null || $constraint === null ? $items : self::constrained($items, $constraint, $where, $reader);
+        }
+
+        return $items;
     }
 
     /** @param  array<string, mixed>|null  $key */

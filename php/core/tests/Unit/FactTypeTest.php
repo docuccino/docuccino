@@ -44,6 +44,10 @@ it('says a schema in neutral words', function (array $schema, array $type, array
     yield 'one number' => [['type' => 'integer', 'const' => 0], ['kind' => 'literal', 'value' => 0]];
     yield 'a type of the bundle' => [$ref, ['kind' => 'ref', 'type' => 'a/b']];
     yield 'a list' => [['type' => 'array', 'items' => $ref], ['kind' => 'list', 'items' => ['kind' => 'ref', 'type' => 'a/b']]];
+    yield 'a list of some values' => [
+        ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['title', '-title']]],
+        ['kind' => 'list', 'items' => $scalar('string'), 'itemConstraints' => [['is' => 'oneOf', 'values' => ['title', '-title'], 'closed' => true]]],
+    ];
     yield 'a map' => [['type' => 'object', 'additionalProperties' => ['type' => 'integer']], ['kind' => 'map', 'key' => $scalar('string'), 'value' => $scalar('int')]];
     yield 'one of two' => [['anyOf' => [['type' => 'integer'], $ref]], ['kind' => 'union', 'members' => [$scalar('int'), ['kind' => 'ref', 'type' => 'a/b']]]];
     yield 'a type or null' => [['anyOf' => [$ref, ['type' => 'null']]], ['kind' => 'union', 'members' => [['kind' => 'ref', 'type' => 'a/b'], ['kind' => 'null']]]];
@@ -80,11 +84,26 @@ it('sends whole what the words would publish differently', function (array $sche
     'a member beside a reference' => [['$ref' => '#/components/schemas/a', 'description' => 'A.']],
     'one or the other, not both' => [['oneOf' => [['type' => 'string'], ['type' => 'null']]]],
     'members by name' => [['type' => 'object', 'properties' => ['a' => ['type' => 'string']]]],
-    'a limit inside a list' => [['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['a']]]],
+    'names for the values in a list' => [['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['a'], 'x-enum-varnames' => ['A']]]],
+    'a limit inside a map' => [['type' => 'object', 'additionalProperties' => ['type' => 'string', 'enum' => ['a']]]],
     'a list of nothing said' => [['type' => 'array']],
     'null first' => [['type' => ['null', 'string']]],
     'a type or null, spelled the long way' => [['anyOf' => [['type' => 'string'], ['type' => 'null']]]],
     'nothing accepted' => [['type' => 'string', 'enum' => []]],
+]);
+
+/** A list that is not all there is would make a value the server accepts look wrong. */
+it('leaves out what it cannot read of the values in a list, and says so', function (mixed $constraints): void {
+    $reader = new ValueReader;
+    $type = ['kind' => 'list', 'items' => ['kind' => 'scalar', 'scalar' => 'string'], 'itemConstraints' => $constraints];
+
+    expect(FactType::read($type, 'type', $reader))->toBe(['type' => 'array', 'items' => ['type' => 'string']])
+        ->and($reader->problems())->toHaveCount(1);
+})->with([
+    'not all of the values' => [[['is' => 'oneOf', 'values' => ['a'], 'closed' => false]]],
+    'a constraint nobody knows' => [[['is' => 'even']]],
+    'one that is no object' => [['a']],
+    'no list of them' => ['a'],
 ]);
 
 /** Half of a type would refuse what the server accepts. */
