@@ -165,6 +165,30 @@ coverage locally and the ratchet policy for the CI gate.
   what a real console boot was measured to hold rather than assuming it. Reading one application twice —
   once each way — against ONE golden is what makes the two readings owe each other an answer.
 
+## Checking a change
+
+```bash
+composer check                  # everything a pull request must pass, except coverage
+composer check -- coverage      # coverage, about ten minutes
+composer check -- core static   # some parts: laravel-unit, laravel-feature, core, other, static, types, fixture
+```
+
+The parts run side by side through the composer scripts CI uses, each with a `TMPDIR` of its own, and the
+run ends with a line per part and a non-zero exit if any failed, or if a part you named could not run. Logs are in `build/checks/`. Every checkout
+you have on the machine shares one queue (`/tmp/docuccino-checks-<uid>`), so start as many runs as you like.
+A part weighs the processors it keeps busy and waits until that many are free: two for a suite, four for
+`fixture`, and all of them for `static`, `types` and `coverage`, which nothing runs beside. What a killed run
+held is free again once the processes it left behind have ended.
+
+- `SKIP` on `fixture` means the fixture app is not provisioned and the real engine was **not** tested.
+- Run `coverage` before pushing a change that adds or removes a few hundred statements of tested source. The
+  gate fails when a package's coverage moves more than ten statements from its record in
+  `tools/coverage-floors.php`, **up as well as down**, and nothing else shows it before CI. It needs pcov
+  (below), and is a `SKIP` without it.
+- A test part in which nothing passed is a failure, whatever its exit code.
+- It refuses to run with `DOCUCCINO_UPDATE_GOLDEN` set, which would rewrite the goldens instead of checking them.
+- `static` is PHPStan, Pint, the schema copies and `composer validate` for every package.
+
 ## Running coverage locally
 
 Line coverage needs a coverage driver. The project uses **pcov** (fast, statement-level):

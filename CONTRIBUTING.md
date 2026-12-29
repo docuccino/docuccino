@@ -141,6 +141,7 @@ What lives where:
 ```bash
 composer install
 
+composer check              # all of the below side by side, queued with your other checkouts
 composer test               # full suite, parallel (the `fixture` group auto-skips without the fixture app)
 composer test:unit          # everything but the `fixture` group — what CI's quality job runs
 composer analyse            # PHPStan level max — NO baselines, no blanket ignores
