@@ -71,6 +71,17 @@ it('forgets what was stated about a parameter that is taken away, and nothing el
     expect($operation->facts())->toBe([$kept, $again]);
 });
 
+/** Whoever learns the last limit asks the parameter, since a build may keep no facts to ask. */
+it('leaves a default the server does not check on its parameter, for as long as that is there', function () use ($stated): void {
+    $size = static fn (mixed $default, bool $unchecked): ParameterFact => new ParameterFact('query', 'size', ['type' => 'integer'], false, Contribution::integration('pages'), default: $default, defaultUnchecked: $unchecked);
+    $operation = $stated([$size(50, true), $size(20, false), $size('all', true), $size(10, true)]);
+
+    expect($operation->parameter('query', 'size')->uncheckedDefaults())->toBe([50, 10]);
+
+    $operation->removeParameter('query', 'size');
+    expect($operation->parameter('query', 'size')->uncheckedDefaults())->toBe([]);
+});
+
 it('gives back from the cache every fact that went in', function () use ($stated): void {
     $facts = [
         new ParameterFact('query', 'page', ['type' => 'integer', 'minimum' => 0, 'maximum' => 5], false, Contribution::integration('links', new Source('app/Links.php', 3, 'App\Links::show'), 1.0), 'The page.', ['One.'], 0),
