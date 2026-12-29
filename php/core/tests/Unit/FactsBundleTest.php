@@ -585,3 +585,14 @@ it('prints nothing a bundle sent as it was sent', function () use ($bundle): voi
         'operations[0] has a `a\u{202E}b`, which is not read.',
     ]);
 });
+
+/** Many types can lead to one key of any length, and each says so. */
+it('keeps a problem short however much it quotes, and its end', function (): void {
+    $key = str_repeat('é', 100_000);
+    $problems = FactsBundle::read((string) json_encode(['facts' => '0.1', 'operations' => [], $key => 1]))->problems();
+
+    expect($problems)->toHaveCount(1)
+        ->and(strlen($problems[0]))->toBeLessThan(600)
+        ->and(mb_check_encoding($problems[0], 'UTF-8'))->toBeTrue()
+        ->and($problems[0])->toStartWith('bundle')->toEndWith('.');
+});
