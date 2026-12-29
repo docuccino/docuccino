@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Docuccino\Laravel\Routing;
 
 use Closure;
+use Composer\Autoload\ClassLoader;
 use Docuccino\Core\Inference\ActionRef;
 use Illuminate\Routing\Route;
+use Illuminate\Routing\RouteAction;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionMethod;
@@ -43,11 +45,13 @@ final class RouteReflector
             }
 
             if (is_string($uses)) {
-                [$class, $method] = $this->splitAction($uses);
-
-                if ($class === null || ! class_exists($class)) {
+                [$class, $method] = self::named($uses);
+                if (! class_exists($class)) {
                     return null;
                 }
+
+                // A laravel-actions action answers through another method than the one its route names.
+                $method = LaravelActionRouteMethod::resolve($class, $method);
 
                 if (! (new ReflectionClass($class))->hasMethod($method)) {
                     return null;
@@ -84,7 +88,12 @@ final class RouteReflector
             return 'its action is neither a controller method nor a closure';
         }
 
-        [$class, $method] = explode('@', ltrim($uses, '\\'), 2) + [1 => '__invoke'];
+        // Its text is the closure's source, which may hold anything, so it is never quoted.
+        if (RouteAction::containsSerializedClosure(['uses' => $uses])) {
+            return 'its action is a closure kept in the route cache, which cannot be read back. Run `php artisan route:clear`, then build again';
+        }
+
+        [$class, $method] = self::named($uses);
 
         try {
             return $this->missingController($route)
@@ -92,6 +101,20 @@ final class RouteReflector
         } catch (Throwable $exception) {
             return $exception;
         }
+    }
+
+    /** Where composer finds the class a route's action names, whether or not it loads. */
+    public function controllerFile(Route $route): ?string
+    {
+        $class = self::controller($route);
+        foreach (ClassLoader::getRegisteredLoaders() as $loader) {
+            $file = $class === null ? false : $loader->findFile($class);
+            if ($file !== false) {
+                return realpath($file) ?: $file;
+            }
+        }
+
+        return null;
     }
 
     /** That the class a route's action names is not there, or null where it is or the action names none. */
@@ -109,28 +132,20 @@ final class RouteReflector
     {
         $uses = $route->getAction('uses');
 
-        return is_string($uses) ? explode('@', ltrim($uses, '\\'), 2)[0] : null;
+        return is_string($uses) && ! RouteAction::containsSerializedClosure(['uses' => $uses]) ? self::named($uses)[0] : null;
     }
 
     /**
-     * The class without a leading separator: Laravel's route registrar writes one
-     * (`Route::middleware(…)->get(…, [Foo::class, …])`) and `Route::get()` does not, and both name one
-     * controller.
+     * The class and method an action names, whether or not they are there. Laravel's route registrar writes a
+     * leading separator (`Route::middleware(…)->get(…, [Foo::class, …])`) and `Route::get()` does not, and both
+     * name one controller.
      *
-     * @return array{0: class-string|null, 1: string}
+     * @return array{string, string}
      */
-    private function splitAction(string $uses): array
+    private static function named(string $uses): array
     {
-        $uses = ltrim($uses, '\\');
+        $named = explode('@', ltrim($uses, '\\'), 2);
 
-        if (str_contains($uses, '@')) {
-            [$class, $method] = explode('@', $uses, 2);
-
-            return class_exists($class) ? [$class, LaravelActionRouteMethod::resolve($class, $method)] : [null, $method];
-        }
-
-        // A single-action controller referenced by class name resolves through __invoke — or, for a
-        // laravel-actions action registered invokably, through its asController()/handle() method.
-        return class_exists($uses) ? [$uses, LaravelActionRouteMethod::resolve($uses, '__invoke')] : [null, '__invoke'];
+        return [$named[0], $named[1] ?? '__invoke'];
     }
 }

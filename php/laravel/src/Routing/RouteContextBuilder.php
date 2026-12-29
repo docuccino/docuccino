@@ -53,14 +53,14 @@ final class RouteContextBuilder
 
         return $resolved === null
             ? 'the router has no route with its method, path and host'
-            : $this->reflector->problem($resolved['route']);
+            : $resolved['failure'] ?? $this->reflector->problem($resolved['route']);
     }
 
     /**
      * The route and reflection the resolver already produced, or a lookup and fresh reflection where the
      * index is empty, as it is on a container miss.
      *
-     * @return array{route: Route, reflected: ReflectedAction|null}|null
+     * @return array{route: Route, reflected: ReflectedAction|null, failure: Throwable|string|null}|null
      */
     private function resolved(RouteDescriptor $descriptor): ?array
     {
@@ -71,7 +71,7 @@ final class RouteContextBuilder
 
         $route = $this->locate($descriptor);
 
-        return $route === null ? null : ['route' => $route, 'reflected' => $this->reflector->forRoute($route)];
+        return $route === null ? null : ['route' => $route, 'reflected' => $this->reflector->forRoute($route), 'failure' => null];
     }
 
     /** The extension set travels whole — see {@see ResolvedExtensions} for why it isn't unpacked here. */
