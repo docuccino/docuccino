@@ -19,9 +19,13 @@ same attribute on an action is more specific and wins.
 
 A `type:` string (where present) is parsed by the same grammar as your docblocks, so unions
 (`InvoiceResource|null`), lists (`list<InvoiceResource>`) and array shapes
-(`array{id: int, total: int}`) all work. Unqualified class names resolve against the controller
-file's own `use` statements and namespace, so `#[Response(type: 'InvoiceResource')]` finds the class
-you'd expect without a `::class` reference.
+(`array{id: int, total: int}`) all work.
+An unqualified class name resolves against the `use` statements and namespace of the file the attribute
+is written in, so `#[Response(type: 'InvoiceResource')]` finds the class you'd expect without a `::class`
+reference. That holds on a base controller, on a trait the action uses, on a form request and on a custom
+filter class.
+[`#[RuleSchema]`](#ruleschema) and [`#[RemovedResponseField]`](#removedresponsefield) are the exceptions:
+each describes the few forms its `type:` takes.
 
 One word means more in an attribute than it does in a docblock: `object`. Read off your code it means
 "an instance of something", whose wire shape a `JsonSerializable` may make anything — so inference stays
