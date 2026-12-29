@@ -2192,7 +2192,8 @@ when a registration path exists and the `emit()` signature settles.
       A field publishing the set INLINE asks that same class for the sentence, so the policy decides
       where an enum's description sits and never whether it has one. The one thing that does: a rule
       stating a SUBSET of the cases declines the `$ref` AND the sentence, both being facts about a domain
-      wider than the one it publishes.
+      wider than the one it publishes. `Schema\ComponentHoist` (name, identity, description, files) and the
+      adapter's `PageComponent` (name, identity) ask the same lookup.
     - **Request bodies hoist when recovered from a single source class** (spatie Data / FormRequest /
       action `rules()` class) — `RecoveredRequest` (core) references the class-derived body as a
       component named after the class, deduped so the same class across N ops is one component. An

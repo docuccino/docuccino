@@ -62,9 +62,9 @@ final class StatedTypes implements NamedTypes
         return $this->knows($name, __FUNCTION__) ? 'InvoiceStatus' : $name;
     }
 
-    public function publishedId(string $name): string
+    public function publishedId(string $name, string $facet = ''): string
     {
-        return $this->knows($name, __FUNCTION__) ? 'billing-status' : $name;
+        return ($this->knows($name, __FUNCTION__) ? 'billing-status' : $name).($facet === '' ? '' : '#'.$facet);
     }
 
     public function unreadableIdentity(string $name): array

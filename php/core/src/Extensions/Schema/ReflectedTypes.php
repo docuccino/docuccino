@@ -62,9 +62,9 @@ final class ReflectedTypes implements NamedTypes
         return SchemaIdentity::name($name) ?? Fqcn::short($name);
     }
 
-    public function publishedId(string $name): string
+    public function publishedId(string $name, string $facet = ''): string
     {
-        return SchemaIdentity::publishedId($name);
+        return SchemaIdentity::publishedId($name, $facet);
     }
 
     public function unreadableIdentity(string $name): array
