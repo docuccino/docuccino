@@ -12,6 +12,7 @@ use Docuccino\Core\Extensions\Ordering\ExtensionOrder;
 use Docuccino\Core\Extensions\Ordering\Priorities;
 use Docuccino\Core\Facts\ParameterFact;
 use Docuccino\Laravel\Facts\FactsWriter;
+use Docuccino\Laravel\Facts\TypeFacts;
 
 /**
  * Keeps what each operation recorded: its parameters as they stood at the end of the parameters phase, because
@@ -43,8 +44,9 @@ final class FactsCollector implements OperationExtension
         $this->operations[$last][2] = [...$this->operations[$last][2], ...$others];
     }
 
-    public function bundle(): string
+    /** @param  array<string, array<string, mixed>>  $types  as {@see TypeFacts::of()} states them */
+    public function bundle(array $types = []): string
     {
-        return FactsWriter::write($this->operations);
+        return WrittenBundle::checked(FactsWriter::write($this->operations, $types));
     }
 }

@@ -25,8 +25,9 @@ final class FactsWriter
     /**
      * @param  list<array{RouteContext, OperationDraft, list<array<string, mixed>>}>  $operations  each as its build
      *                                                                                             left it, and its facts
+     * @param  array<string, array<string, mixed>>  $types  as {@see TypeFacts::of()} states them
      */
-    public static function write(array $operations): string
+    public static function write(array $operations, array $types = []): string
     {
         // The names the document publishes, not the ones that turned on which route came first.
         $components = $operations === [] ? null : $operations[0][0]->components;
@@ -48,9 +49,9 @@ final class FactsWriter
             ],
             'packages' => new stdClass,
             ...($schemes === [] ? [] : ['securitySchemes' => $schemes]),
-            'types' => new stdClass,
+            'types' => (object) $types,
             'operations' => array_map(static fn (array $operation): array => self::operation($operation[0], $operation[1], $operation[2], $renames), $operations),
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
     }
 
     /**

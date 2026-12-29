@@ -313,7 +313,7 @@ it('writes a bundle the draft schema accepts', function (string $key): void {
     $schema = json_decode((string) file_get_contents(dirname(__DIR__, 4).'/docs/design/multi-language/facts.schema.json'));
 
     expect((new Validator)->validate(json_decode($json), $schema)->isValid())->toBeTrue()
-        ->and($json)->toContain('"packages":{},"types":{}');
+        ->and($json)->toContain('"packages":{}');
 })->with(['the signed links' => ['signed'], 'the workbench' => ['default']]);
 
 afterEach(function (): void {
