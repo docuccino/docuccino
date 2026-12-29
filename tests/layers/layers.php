@@ -264,7 +264,6 @@ return [
     'Docuccino\Laravel\Integrations\Support\PaginationEnvelope' => 'assemble',
     'Docuccino\Laravel\Integrations\Support\PaginationParts' => 'assemble',
     'Docuccino\Laravel\Integrations\Support\PaginatorPageParameter' => 'assemble',
-    'Docuccino\Laravel\Integrations\Support\QueryParameterSpec' => 'assemble',
     'Docuccino\Laravel\Integrations\Support\RequestPageSizeKey' => 'assemble',
     'Docuccino\Laravel\Integrations\Support\SchemaShorthand' => 'assemble',
     'Docuccino\Laravel\Integrations\Support\SpatieDataEnvelope' => 'assemble',

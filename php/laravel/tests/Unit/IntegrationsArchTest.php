@@ -305,3 +305,50 @@ arch('adapter built-in extensions never reach into integrations')
 arch('routing, pipeline, versioning and support wiring never reach into integrations')
     ->expect(['Docuccino\Laravel\Routing', 'Docuccino\Laravel\Pipeline', 'Docuccino\Laravel\Support', 'Docuccino\Laravel\Versioning'])
     ->not->toUse('Docuccino\Laravel\Integrations');
+
+/** What reads `representation.filters`, in code and not in a comment. */
+function readsFilterLayout(string $source): bool
+{
+    $code = implode('', array_map(
+        static fn (PhpToken $token): string => $token->is([T_COMMENT, T_DOC_COMMENT, T_WHITESPACE]) ? '' : $token->text,
+        PhpToken::tokenize($source),
+    ));
+
+    return preg_match('/filtersDeepObject|filterStyle|representation(?:\(\))?(?:\?\?\[\]\))?(?:\[|\.|[\'"]\]\[)[\'"]?filters\b/i', $code) === 1;
+}
+
+/**
+ * Whether the members of `filter` are published apart or in one object is the core's to choose. An adapter that
+ * asked would state something true of one layout and not of the other, so none in this package does.
+ */
+it('never reads how a document publishes its filters', function (): void {
+    $scanned = 0;
+    $reading = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2).'/src', FilesystemIterator::SKIP_DOTS)) as $file) {
+        if ($file->getExtension() !== 'php') {
+            continue;
+        }
+        $scanned++;
+        if (readsFilterLayout((string) file_get_contents($file->getPathname()))) {
+            $reading[] = $file->getFilename();
+        }
+    }
+
+    // It holds what was written of each setting to the words that setting has.
+    expect($reading)->toBe(['ConfiguredKeywords.php'])
+        ->and($scanned)->toBeGreaterThan(200);
+});
+
+it('sees each way of reading it', function (string $code, bool $reads): void {
+    expect(readsFilterLayout("<?php\n{$code}"))->toBe($reads);
+})->with([
+    'the question' => ['$context->representation()->filtersDeepObject();', true],
+    'the setting' => ['$policy ->filterStyle;', true],
+    'the setting, named' => ["new RepresentationPolicy(filterStyle: 'bracketed');", true],
+    'the settings of a document' => ['$context->document->representation[\'filters\'];', true],
+    'the settings as written' => ["\$settings['representation']['filters'];", true],
+    'the key of a setting' => ["config('docuccino.documents.default.representation.filters');", true],
+    'another setting' => ['$context->representation()->enumNaming;', false],
+    'a comment' => ['// Asks nothing of filtersDeepObject().', false],
+    'filters that are no setting' => ["\$facts['filters'];", false],
+]);
