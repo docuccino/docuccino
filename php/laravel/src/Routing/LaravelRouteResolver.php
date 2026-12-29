@@ -414,7 +414,7 @@ final class LaravelRouteResolver implements RouteResolver
     private function passesAttributes(?ReflectedAction $reflected, RouteDescriptor $descriptor, DocumentConfig $document): bool
     {
         if ($reflected === null) {
-            return true; // unreflectable actions still surface (as skeletons) downstream
+            return true; // unreflectable actions still surface downstream, where they are reported
         }
 
         $attributes = $this->attributes->collect($reflected);

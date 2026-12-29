@@ -16,7 +16,7 @@ use Throwable;
  * Resolves a Laravel {@see Route}'s handler to a {@see ReflectedAction}. Handles the three
  * action shapes: a `Class@method` controller, a single-action invokable class (`__invoke`), and
  * a closure route. Returns null when the handler cannot be reflected (e.g. a string action whose
- * class is missing) so callers can fall back to a skeleton.
+ * class is missing) so callers can report the route instead.
  *
  * @internal
  */

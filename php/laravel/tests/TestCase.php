@@ -79,9 +79,6 @@ abstract class TestCase extends Orchestra
         // the spatie/laravel-permission integration. Doing it here rather than in the shipped file
         // keeps the opt-in default for real apps while the permission goldens stay byte-stable.
         BuildSettings::set('documents.default.integrations.permission.enabled', true);
-
-        // The workbench has a route that cannot be built, and no golden publishes one.
-        BuildSettings::set('on_route_error', 'omit');
     }
 
     protected function defineRoutes($router): void

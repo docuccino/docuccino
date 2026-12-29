@@ -241,7 +241,7 @@ function generateDocument(?callable $mutateConfig = null, string $key = 'default
         $raw = $mutateConfig($raw);
     }
 
-    $config = app(DocumentConfigFactory::class)->make($key, $raw, 'omit');
+    $config = app(DocumentConfigFactory::class)->make($key, $raw);
 
     return app(DocumentGenerator::class)->generate($config, app(TypeEngine::class), assembling: BundledTypes::assembling());
 }
@@ -613,7 +613,7 @@ function assertMiddlewareAgreesWithRouter(string $uriPrefix, int $atLeast): void
         return array_values(array_unique($out));
     };
 
-    $document = app(DocumentConfigFactory::class)->make('default', documentSettings(), 'skeleton');
+    $document = app(DocumentConfigFactory::class)->make('default', documentSettings());
 
     $ours = [];
     foreach (app(LaravelRouteResolver::class)->resolve($document) as $descriptor) {
@@ -4043,7 +4043,7 @@ function inWorkers(int $limit, Closure $build): array
  */
 function operationExtensionsBesideStandIns(string $key, OperationPhase $phase): array
 {
-    $document = app(DocumentConfigFactory::class)->make($key, documentSettings($key), 'skeleton');
+    $document = app(DocumentConfigFactory::class)->make($key, documentSettings($key));
     $order = static fn (): array => array_map(
         static fn (object $extension): string => $extension::class,
         app(ExtensionRegistry::class)->resolve(app(), DefaultExtensions::all($document), [])->operationExtensionsFor($phase),

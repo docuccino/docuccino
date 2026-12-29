@@ -453,7 +453,6 @@ it('reads enough of every side for that comparison to mean something', function 
     // would pass while one reader returned nothing.
     $boot = ['enabled', 'cache.store', 'documents.*.viewer.driver'];
     $build = [
-        'on_route_error',
         'documents.*.routes.include_vendor',
         'documents.*.webhooks.dir',
         'documents.*.examples.recordings',

@@ -191,8 +191,7 @@ operation and leaves it out of the document wherever it cannot be sure who may c
 - **An entry is not written the one way**, such as `get`, `/posts/` or `/a/../posts`. The operation it may have
   meant, here `GET /posts`, is left out with it.
 
-An operation the bundle does not have is left out too. `on_route_error` has no say in any of this: it is for a route
-that fails to build, and its default publishes a skeleton that names no security.
+An operation the bundle does not have is left out too, as is a route that fails to build.
 
 ### What happens when a package differs between languages
 

@@ -24,7 +24,7 @@ use ReflectionNamedType;
  * Builds the framework-agnostic {@see RouteContext} for one discovered route: locates the Laravel
  * {@see Route}, reflects the handler, collects attributes (method beats class), reads the docblock
  * prose, and derives path parameters and route-model bindings. Null when the action can't be
- * reflected, which is the generator's cue to emit a skeleton.
+ * reflected, which is the generator's cue to report the route and leave it out.
  *
  * @internal
  */
@@ -180,7 +180,7 @@ final class RouteContextBuilder
      *
      * The fallback below applies ONLY to a descriptor that names no host, which is what a resolver that
      * doesn't model hosts produces: it has said nothing to choose by, so the first candidate is the best
-     * answer available. A descriptor that DOES name a host and finds no route on it gets a skeleton —
+     * answer available. A descriptor that DOES name a host and finds no route on it gets nothing —
      * handing it a sibling bound elsewhere would document that sibling's middleware, bindings and action
      * under a host it does not answer on, which is worse than saying nothing.
      */

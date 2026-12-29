@@ -1112,8 +1112,8 @@ was shadowed. `docuccino:explain` never reads an artifact. It builds the documen
 trail is always complete, so the shadowed half is there whatever your export settings are.
 
 That also means an operation the report finds nothing for really did record nothing, rather than
-having had it stripped: it is a skeleton, for an action Docuccino could not reflect. The command says
-so instead of printing an empty report.
+having had it stripped: an overlay wrote it, so there are no layers behind it. The command says so
+instead of printing an empty report.
 
 ### What it deliberately doesn't do
 

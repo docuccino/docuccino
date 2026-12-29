@@ -1474,8 +1474,8 @@ RouteResolvers → RouteCollection
 ```
 
 Phases: `Parameters | Request | Responses | Errors | Security | Overrides | Finalize`.
-Per-route failure → skeleton operation (config `on_route_error: skeleton|omit`) + error
-diagnostic. Diagnostics: `{severity, code, message, source, routeSignature, help}`,
+Per-route failure → the route is left out + error diagnostic. Never a partial operation: one that
+failed before its security was read would publish a protected endpoint as open. Diagnostics: `{severity, code, message, source, routeSignature, help}`,
 deterministic ordering, `--fail-on=none|error|warning|info|hint` (a severity floor).
 
 Core value objects: `RouteContext{route, action reflection, inspection (lazy TypeEngine
@@ -2518,7 +2518,6 @@ lint:
   vacuous_union: { enabled: true, allow: [] }
   examples: { enabled: true, allow: [] }
   unpinned_redirect: { enabled: true, allow: [] }
-on_route_error: 'skeleton'
 cache: { enabled: true }
 ```
 

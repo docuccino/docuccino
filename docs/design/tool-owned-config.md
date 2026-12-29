@@ -45,8 +45,8 @@ runs under cached config in the context that matters.
 CLI flags or a small named allow-list, which is how PHPStan solves the same problem.
 
 **"The adapter owns config" was false.** Of the top-level sections, `documents`, `extensions`, `lint`,
-`diagnostics`, `engine` and `cache` are framework-neutral; only `on_route_error` and a handful of
-path/filter keys are app-shaped. The file living under `php/laravel/config/` was an accident of history,
+`diagnostics`, `engine` and `cache` are framework-neutral; only a handful of path/filter keys are
+app-shaped. The file living under `php/laravel/config/` was an accident of history,
 not a split anyone designed — so the earlier "core owns the shape, adapters map into it" argument was
 describing that accident as though it were the design.
 
@@ -82,16 +82,14 @@ Larastan's config:
 documents: …
 lint: …
 laravel:
-  on_route_error: skeleton
   project_paths: [app, modules]
 ```
 
-**Not built, and deferred rather than pending.** Neither of the two keys illustrating it shipped there:
-`on_route_error` is at the root and `project_paths` is under `engine`. A key-by-key audit disqualified
-both, because both concepts exist in every framework — every generator has to decide what to do with a
-route it cannot read, and every analyser has to be told which directories are the project — and only
-their *default values* are Laravel-shaped. A proposed namespace whose only two illustrations do not
-qualify has not found its members.
+**Not built, and deferred rather than pending.** The key illustrating it did not ship there:
+`project_paths` is under `engine`. A key-by-key audit disqualified it, because the concept exists in
+every framework — every analyser has to be told which directories are the project — and only its
+*default value* is Laravel-shaped. A proposed namespace whose only illustration does not qualify has
+not found its members.
 
 That audit left exactly one candidate, the auth-middleware wildcard, and it was rejected on the test
 that matters: the section is for a key whose **concept** has no counterpart in another framework. "Which
