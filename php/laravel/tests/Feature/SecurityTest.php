@@ -177,6 +177,19 @@ it('reads a requirement written without its list as the requirement it states', 
     'one requirement' => [['bearer' => []]],
     'a list of names' => [['bearer']],
     'one name' => ['bearer'],
+    'a name without its scopes' => [['bearer' => null]],
+    'a name under a number' => [[1 => 'bearer']],
+]);
+
+it('keeps every scheme and scope a requirement states', function (mixed $written, array $published): void {
+    setBuild('documents.default.security.document', $written);
+
+    expect(stubDocumentArray()['security'])->toBe($published);
+})->with([
+    'one scope without its list' => [['oauth' => 'read'], [['oauth' => ['read']]]],
+    'a named scheme beside a bare one' => [['bearer' => [], 1 => 'oauth'], [['bearer' => [], 'oauth' => []]]],
+    'both of two schemes' => [[['bearer' => [], 'oauth' => ['read']]], [['bearer' => [], 'oauth' => ['read']]]],
+    'either of two schemes' => [[['bearer' => []], ['oauth' => ['read']]], [['bearer' => []], ['oauth' => ['read']]]],
 ]);
 
 it('reports a security setting that is no requirement rather than publishing an open API', function (string $setting, mixed $written): void {
@@ -194,6 +207,7 @@ it('reports a security setting that is no requirement rather than publishing an 
     'a switch' => [true],
     'a number' => [5],
     'a list holding nothing' => [[null]],
+    'a number for a name' => [['200' => []]],
 ]);
 
 it('keeps what an author writes on purpose', function (mixed $written, mixed $published): void {

@@ -544,7 +544,7 @@ final readonly class DocumentConfig
 
     /**
      * A setting's requirements, however the author wrapped them: a requirement or a scheme's name may stand
-     * without its list. What is no requirement is kept as a name nothing defines, which the document's audit
+     * without its list, and a scheme without its scopes. What is no requirement is kept as a name nothing defines, which the document's audit
      * reports, since dropping it would publish that anybody may call.
      *
      * @return list<array<string, mixed>>|null
@@ -555,13 +555,25 @@ final readonly class DocumentConfig
             return null;
         }
 
-        $named = static fn (mixed $item): mixed => is_array($item) ? $item : [is_string($item) ? $item : get_debug_type($item) => []];
+        /** @var list<array<string, mixed>> $requirements */
+        $requirements = array_map(static function (mixed $item): array {
+            if (is_array($item) && array_is_list($item)) {
+                return $item; // Empty, or a list in place of a requirement, which the schema check locates.
+            }
 
-        return Hydrate::securityRequirements(match (true) {
-            ! is_array($value) => [$named($value)],
-            array_is_list($value) => array_map($named, $value),
-            default => $value,
-        });
+            $requirement = [];
+            foreach (is_array($item) ? $item : [$item] as $name => $scopes) {
+                if (is_string($name)) {
+                    $requirement[$name] = (array) $scopes;
+                } else {
+                    $requirement[is_string($scopes) ? $scopes : get_debug_type($scopes)] = [];
+                }
+            }
+
+            return $requirement;
+        }, is_array($value) && array_is_list($value) ? $value : [$value]);
+
+        return $requirements;
     }
 
     /**
