@@ -36,7 +36,7 @@ final readonly class ApiVersionTransformer implements DocumentTransformer
 {
     public function __construct(
         private VersionChangeCollector $changes,
-        private ApiVersionHeader $header = new ApiVersionHeader,
+        private ApiVersionHeader $header,
         private IdentityGenerator $identity = new IdentityGenerator,
     ) {}
 
