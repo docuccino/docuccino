@@ -43,7 +43,7 @@ use Docuccino\Core\Patch\Contribution;
 final class AttributeRequestBodyExtension implements OperationExtension
 {
     public function __construct(
-        private readonly DeclaredBodyFields $fields = new DeclaredBodyFields,
+        private readonly DeclaredBodyFields $fields,
     ) {}
 
     public function phase(): OperationPhase

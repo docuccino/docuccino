@@ -18,8 +18,7 @@ use Docuccino\Core\Extensions\Ordering\Priorities;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Support\ReasonPhrase;
-use Docuccino\Core\TypeGrammar\ImportContext;
-use Docuccino\Core\TypeGrammar\TypeStringParser;
+use Docuccino\Core\TypeGrammar\DeclaredTypeParser;
 use Docuccino\Laravel\Support\IgnoredResponses;
 
 /**
@@ -44,7 +43,7 @@ use Docuccino\Laravel\Support\IgnoredResponses;
 final class AttributeResponsesExtension implements OperationExtension
 {
     public function __construct(
-        private readonly TypeStringParser $types = new TypeStringParser,
+        private readonly DeclaredTypeParser $types,
     ) {}
 
     public function phase(): OperationPhase
@@ -56,7 +55,7 @@ final class AttributeResponsesExtension implements OperationExtension
     {
         // Unqualified class names in `type:` strings resolve against the controller file's imports and
         // namespace, so authors don't have to write FQCNs to get a real class instead of a bare object.
-        $imports = ImportContext::forFile($context->actionRef->file === '' ? null : $context->actionRef->file);
+        $types = $this->types->forFile($context->actionRef->file === '' ? null : $context->actionRef->file);
 
         IgnoredResponses::sweep($operation, $context);
 
@@ -112,7 +111,7 @@ final class AttributeResponsesExtension implements OperationExtension
 
             // One declared shape, not a keyword-by-keyword patch: whatever a producer worked out about
             // the body it replaces comes off with it (SchemaDraft::declareShape()).
-            $schema = $context->converter()->toSchema($this->types->parseDeclared($attribute->type, $imports))->schema;
+            $schema = $context->converter()->toSchema($types->parseDeclared($attribute->type))->schema;
 
             // The body under the name its author gave it — the body as published, so an envelope a wrap
             // writes is what the name names. No identity: identical bodies named alike are one component,
@@ -130,7 +129,7 @@ final class AttributeResponsesExtension implements OperationExtension
             $response->content($mediaType)->declareShape($schema, Contribution::attribute($context->actionSource()));
         }
 
-        $this->applyResponseHeaders($operation, $context, $imports);
+        $this->applyResponseHeaders($operation, $context, $types);
     }
 
     /**
@@ -292,7 +291,7 @@ final class AttributeResponsesExtension implements OperationExtension
      * the nearest one first, since `$context->attributes->all()` answers most-specific first — which is
      * the same "the declaration nearest the operation wins" every other argument of the attribute obeys.
      */
-    private function applyResponseHeaders(OperationDraft $operation, RouteContext $context, ImportContext $imports): void
+    private function applyResponseHeaders(OperationDraft $operation, RouteContext $context, DeclaredTypeParser $types): void
     {
         /** @var array<string, array<string, array<string, mixed>>> $byStatus */
         $byStatus = [];
@@ -312,7 +311,7 @@ final class AttributeResponsesExtension implements OperationExtension
             if ($header->type !== null) {
                 // One declared shape, like the body next door: naming a type replaces whatever schema was
                 // there rather than patching keywords into it.
-                $stated['schema'] = $context->converter()->toSchema($this->types->parseDeclared($header->type, $imports))->schema;
+                $stated['schema'] = $context->converter()->toSchema($types->parseDeclared($header->type))->schema;
             }
 
             // `+` and not a spread: the member already collected came from a nearer declaration.
