@@ -676,9 +676,8 @@ public function handle(OperationDraft $operation, OperationContext $context): vo
 You are still handed a `RouteContext`. The interface leaves out `analysis()`, the traces, the engine and
 everything else that finds new facts, so the signature tells a reader that yours works from what is
 already there. Where `RouteContext` has a property, the interface has a method: `route()`, `attributes()`,
-`document()`, `pathParameters()`, `operationId()` and `components()`, plus `actionFile()` for the file the
-action is written in. `dependencies()`, `notes()`, `converter()`, `requestConverter()`, `validation()`,
-`representation()` and `actionSource()` are the same on both.
+`document()`, `pathParameters()`, `operationId()` and `components()`. `dependencies()`, `notes()`,
+`converter()`, `requestConverter()`, `validation()`, `representation()` and `actionSource()` are the same on both.
 
 ### Surfacing a problem
 
