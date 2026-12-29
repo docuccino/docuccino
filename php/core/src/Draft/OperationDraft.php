@@ -6,6 +6,7 @@ namespace Docuccino\Core\Draft;
 
 use Docuccino\Core\Document\NodeExtension;
 use Docuccino\Core\Document\Operation;
+use Docuccino\Core\Extensions\Validation\DeepObjectMembers;
 use Docuccino\Core\Extensions\Validation\FieldPath;
 use Docuccino\Core\Facts\Fact;
 use Docuccino\Core\Facts\ParameterFact;
@@ -161,6 +162,16 @@ final class OperationDraft
 
             return $stated !== $key && (isset($this->parameters[$stated]) || $in !== 'query' || ! self::isInside($fact->name, $name));
         }));
+    }
+
+    /**
+     * Whether a bracketed query name is a member of a parameter published as one object ({@see DeepObjectMembers}).
+     *
+     * @internal Asked by whoever states facts, which are still a draft.
+     */
+    public function hasMember(string $name): bool
+    {
+        return (new DeepObjectMembers($this))->claims($name);
     }
 
     /** Whether one bracketed query name is under another, `filter[status]` under `filter`. */
