@@ -20,6 +20,8 @@ final readonly class ParameterFact
      * @param  'query'  $in
      * @param  'string'|'int'  $scalar
      * @param  list<string>  $notes  sentences that hold under any description, so they outlive one written over this
+     * @param  int|null  $default  the value a request that sends none gets. This and the bounds are for an `int`
+     *                             alone, and null leaves each unstated
      */
     public function __construct(
         public string $in,
@@ -29,6 +31,9 @@ final readonly class ParameterFact
         public Contribution $by,
         public ?string $description = null,
         public array $notes = [],
+        public ?int $default = null,
+        public ?int $minimum = null,
+        public ?int $maximum = null,
     ) {}
 
     /**
@@ -44,6 +49,17 @@ final readonly class ParameterFact
             throw new LogicException('A bundled parameter fact cannot carry a confidence or a specificity.');
         }
 
+        if ($this->scalar !== 'int' && ($this->default ?? $this->minimum ?? $this->maximum) !== null) {
+            throw new LogicException('A bundled parameter fact can only carry a default or a bound for an int.');
+        }
+
+        $constraints = array_map(static fn (string $note): array => ['is' => 'note', 'note' => $note], $this->notes);
+        foreach (['minimum' => $this->minimum, 'maximum' => $this->maximum] as $is => $value) {
+            if ($value !== null) {
+                $constraints[] = ['is' => $is, 'value' => $value];
+            }
+        }
+
         return [
             'fact' => 'parameter',
             'affects' => $this->in,
@@ -53,10 +69,8 @@ final readonly class ParameterFact
             'type' => ['kind' => 'scalar', 'scalar' => $this->scalar],
             'presence' => $this->required ? 'required' : 'optional',
             ...($this->description === null ? [] : ['description' => $this->description]),
-            ...($this->notes === [] ? [] : ['constraints' => array_map(
-                static fn (string $note): array => ['is' => 'note', 'note' => $note],
-                $this->notes,
-            )]),
+            ...($this->default === null ? [] : ['default' => $this->default]),
+            ...($constraints === [] ? [] : ['constraints' => $constraints]),
             ...($this->by->source === null ? [] : ['source' => $this->by->source->toArray()]),
         ];
     }

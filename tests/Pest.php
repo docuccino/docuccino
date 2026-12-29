@@ -890,8 +890,7 @@ function validationRulesContext(array $traces = [], array $declarations = [], st
 }
 
 /**
- * Index a list of {@see QueryParameterSpec} by parameter name — the shared helper the query-builder
- * and json-api-paginate parameter unit suites both need.
+ * Index a list of {@see QueryParameterSpec} by parameter name.
  *
  * @param  list<QueryParameterSpec>  $specs
  * @return array<string, QueryParameterSpec>

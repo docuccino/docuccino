@@ -158,7 +158,7 @@ final class FactsBundle
             return null;
         }
 
-        $this->reportUnread($fact, ['fact', 'affects', 'producer', 'layer', 'name', 'type', 'presence', 'description', 'constraints', 'source'], $at);
+        $this->reportUnread($fact, ['fact', 'affects', 'producer', 'layer', 'name', 'type', 'presence', 'description', 'default', 'constraints', 'source'], $at);
 
         $in = $this->oneOf($fact, 'affects', ['query'], $at);
         $name = $this->text($fact, 'name', $at);
@@ -175,6 +175,16 @@ final class FactsBundle
             $this->report($at.'.description', 'is not text');
         }
 
+        $default = $fact['default'] ?? null;
+        if (array_key_exists('default', $fact) && ($scalar !== 'int' || ! is_int($default))) {
+            $this->report($at.'.default', 'is not one this reads, which is a whole number for an int');
+            $default = null;
+        }
+
+        [$notes, $bounds] = array_key_exists('constraints', $fact)
+            ? $this->constraints($fact['constraints'], $scalar, $at.'.constraints')
+            : [[], []];
+
         return new ParameterFact(
             in: $in,
             name: $name,
@@ -182,7 +192,10 @@ final class FactsBundle
             required: $presence === 'required',
             by: $by,
             description: is_string($description) ? $description : null,
-            notes: array_key_exists('constraints', $fact) ? $this->notes($fact['constraints'], $at.'.constraints') : [],
+            notes: $notes,
+            default: is_int($default) ? $default : null,
+            minimum: $bounds['minimum'] ?? null,
+            maximum: $bounds['maximum'] ?? null,
         );
     }
 
@@ -200,30 +213,41 @@ final class FactsBundle
     }
 
     /**
-     * The notes among a parameter's constraints. Any other constraint is left out, which widens what the
-     * document says is accepted and so stays true.
+     * The notes among a parameter's constraints, and an int's bounds. Any other constraint is left out,
+     * which widens what the document says is accepted and so stays true.
      *
-     * @return list<string>
+     * @param  'string'|'int'  $scalar
+     * @return array{list<string>, array{minimum?: int, maximum?: int}}
      */
-    private function notes(mixed $value, string $at): array
+    private function constraints(mixed $value, string $scalar, string $at): array
     {
         $notes = [];
+        $bounds = [];
         foreach ($this->list($value, $at) as $index => $item) {
             $constraint = $this->object($item, "{$at}[{$index}]");
             if ($constraint === null) {
                 continue;
             }
 
+            $is = $constraint['is'] ?? null;
             $note = $constraint['note'] ?? null;
-            if (($constraint['is'] ?? null) === 'note' && is_string($note) && preg_match('/\S/u', $note) === 1) {
+            $bound = $constraint['value'] ?? null;
+            if ($is === 'note' && is_string($note) && preg_match('/\S/u', $note) === 1) {
                 $this->reportUnread($constraint, ['is', 'note'], "{$at}[{$index}]");
                 $notes[] = $note;
+            } elseif (($is === 'minimum' || $is === 'maximum') && $scalar === 'int' && is_int($bound)) {
+                $this->reportUnread($constraint, ['is', 'value'], "{$at}[{$index}]");
+                if (isset($bounds[$is])) {
+                    $this->report("{$at}[{$index}]", "states a second `{$is}`, so the first stands");
+                } else {
+                    $bounds[$is] = $bound;
+                }
             } else {
                 $this->report("{$at}[{$index}]", 'is not a constraint this reads');
             }
         }
 
-        return $notes;
+        return [$notes, $bounds];
     }
 
     /** @param  array<array-key, mixed>  $fact */

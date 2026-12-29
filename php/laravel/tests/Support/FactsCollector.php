@@ -11,6 +11,7 @@ use Docuccino\Core\Extensions\Contracts\OperationPhase;
 use Docuccino\Core\Facts\ParameterFact;
 use Docuccino\Laravel\Extensions\SignedRouteParametersExtension;
 use Docuccino\Laravel\Facts\FactsWriter;
+use Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension;
 
 /**
  * Keeps the facts of every route a build visits and writes nothing to the document. It sees only the routes
@@ -21,7 +22,10 @@ final class FactsCollector implements OperationExtension
     /** @var list<array{RouteContext, list<ParameterFact>}> */
     private array $operations = [];
 
-    public function __construct(private readonly SignedRouteParametersExtension $producer) {}
+    public function __construct(
+        private readonly SignedRouteParametersExtension $signed,
+        private readonly JsonApiPaginateParametersExtension $pagination,
+    ) {}
 
     public function phase(): OperationPhase
     {
@@ -30,7 +34,7 @@ final class FactsCollector implements OperationExtension
 
     public function handle(OperationDraft $operation, RouteContext $context): void
     {
-        $this->operations[] = [$context, $this->producer->facts($context)];
+        $this->operations[] = [$context, [...$this->signed->facts($context), ...$this->pagination->facts($context)]];
     }
 
     public function bundle(): string

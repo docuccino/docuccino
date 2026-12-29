@@ -208,7 +208,7 @@ return [
     'Docuccino\Laravel\Integrations\JsonApiPaginate\\' => 'assemble',
     'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateConfigDigestContributor' => 'source',
     'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateIntegration' => 'host',
-    'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension' => 'split',
+    'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension' => 'source',
     'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateResponsesExtension' => 'source',
     'Docuccino\Laravel\Integrations\LaravelActions\\' => 'source',
     'Docuccino\Laravel\Integrations\LaravelActions\ActionValidationExtension' => 'split',
