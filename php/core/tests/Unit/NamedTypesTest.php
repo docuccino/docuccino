@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Docuccino\Core\Extensions\BuiltIn\ClassTypeToSchema;
+use Docuccino\Core\Extensions\BuiltIn\DefaultTypeMappers;
 use Docuccino\Core\Extensions\BuiltIn\EnumSchema;
 use Docuccino\Core\Extensions\Context\RepresentationPolicy;
 use Docuccino\Core\Extensions\Context\RouteDependencies;
@@ -11,13 +13,18 @@ use Docuccino\Core\Extensions\Schema\EnumComponent;
 use Docuccino\Core\Extensions\Schema\NamedTypes;
 use Docuccino\Core\Extensions\Schema\ReflectedTypes;
 use Docuccino\Core\Extensions\Schema\SchemaConverter;
+use Docuccino\Core\Inference\ClassMetadata;
+use Docuccino\Core\Inference\DType\ClassT;
 use Docuccino\Core\Inference\DType\EnumT;
+use Docuccino\Core\Inference\DType\ScalarT;
 use Docuccino\Core\Inference\NullTypeEngine;
+use Docuccino\Core\Inference\PropertyMetadata;
 use Docuccino\Core\Tests\Fixtures\DescribedStatus;
 use Docuccino\Core\Tests\Fixtures\PinnedRequestClass;
 use Docuccino\Core\Tests\Fixtures\WidgetStock;
 use Docuccino\Core\Tests\Support\OutsideSchemaContext;
 use Docuccino\Core\Tests\Support\StatedTypes;
+use Docuccino\Core\Tests\Support\StubTypeEngine;
 
 it('publishes an enum from what the lookup says, without PHP knowing the type', function (): void {
     $components = new ComponentRegistry;
@@ -90,6 +97,50 @@ it('hoists a type from what the lookup says, asking for its sentence only where 
         ->and($hoisted(null))->toBe([$stated, [], [], ['billing/status'], [...$asked, 'description']]);
 });
 
+it('publishes an object, and what a type is limited to, from what the lookup says', function (bool $request): void {
+    $components = new ComponentRegistry;
+    $dependencies = new RouteDependencies;
+    $converter = new SchemaConverter([new EnumSchema, ...DefaultTypeMappers::all()], new NullTypeEngine, $components, new RepresentationPolicy, $dependencies, $request, new StatedTypes);
+    $ref = ['$ref' => '#/components/schemas/Invoice'];
+
+    expect($converter->toSchema(new ClassT(StatedTypes::SEALED))->schema)->toBe(['$ref' => '#/components/schemas/Document'])
+        ->and($components->schemas()['Document'])->toBe($ref)
+        ->and($components->schemas()['Invoice'])->toBe([
+            'type' => 'object',
+            'properties' => [
+                'number' => ['type' => 'integer', 'description' => 'Unique per customer.', 'example' => 7, 'x-docuccino' => ['mock' => ['faker' => 'randomNumber']]],
+                'status' => ['$ref' => '#/components/schemas/InvoiceStatus'],
+                'replaces' => ['anyOf' => [$ref, ['type' => 'null']]],
+            ],
+            // A client may leave out what a default supplies or what may be null; a response always writes all three.
+            'required' => $request ? ['number'] : ['number', 'status', 'replaces'],
+        ])
+        ->and($components->schemaIds()['Invoice'])->toBe($request ? 'Billing.Invoice#request' : 'Billing.Invoice')
+        ->and($components->schemaIds()['Document'])->toBe($request ? 'Billing.Document#request' : 'Billing.Document')
+        ->and(array_column($components->diagnostics(), 'code'))->toBe([
+            'hidden.number.status.replaces.margin.ledger',
+            'docblock.example-untypable',
+            'prose.number.status.replaces',
+            'mock.number.status.replaces',
+        ])
+        ->and($components->diagnostics()[1]->message)->toContain('the invoice::$number')
+        ->and($dependencies->files())->toContain('billing/shape', 'billing/cases', 'billing/status');
+})->with(['read by a client' => false, 'sent by one' => true]);
+
+it('asks about an object in the order its schema is written, and nothing the side being written does not need', function (): void {
+    $types = new StatedTypes;
+    $converter = new SchemaConverter([new ClassTypeToSchema], new NullTypeEngine, new ComponentRegistry, types: $types);
+    $converter->toSchema(new ClassT(StatedTypes::OBJECT));
+
+    // With no mapper for the enum or the union, every question left is about the object.
+    expect($types->asked)->toBe([
+        'sealed', 'publishedId', 'componentName', 'declarationFiles', 'properties', 'hiddenProperties',
+        'hidesProperty', 'writesProperty', 'hidesProperty', 'writesProperty', 'hidesProperty', 'writesProperty',
+        'hidesProperty', // the ledger; the margin is already out by name
+        'unmatchedHidden', 'publishableName', 'propertyProse', 'mockHints', 'description',
+    ]);
+});
+
 it('answers a context written outside this repository as it answers its own', function (): void {
     $published = static function (bool $outside): array {
         $components = new ComponentRegistry;
@@ -99,7 +150,13 @@ it('answers a context written outside this repository as it answers its own', fu
         return [$result?->schema, $components->schemas()];
     };
 
-    expect($published(true))->toEqual($published(false))
+    // The analyser is the context's own, wherever the context comes from.
+    $engine = new StubTypeEngine(classes: [WidgetStock::class => new ClassMetadata(WidgetStock::class, [new PropertyMetadata('quantity', ScalarT::int())])]);
+    $components = new ComponentRegistry;
+    (new ClassTypeToSchema)->toSchema(new ClassT(WidgetStock::class), new OutsideSchemaContext(new SchemaConverter(DefaultTypeMappers::all(), $engine, $components)));
+
+    expect($components->schemas()['WidgetStock'])->toBe(['type' => 'object', 'properties' => ['quantity' => ['type' => 'integer']], 'required' => ['quantity']])
+        ->and($published(true))->toEqual($published(false))
         ->and($published(true)[0])->toBe(['$ref' => '#/components/schemas/DescribedStatus'])
         ->and($published(true)[1]['DescribedStatus']['description'])->toBe('How far through review a submission has got.');
 });
