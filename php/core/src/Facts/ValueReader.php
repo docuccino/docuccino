@@ -22,6 +22,9 @@ final class ValueReader
     /** What may end up in an id or a name: something, and no control characters. */
     private const string TEXT = '/\A[^\x00-\x1F\x7F-\x{9F}]+\z/u';
 
+    /** How much of a problem is kept: it may quote what an adapter sent, at any length. */
+    private const int MAX_PROBLEM = 512;
+
     /** The producers an adapter may speak as. `overlay` and `config` are the core's own. */
     private const string PRODUCER = '/\A(inference|attribute|docblock|fallback|integration:[a-z0-9]([a-z0-9-]*[a-z0-9])?)\z/';
 
@@ -302,6 +305,13 @@ final class ValueReader
 
     public function report(string $at, string $problem): void
     {
-        $this->problems[] = PlainText::of("{$at} {$problem}.");
+        $said = "{$at} {$problem}.";
+        if (strlen($said) > self::MAX_PROBLEM) {
+            // The end says what is wrong, so the middle goes.
+            $half = intdiv(self::MAX_PROBLEM, 2);
+            $said = mb_strcut($said, 0, $half, 'UTF-8').'…'.mb_strcut($said, -$half, null, 'UTF-8');
+        }
+
+        $this->problems[] = PlainText::of($said);
     }
 }
