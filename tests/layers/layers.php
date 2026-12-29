@@ -8,7 +8,7 @@ declare(strict_types=1);
  *
  * - shared: a document, settings or evidence in; a document, diff, report or diagnostic out.
  * - assemble: neutral facts in, parts of the document out.
- * - source: finds facts in PHP code.
+ * - source: finds facts in PHP code, and reads the framework's own words, such as validation rules, into neutral ones.
  * - host: the PHP product around them: commands, viewer, provider, testing helpers.
  * - split: does two of these jobs today and is still to be divided. Never the answer for a new class.
  */
@@ -85,6 +85,7 @@ return [
     'Docuccino\Core\Extensions\Schema\SchemaUnion' => 'assemble',
     'Docuccino\Core\Extensions\Schema\TypedExample' => 'assemble',
     'Docuccino\Core\Extensions\Validation\\' => 'assemble',
+    'Docuccino\Core\Extensions\Validation\DeclaredFields' => 'source',
     'Docuccino\Core\Extensions\Validation\RecoveredRequest' => 'split',
     'Docuccino\Core\Facts\\' => 'assemble',
     'Docuccino\Core\Identity\\' => 'shared',
@@ -196,7 +197,6 @@ return [
     'Docuccino\Laravel\Integrations\Eloquent\EloquentIntegration' => 'host',
     'Docuccino\Laravel\Integrations\Eloquent\ModelSchema' => 'split',
     'Docuccino\Laravel\Integrations\FormRequest\\' => 'source',
-    'Docuccino\Laravel\Integrations\FormRequest\CopiedInputParameters' => 'assemble',
     'Docuccino\Laravel\Integrations\FormRequest\CopiedInputs' => 'split',
     'Docuccino\Laravel\Integrations\FormRequest\MovedInputs' => 'assemble',
     'Docuccino\Laravel\Integrations\FormRequest\ValidationRequestExtension' => 'split',
@@ -266,12 +266,6 @@ return [
     'Docuccino\Laravel\Integrations\TimacdonaldJsonApi\\' => 'source',
     'Docuccino\Laravel\Integrations\TimacdonaldJsonApi\TimacdonaldJsonApiIntegration' => 'host',
     'Docuccino\Laravel\Integrations\Validation\\' => 'source',
-    'Docuccino\Laravel\Integrations\Validation\BlankString' => 'assemble',
-    'Docuccino\Laravel\Integrations\Validation\ChoiceValues' => 'assemble',
-    'Docuccino\Laravel\Integrations\Validation\RuleOrdering' => 'assemble',
-    'Docuccino\Laravel\Integrations\Validation\RuleSetNormalizer' => 'assemble',
-    'Docuccino\Laravel\Integrations\Validation\TaggedRules' => 'assemble',
-    'Docuccino\Laravel\Integrations\Validation\Transformers\\' => 'assemble',
     'Docuccino\Laravel\Integrations\Validation\UnreadRuleNotices' => 'shared',
     'Docuccino\Laravel\Integrations\Validation\ValidationIntegration' => 'host',
     'Docuccino\Laravel\Links\\' => 'source',
