@@ -32,9 +32,6 @@ return [
         'Docuccino\Core\Extensions\Schema\ReflectedTypes',
         'Docuccino\Core\Inference\TypeEngine',
     ],
-    'Docuccino\Core\Extensions\Validation\DeclaredFields' => [
-        'Docuccino\Core\TypeGrammar\TypeStringParser',
-    ],
     'Docuccino\Core\Pipeline\Assembler' => [
         'Docuccino\Core\Provenance\ClassNames',
         'Docuccino\Core\Provenance\MessagePaths',
@@ -46,15 +43,6 @@ return [
     ],
     'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParameters' => [
         'Docuccino\Laravel\Integrations\Support\PaginatorPageParameter',
-    ],
-    'Docuccino\Laravel\Integrations\Validation\Transformers\DateFormatRuleTransformer' => [
-        'Docuccino\Laravel\Integrations\Support\DateWireFormat',
-    ],
-    'Docuccino\Laravel\Integrations\Validation\Transformers\DateWireRuleTransformer' => [
-        'Docuccino\Laravel\Integrations\Support\DateWireFormat',
-    ],
-    'Docuccino\Laravel\Integrations\Validation\Transformers\RegexRuleTransformer' => [
-        'Docuccino\Core\Support\PortablePattern',
     ],
     'Docuccino\Laravel\Support\IgnoredResponses' => [
         'Docuccino\Core\Extensions\Context\RouteContext',
