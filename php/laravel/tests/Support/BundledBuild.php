@@ -25,7 +25,7 @@ final class BundledBuild
      */
     public static function collect(string $key = 'default'): array
     {
-        $collector = new FactsCollector(app(SignedRouteParametersExtension::class), app(JsonApiPaginateParametersExtension::class));
+        $collector = new FactsCollector;
         Docuccino::extend($collector);
         $result = generateDocument(key: $key);
 

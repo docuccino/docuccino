@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Docuccino\Core\Facts\ParameterFact;
-use Docuccino\Core\Facts\ParameterFactApplier;
 
 /**
  * The dogfooding rule as a LIST: built-in integrations under `Docuccino\Laravel\Integrations\*` may
@@ -216,7 +215,6 @@ function internalsIntegrationsMayUse(): array
 {
     return [
         ParameterFact::class => 'An integration states what it found as a fact, and the shape of one is still a draft, so it cannot be promised to anyone yet.',
-        ParameterFactApplier::class => 'The one writer of a fact. An integration writing its own would be a second answer to what a fact publishes.',
     ];
 }
 

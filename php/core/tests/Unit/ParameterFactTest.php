@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Facts\ParameterFact;
-use Docuccino\Core\Facts\ParameterFactApplier;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Patch\Layer;
 use Docuccino\Core\Provenance\Source;
@@ -27,7 +26,7 @@ $fact = static fn (array $members = []): ParameterFact => new ParameterFact(...[
 
 $published = static function (ParameterFact $fact, ?Closure $also = null): array {
     $operation = new OperationDraft;
-    ParameterFactApplier::apply($fact, $operation);
+    $operation->state($fact);
     if ($also !== null) {
         $also($operation);
     }

@@ -5954,6 +5954,129 @@ function layerReadingFunctions(): array
 }
 
 /**
+ * What each concrete class descending from `$contract` does with a parameter of type `$draft`: whether it
+ * states a fact on it, and whether it does anything else that could write. Handing the draft on counts as
+ * writing, whatever the receiver does, except to a method the same class declares with that type, which is
+ * read as well. The first parameter of `handle()` is the draft whether or not it says so.
+ * An inherited member counts as the heir's own, a trait's too.
+ *
+ * @param  list<string>  $sources
+ * @param  list<string>  $questions  lower-case names of the draft's methods that write nothing
+ * @return array<string, array{states: bool, writes: bool}> by class, sorted
+ */
+function draftUses(array $sources, string $contract, string $draft, array $questions): array
+{
+    $classes = [];
+    foreach ($sources as $source) {
+        if (preg_match('/\b(implements|extends|trait)\b/', $source) !== 1) {
+            continue;
+        }
+
+        $statements = (new NodeTraverser(new NameResolver))->traverse((new ParserFactory)->createForHostVersion()->parse($source) ?? []);
+        foreach ((new NodeFinder)->findInstanceOf($statements, Node\Stmt\ClassLike::class) as $class) {
+            if ($class->namespacedName === null) {
+                continue;
+            }
+
+            $above = [];
+            foreach ((new NodeFinder)->findInstanceOf([$class], Node\Stmt\TraitUse::class) as $use) {
+                $above = [...$above, ...$use->traits];
+            }
+            if ($class instanceof Node\Stmt\Class_) {
+                $above = [...$above, ...$class->implements, ...($class->extends === null ? [] : [$class->extends])];
+            }
+            if ($class instanceof Node\Stmt\Interface_) {
+                $above = [...$above, ...$class->extends];
+            }
+
+            $classes[$class->namespacedName->toString()] = [
+                'concrete' => $class instanceof Node\Stmt\Class_ && ! $class->isAbstract(),
+                'above' => array_map(static fn (Node\Name $name): string => $name->toString(), $above),
+                ...draftUsesOf($class, $draft, $questions),
+            ];
+        }
+    }
+
+    $lineage = static function (string $class) use (&$lineage, $classes): array {
+        $found = [$class];
+        foreach ($classes[$class]['above'] ?? [] as $above) {
+            $found = [...$found, ...$lineage($above)];
+        }
+
+        return $found;
+    };
+
+    $uses = [];
+    foreach ($classes as $name => $class) {
+        $from = $class['concrete'] ? $lineage($name) : [];
+        if (in_array($contract, $from, true)) {
+            $uses[$name] = [
+                'states' => array_filter($from, static fn (string $each): bool => $classes[$each]['states'] ?? false) !== [],
+                'writes' => array_filter($from, static fn (string $each): bool => $classes[$each]['writes'] ?? false) !== [],
+            ];
+        }
+    }
+    ksort($uses);
+
+    return $uses;
+}
+
+/**
+ * One class's share of {@see draftUses()}.
+ *
+ * @param  list<string>  $questions
+ * @return array{states: bool, writes: bool}
+ */
+function draftUsesOf(Node\Stmt\ClassLike $class, string $draft, array $questions): array
+{
+    $finder = new NodeFinder;
+    $typed = static fn (Node\Param $param): bool => ($type = $param->type instanceof Node\NullableType ? $param->type->type : $param->type) instanceof Node\Name && $type->toString() === $draft;
+    $own = [];
+    foreach ($class->getMethods() as $method) {
+        $own[$method->name->toLowerString()] = $method->params;
+    }
+    $states = false;
+    $writes = false;
+
+    foreach ($class->getMethods() as $method) {
+        $named = [];
+        foreach ($method->params as $position => $param) {
+            $handed = $position === 0 && $method->name->toLowerString() === 'handle';
+            if (($handed || $typed($param)) && $param->var instanceof Node\Expr\Variable) {
+                $named[] = $param->var->name;
+            }
+        }
+
+        $isDraft = static fn (Node $node): bool => $node instanceof Node\Expr\Variable && in_array($node->name, $named, true);
+        $harmless = [];
+        foreach ($finder->findInstanceOf($method->stmts ?? [], Node\Expr\MethodCall::class) as $call) {
+            $called = $call->name instanceof Node\Identifier ? $call->name->toLowerString() : '';
+            if ($isDraft($call->var) && ($called === 'state' || in_array($called, $questions, true))) {
+                $states = $states || $called === 'state';
+                $harmless[] = $call->var;
+            }
+            if ($call->var instanceof Node\Expr\Variable && $call->var->name === 'this') {
+                foreach ($call->args as $position => $argument) {
+                    $into = $own[$called][$position] ?? null;
+                    if ($argument instanceof Node\Arg && $argument->name === null && $into !== null && $typed($into) && $isDraft($argument->value)) {
+                        $harmless[] = $argument->value;
+                    }
+                }
+            }
+        }
+        foreach ($finder->findInstanceOf($method->stmts ?? [], Node\ClosureUse::class) as $use) {
+            $harmless[] = $use->var;
+        }
+
+        foreach ($finder->find($method->stmts ?? [], $isDraft) as $use) {
+            $writes = $writes || ! in_array($use, $harmless, true);
+        }
+    }
+
+    return ['states' => $states, 'writes' => $writes];
+}
+
+/**
  * What one source file reaches for that a layer may forbid: every class it names, resolved, and every call that reads
  * PHP instead of being handed the answer, spelled `enum_exists()` or `->engine()`. A name held in a string, built at
  * run time or written only in a docblock is not seen.
