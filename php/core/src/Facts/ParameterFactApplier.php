@@ -24,9 +24,13 @@ final class ParameterFactApplier
             $parameter->declareDescriptionNote($note, $fact->by, inOwnDescription: str_contains($fact->description ?? '', $note));
         }
 
-        $parameter->schema()->set('type', match ($fact->scalar) {
+        $schema = $parameter->schema();
+        $schema->set('type', match ($fact->scalar) {
             'string' => 'string',
             'int' => 'integer',
         }, $fact->by);
+        $schema->set('default', $fact->default, $fact->by);
+        $schema->set('minimum', $fact->minimum, $fact->by);
+        $schema->set('maximum', $fact->maximum, $fact->by);
     }
 }

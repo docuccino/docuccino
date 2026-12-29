@@ -10,17 +10,19 @@ use Docuccino\Core\Extensions\Contracts\OperationExtension;
 use Docuccino\Core\Extensions\Contracts\OperationPhase;
 use Docuccino\Core\Extensions\Ordering\ExtensionOrder;
 use Docuccino\Core\Facts\FactsBundle;
+use Docuccino\Core\Facts\ParameterFact;
 use Docuccino\Core\Facts\ParameterFactApplier;
 use Docuccino\Laravel\Extensions\AttributeParametersExtension;
 use Docuccino\Laravel\Extensions\SignedRouteParametersExtension;
 use Docuccino\Laravel\Routing\OasPath;
 
 /**
- * Stands where {@see SignedRouteParametersExtension} does and writes only what a bundle says. Equal
- * priorities run in order of class name, which this one's would lose, so its place is stated.
+ * Stands where {@see SignedRouteParametersExtension} does and writes only what a bundle says, bar the facts
+ * {@see BundledPaginationExtension} writes from its own place. Equal priorities run in order of class name,
+ * which this one's would lose, so its place is stated.
  */
 #[ExtensionOrder(priority: 1, after: [AttributeParametersExtension::class])]
-final class BundledParametersExtension implements OperationExtension
+class BundledParametersExtension implements OperationExtension
 {
     public function __construct(private readonly FactsBundle $bundle) {}
 
@@ -33,7 +35,14 @@ final class BundledParametersExtension implements OperationExtension
     {
         $facts = $this->bundle->parameters(strtoupper($context->httpMethod()), OasPath::of($context->route->uri), $context->route->domain);
         foreach ($facts as $fact) {
-            ParameterFactApplier::apply($fact, $operation);
+            if ($this->writes($fact)) {
+                ParameterFactApplier::apply($fact, $operation);
+            }
         }
+    }
+
+    protected function writes(ParameterFact $fact): bool
+    {
+        return $fact->by->producer !== BundledPaginationExtension::PRODUCER;
     }
 }

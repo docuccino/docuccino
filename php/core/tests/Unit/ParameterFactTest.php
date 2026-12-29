@@ -46,6 +46,15 @@ it('publishes each member where a reader of the document looks for it', function
     'a whole number' => [['scalar' => 'int'], ['schema', 'type'], 'integer'],
     'a description' => [['description' => 'The token.'], ['description'], 'The token.'],
     'no description' => [[], ['description'], null],
+    'a default' => [['scalar' => 'int', 'default' => 30], ['schema', 'default'], 30],
+    'a default of 0' => [['scalar' => 'int', 'default' => 0], ['schema', 'default'], 0],
+    'no default' => [['scalar' => 'int', 'minimum' => 1], ['schema', 'default'], null],
+    'a lower bound' => [['scalar' => 'int', 'minimum' => 1], ['schema', 'minimum'], 1],
+    'a lower bound of 0' => [['scalar' => 'int', 'minimum' => 0], ['schema', 'minimum'], 0],
+    'no lower bound' => [['scalar' => 'int', 'maximum' => 5], ['schema', 'minimum'], null],
+    'an upper bound' => [['scalar' => 'int', 'maximum' => 100], ['schema', 'maximum'], 100],
+    'an upper bound of 0' => [['scalar' => 'int', 'maximum' => 0], ['schema', 'maximum'], 0],
+    'no upper bound' => [['scalar' => 'int', 'minimum' => 1], ['schema', 'maximum'], null],
     'a note and no description' => [['notes' => ['Send it whole.']], ['description'], 'Send it whole.'],
 ]);
 

@@ -1,7 +1,7 @@
 # Design: Docuccino in more than one language
 
-Status: **proposed (2026-12-28), and not built** but for one trial: the two parameters of a signed URL can be
-written as a bundle and read back, in tests only. The schemas and examples in
+Status: **proposed (2026-12-28), and not built** but for one trial: the parameters of a signed URL and of
+JSON:API pagination can be written as a bundle and read back, in tests only. The schemas and examples in
 [`multi-language/`](./multi-language/) are drafts, unpublished. Where this disagrees with
 [`uir-and-extensions.md`](./uir-and-extensions.md), that document describes what ships.
 
