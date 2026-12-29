@@ -306,6 +306,8 @@
       "method": "GET",
       "path": "/api/posts",
       "handler": "app/handlers/posts.Index",
+      "security": [],
+      "authorization": [],
       "source": {
         "file": "handlers/posts/posts.go",
         "symbol": "app/handlers/posts.Index"
@@ -386,6 +388,8 @@
       "method": "POST",
       "path": "/api/posts",
       "handler": "app/handlers/posts.Store",
+      "security": [],
+      "authorization": [],
       "source": {
         "file": "handlers/posts/posts.go",
         "symbol": "app/handlers/posts.Store"
@@ -439,6 +443,8 @@
       "method": "GET",
       "path": "/api/posts/archive",
       "handler": "app/handlers/posts.Archive",
+      "security": [],
+      "authorization": [],
       "source": {
         "file": "handlers/posts/posts.go",
         "symbol": "app/handlers/posts.Archive"

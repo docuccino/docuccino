@@ -142,6 +142,8 @@
       "method": "GET",
       "path": "/api/posts",
       "handler": "app::http::handlers::posts::index",
+      "security": [],
+      "authorization": [],
       "source": {
         "file": "src/http/handlers/posts.rs",
         "symbol": "app::http::handlers::posts::index"
@@ -213,6 +215,8 @@
       "method": "POST",
       "path": "/api/posts",
       "handler": "app::http::handlers::posts::store",
+      "security": [],
+      "authorization": [],
       "source": {
         "file": "src/http/handlers/posts.rs",
         "symbol": "app::http::handlers::posts::store"

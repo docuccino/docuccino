@@ -141,6 +141,8 @@
       "method": "GET",
       "path": "/api/posts",
       "handler": "App\\Http\\Controllers\\PostController::index",
+      "security": [],
+      "authorization": [],
       "source": {
         "file": "app/Http/Controllers/PostController.php",
         "symbol": "App\\Http\\Controllers\\PostController::index"
@@ -221,6 +223,8 @@
       "method": "POST",
       "path": "/api/posts",
       "handler": "App\\Http\\Controllers\\PostController::store",
+      "security": [],
+      "authorization": [],
       "source": {
         "file": "app/Http/Controllers/PostController.php",
         "symbol": "App\\Http\\Controllers\\PostController::store"

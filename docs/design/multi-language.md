@@ -68,10 +68,11 @@ Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
 | `securitySchemes` | What each scheme named by a `security` fact is. One in `docuccino.yaml` with the same name wins, with a diagnostic when they differ |
 | `packs` | Packs the adapter found, inlined (§6) |
 | `types` | Every named type: fields, enum cases, or another type such as a union |
-| `operations` | One entry per method and path, each with a list of facts |
+| `operations` | One entry per method, path and host: who may call it, and a list of facts |
 | `diagnostics` | What the adapter has to report itself |
 
-Document settings stay in `docuccino.yaml`, which the core reads directly.
+Document settings stay in `docuccino.yaml`, which the core reads directly. A bundle holds one document's operations,
+because what is found of one depends on those settings.
 
 ### Facts
 
@@ -85,6 +86,7 @@ Document settings stay in `docuccino.yaml`, which the core reads directly.
 | `response`, `error` | A status, its body and media type. The status may be `5XX` or `default` |
 | `response.header` | One header sent with a status |
 | `security` | Which schemes satisfy the operation |
+| `authorization` | What a caller must have been granted beyond that: permissions, roles or token abilities |
 | `native` | "I saw this and could not translate it" (§6) |
 | `openapi` | A literal OpenAPI fragment, for anything no fact covers |
 
@@ -133,7 +135,8 @@ The core is lenient, and never rejects a bundle for one:
   operation it was about, so the core stops claiming certainty there. That is why `affects` is
   required on every fact, known ones included.
 - **An unknown member of a known fact** is reported and ignored. So a member that would change what the
-  others mean may not be added: it has to be a new fact.
+  others mean may not be added: it has to be a new fact. A `security` or `authorization` fact with one is
+  refused all the same, because ignoring a mistake there could publish an operation as easier to call.
 - **An unknown major version** is refused.
 
 ### When an operation is left out
@@ -144,6 +147,11 @@ operation and leaves it out of the document wherever it cannot be sure who may c
 - **A fact that could not be read may have said so.** It affects `security`, or the `operation` as a whole, or does
   not say what it affects. That goes for a fact of any kind, `native` and `openapi` included, and for an `openapi`
   fact whose `target` is outside the parameters, the body and the responses.
+- **It does not say who may call it, or its facts say otherwise.** Every entry states the `security` the operation
+  ends up with, `[]` where that is none, and in `authorization` what a caller must have been granted beyond it. They
+  repeat what the facts add up to, the document's own security included, and that is what they are for: without them
+  nobody would notice a fact that went missing. They are compared as they would be published, so the order of the
+  alternatives and of their scopes counts, and the order of the schemes in one requirement does not.
 - **It has two entries**, meaning one method, path and host. They are not merged, and neither wins.
 - **An entry is not written the one way**, such as `get`, `/posts/` or `/a/../posts`. The operation it may have
   meant, here `GET /posts`, is left out with it.

@@ -24,6 +24,8 @@ $bundle = static function (?Closure $change = null): string {
             'method' => 'GET',
             'path' => '/links/{link}',
             'handler' => 'links.Show',
+            'security' => [],
+            'authorization' => [],
             'facts' => [[
                 'fact' => 'parameter',
                 'affects' => 'query',
@@ -326,9 +328,73 @@ it('leaves out an operation when it cannot tell who can use it', function (mixed
     'an operation that says nothing of being internal' => [['fact' => 'operation', 'affects' => 'operation', 'producer' => 'attribute', 'layer' => 'config', 'summary' => 'Hi.'], true],
 ]);
 
+/**
+ * The entry repeats what its facts come to, so that one that went missing shows. What the facts come to is written
+ * out here for each case: the highest rank wins, then the first stated, and with no fact the document's own holds.
+ */
+it('leaves out an operation whose facts are not what it says of itself', function (array $facts, ?array $document, mixed $security, mixed $authorization, ?string $wrong) use ($bundle): void {
+    $read = FactsBundle::read($bundle(static function (array &$bundle) use ($facts, $security, $authorization): void {
+        $facts = array_map(static fn (array $fact): array => ['affects' => 'security', 'producer' => 'integration:links', 'layer' => 'integration', ...$fact], $facts);
+        $said = array_filter(['security' => $security, 'authorization' => $authorization], static fn (mixed $member): bool => $member !== null);
+        $bundle['operations'][0] = ['method' => 'GET', 'path' => '/a', 'handler' => 'a', ...$said, 'facts' => $facts];
+    }), $document);
+
+    expect($read->facts('GET', '/a') === null)->toBe($wrong !== null)
+        ->and($read->problems())->toBe($wrong === null ? [] : ['operations[0].'.$wrong]);
+})->with(function (): iterable {
+    $key = ['key' => []];
+    $oauth = ['oauth' => ['read', 'write']];
+    $asks = static fn (array|stdClass ...$anyOf): array => ['fact' => 'security', 'anyOf' => $anyOf];
+    $needs = static fn (array ...$requires): array => ['fact' => 'authorization', 'requires' => $requires];
+    $edit = ['grant' => 'permission', 'match' => 'any', 'values' => ['edit']];
+    $admin = ['grant' => 'role', 'match' => 'any', 'values' => ['admin']];
+    $read = ['grant' => 'tokenAbility', 'match' => 'all', 'values' => ['read', 'write']];
+    $other = static fn (string $member): string => $member.' is not what the facts and the document\'s own security add up to, so the operation is left out.';
+
+    // What it says, and is so.
+    yield 'no facts, and open' => [[], null, [], [], null];
+    yield 'no facts, in a document that asks for nothing' => [[], [], [], [], null];
+    yield 'no facts, in a document that asks for a scheme' => [[], [$key], [$key], [], null];
+    yield 'nothing asked for, in a document that asks for a scheme' => [[$asks()], [$key], [], [], null];
+    yield 'a scheme or nothing' => [[$asks($key, new stdClass)], null, [$key, new stdClass], [], null];
+    yield 'the first of two that disagree' => [[$asks($key), $asks($oauth)], null, [$key], [], null];
+    yield 'the higher of two that disagree' => [[$asks($key), ['layer' => 'attribute', ...$asks($oauth)]], null, [$oauth], [], null];
+    yield 'every kind of grant' => [[$needs($edit, $admin, ['realm' => 'staff', ...$edit, 'grant' => 'roleOrPermission'], $read)], null, [], [$edit, $admin, ['realm' => 'staff', ...$edit, 'grant' => 'roleOrPermission'], $read], null];
+
+    // The document publishes these alike.
+    yield 'the schemes of one requirement in another order' => [[$asks(['key' => [], ...$oauth])], null, [[...$oauth, 'key' => []]], [], null];
+    yield 'one requirement twice' => [[$asks($key, $key)], null, [$key], [], null];
+    yield 'abilities before permissions' => [[$needs($edit, $read)], null, [], [$read, $edit], null];
+
+    // And these not.
+    yield 'the alternatives in another order' => [[$asks($key, $oauth)], null, [$oauth, $key], [], $other('security')];
+    yield 'the scopes in another order' => [[$asks($oauth)], null, [['oauth' => ['write', 'read']]], [], $other('security')];
+
+    // One fact of several is gone, or was never published.
+    yield 'the only scheme is gone' => [[], null, [$key], [], $other('security')];
+    yield 'the stricter of two schemes is gone' => [[$asks($key)], null, [$oauth], [], $other('security')];
+    yield 'a stricter scheme than the document\'s is gone' => [[], [$key], [$oauth], [], $other('security')];
+    yield 'the document\'s own is not known' => [[], null, [$key], [], $other('security')];
+    yield 'an alternative too many' => [[$asks($key, $oauth)], null, [$key], [], $other('security')];
+    yield 'a scope short' => [[$asks(['oauth' => ['read']])], null, [$oauth], [], $other('security')];
+    yield 'open, and a scheme is asked for' => [[$asks($key)], null, [], [], $other('security')];
+    yield 'the only grant is gone' => [[], null, [], [$edit], $other('authorization')];
+    yield 'one grant of two is gone' => [[$needs($edit)], null, [], [$edit, $admin], $other('authorization')];
+    yield 'two facts of one rank, of which one is published' => [[$needs($edit), $needs($admin)], null, [], [$edit, $admin], $other('authorization')];
+    yield 'another realm' => [[$needs($edit)], null, [], [['realm' => 'staff', ...$edit]], $other('authorization')];
+    yield 'any ability for all of them' => [[$needs(['match' => 'any'] + $read)], null, [], [$read], $other('authorization')];
+
+    // It does not say, or not so that it can be read.
+    yield 'no security' => [[], null, null, [], 'security is not a list of requirements.'];
+    yield 'no authorization' => [[], null, [], null, 'authorization is not a list of requirements.'];
+    yield 'security in a word' => [[], null, 'open', [], 'security is not a list of requirements.'];
+    yield 'authorization in a word' => [[], null, [], 'none', 'authorization is not a list of requirements.'];
+    yield 'a grant nobody defined' => [[], null, [], [['grant' => 'guard'] + $edit], 'authorization[0].grant is not one this reads, which is permission or role or roleOrPermission or tokenAbility.'];
+});
+
 /** Neither entry can be taken for the true one, so which came first may not matter either. */
 it('leaves out an operation with two entries', function (array $first, array $second) use ($bundle): void {
-    $entry = ['method' => 'GET', 'path' => '/a', 'handler' => 'a', 'facts' => []];
+    $entry = ['method' => 'GET', 'path' => '/a', 'handler' => 'a', 'security' => [], 'authorization' => [], 'facts' => []];
     foreach ([[$first, $second], [$second, $first]] as $pair) {
         $read = FactsBundle::read($bundle(static function (array &$bundle) use ($pair, $entry): void {
             $bundle['operations'] = [[...$entry, ...$pair[0]], [...$entry, 'path' => '/b'], [...$entry, ...$pair[1]]];
@@ -346,7 +412,7 @@ it('leaves out an operation with two entries', function (array $first, array $se
 ]);
 
 it('leaves out an operation another entry may have meant', function (array $entry, string $problem) use ($bundle): void {
-    $canonical = ['method' => 'GET', 'path' => '/a/b', 'handler' => 'a', 'facts' => []];
+    $canonical = ['method' => 'GET', 'path' => '/a/b', 'handler' => 'a', 'security' => [], 'authorization' => [], 'facts' => []];
     foreach ([[$canonical, [...$canonical, ...$entry]], [[...$canonical, ...$entry], $canonical]] as $operations) {
         $read = FactsBundle::read($bundle(static function (array &$bundle) use ($operations): void {
             $bundle['operations'] = $operations;
@@ -427,6 +493,25 @@ it('leaves out an operation whose facts are not a list', function (mixed $facts)
     expect($read->facts('GET', '/links/{link}'))->toBeNull()
         ->and($read->problems())->toBe(['operations[0].facts is not a list, so its operation is left out.']);
 })->with(['none' => [null], 'by name' => [['a' => []]], 'text' => ['none']]);
+
+it('reads what each security scheme is, and names one it cannot', function () use ($bundle): void {
+    $key = ['type' => 'apiKey', 'in' => 'header', 'name' => 'X-Key'];
+    $read = FactsBundle::read($bundle(static function (array &$bundle) use ($key): void {
+        $bundle['securitySchemes'] = ['key' => $key, '7' => $key, 'a key' => $key, 'word' => 'bearer', 'other' => ['type' => 'bearer']];
+    }));
+
+    expect($read->securityScheme('key'))->toBe($key)
+        ->and($read->securityScheme('7'))->toBe($key)
+        ->and($read->securityScheme('a key'))->toBeNull()
+        ->and($read->securityScheme('word'))->toBeNull()
+        ->and($read->securityScheme('other'))->toBeNull()
+        ->and($read->facts('GET', '/links/{link}'))->toHaveCount(1)
+        ->and($read->problems())->toBe([
+            'securitySchemes.a key is not a name a component can have.',
+            'securitySchemes.word is not an object.',
+            'securitySchemes.other.type is not one this reads, which is apiKey or http or mutualTLS or oauth2 or openIdConnect.',
+        ]);
+});
 
 it('tells an operation with nothing to say from one that is not there', function () use ($bundle): void {
     $read = FactsBundle::read($bundle(static function (array &$bundle): void {

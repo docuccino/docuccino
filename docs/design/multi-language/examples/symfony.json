@@ -294,6 +294,8 @@
       "method": "GET",
       "path": "/api/posts",
       "handler": "App\\Controller\\PostController::index",
+      "security": [],
+      "authorization": [],
       "group": "Post",
       "source": {
         "file": "src/Controller/PostController.php",
@@ -365,6 +367,12 @@
       "method": "POST",
       "path": "/api/posts",
       "handler": "App\\Controller\\PostController::store",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "authorization": [],
       "group": "Post",
       "source": {
         "file": "src/Controller/PostController.php",

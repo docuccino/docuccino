@@ -10,6 +10,7 @@ use Docuccino\Core\Extensions\Context\RouteNotes;
 use Docuccino\Core\Extensions\Contracts\RouteNoteCollector;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Facts\Fact;
+use Docuccino\Core\Facts\SecurityFact;
 use Docuccino\Core\Support\Hydrate;
 
 /**
@@ -93,7 +94,7 @@ final readonly class OperationFragment
         $operation = ComponentNames::rename($this->operation->toArray(), $schemas);
         $operation = ComponentNames::rename($operation, $responses, 'responses');
         if ($securitySchemes !== [] && $this->operation->security !== null) {
-            $operation['security'] = self::renameSecurity($this->operation->security, $securitySchemes);
+            $operation['security'] = SecurityFact::renamed($this->operation->security, $securitySchemes);
         }
 
         $schemaIds = [];
@@ -123,7 +124,7 @@ final readonly class OperationFragment
             componentSecuritySchemeBases: ComponentNames::rekey($this->componentSecuritySchemeBases, $securitySchemes),
             notes: $this->notes,
             webhook: $this->webhook,
-            facts: $this->facts,
+            facts: array_map(static fn (array $fact): array => SecurityFact::renamedIn($fact, $securitySchemes), $this->facts),
         );
     }
 
@@ -151,30 +152,6 @@ final readonly class OperationFragment
             webhook: $this->webhook,
             facts: $this->facts,
         );
-    }
-
-    /**
-     * A `security` requirement names its scheme as a KEY, not through a `$ref`, so the schema rewriter
-     * cannot reach it — this is the same repointing for that one shape.
-     *
-     * @param  list<array<string, mixed>>  $security
-     * @param  array<string, string>  $renames
-     * @return list<array<string, mixed>>
-     */
-    private static function renameSecurity(array $security, array $renames): array
-    {
-        $out = [];
-
-        foreach ($security as $requirement) {
-            $renamed = [];
-            foreach ($requirement as $name => $scopes) {
-                $renamed[$renames[(string) $name] ?? (string) $name] = $scopes;
-            }
-
-            $out[] = $renamed;
-        }
-
-        return $out;
     }
 
     /**

@@ -11,13 +11,20 @@ use Docuccino\Core\Facts\Fact;
 use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Laravel\Routing\OasPath;
 
-/** Stands where a built-in extension does, and states its share of what a bundle says instead of finding any. */
+/**
+ * Stands where a built-in extension does, and states its share of what a bundle says instead of finding any. With
+ * no bundle it states nothing, for an extension whose share another stand-in states.
+ */
 abstract class BundledExtension implements OperationExtension
 {
-    public function __construct(protected readonly FactsBundle $bundle) {}
+    public function __construct(protected readonly ?FactsBundle $bundle = null) {}
 
     public function handle(OperationDraft $operation, RouteContext $context): void
     {
+        if ($this->bundle === null) {
+            return;
+        }
+
         $facts = $this->bundle->facts(strtoupper($context->httpMethod()), OasPath::of($context->route->uri), $context->route->domain);
         if ($facts === null) {
             BundledOmissions::record($context);

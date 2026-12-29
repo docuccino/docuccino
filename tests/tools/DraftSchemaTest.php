@@ -47,6 +47,8 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
 })->with(function (): array {
     $string = ['kind' => 'scalar', 'scalar' => 'string'];
     $operation = ['fact' => 'operation', 'operationId' => 'posts.index'];
+    $grant = ['grant' => 'permission', 'match' => 'any', 'values' => ['edit', 'publish']];
+    $authorization = ['fact' => 'authorization', 'affects' => 'security', 'requires' => [$grant]];
     $parameter = ['fact' => 'parameter', 'affects' => 'query', 'name' => 'page', 'type' => $string, 'presence' => 'optional'];
     $list = ['fact' => 'query.list', 'name' => 'sort', 'delimiter' => ',', 'values' => ['title'], 'closed' => true];
     $member = ['name' => 'tag', 'match' => 'exact', 'type' => $string];
@@ -109,8 +111,17 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
         'a header parameter that is not a token' => [[...$parameter, 'affects' => 'header', 'name' => "X-Page\r\nX-Other"], false],
         'a query parameter that is not a token' => [[...$parameter, 'name' => 'filter[page]'], true],
         'an error component that is not a legal key' => [['fact' => 'error', 'status' => 404, 'component' => 'Not Found'], false],
-        'a security requirement' => [['fact' => 'security', 'anyOf' => [['bearerAuth' => ['read:posts']]]], true],
-        'a security requirement no scheme could be named by' => [['fact' => 'security', 'anyOf' => [['bearer auth' => ['read:posts']]]], false],
+        'a security requirement' => [['fact' => 'security', 'affects' => 'security', 'anyOf' => [['bearerAuth' => ['read:posts']]]], true],
+        'a security requirement no scheme could be named by' => [['fact' => 'security', 'affects' => 'security', 'anyOf' => [['bearer auth' => ['read:posts']]]], false],
+        'letting anybody in' => [['fact' => 'security', 'affects' => 'security', 'anyOf' => []], true],
+        'letting anybody in, or a scheme' => [['fact' => 'security', 'affects' => 'security', 'anyOf' => [new stdClass, ['key' => []]]], true],
+        'a security requirement said to affect something else' => [['fact' => 'security', 'affects' => 'query', 'anyOf' => []], false],
+        'permissions, a role in one realm, and a note' => [[...$authorization, 'note' => 'Ask first.', 'requires' => [$grant, [...$grant, 'grant' => 'role', 'realm' => 'staff']]], true],
+        'every ability of a token' => [[...$authorization, 'requires' => [[...$grant, 'grant' => 'tokenAbility', 'match' => 'all']]], true],
+        'every one of several permissions in one requirement' => [[...$authorization, 'requires' => [[...$grant, 'match' => 'all']]], false],
+        'a token\'s ability in a realm' => [[...$authorization, 'requires' => [[...$grant, 'grant' => 'tokenAbility', 'realm' => 'staff']]], false],
+        'a grant nobody defined' => [[...$authorization, 'requires' => [[...$grant, 'grant' => 'guard']]], false],
+        'an authorization that asks for nothing' => [[...$authorization, 'requires' => []], false],
         'rules on array items' => [[...$parameter, 'type' => ['kind' => 'list', 'items' => $string, 'itemConstraints' => [['is' => 'maxLength', 'value' => 255]]]], true],
         'an array item rule nobody defined' => [[...$parameter, 'type' => ['kind' => 'list', 'items' => $string, 'itemConstraints' => [['is' => 'max', 'value' => 255]]]], false],
     ];
@@ -126,6 +137,21 @@ it('holds the rest of a bundle to the rules the design states', function (Closur
 })->with([
     'prose that no fact says' => [function (stdClass $b): void {
         $b->operations[0]->summary = 'Lists posts.';
+    }, false],
+    'an operation that does not say who may call it' => [function (stdClass $b): void {
+        unset($b->operations[0]->security);
+    }, false],
+    'an operation that says it in other words' => [function (stdClass $b): void {
+        $b->operations[0]->security = 'open';
+    }, false],
+    'an operation that does not say whether a caller must have been granted anything' => [function (stdClass $b): void {
+        unset($b->operations[0]->authorization);
+    }, false],
+    'an operation that says what a caller must have been granted' => [function (stdClass $b): void {
+        $b->operations[0]->authorization = [(object) ['grant' => 'role', 'match' => 'any', 'values' => ['admin'], 'realm' => 'staff']];
+    }, true],
+    'an operation that asks for a grant nobody defined' => [function (stdClass $b): void {
+        $b->operations[0]->authorization = [(object) ['grant' => 'guard', 'match' => 'any', 'values' => ['admin']]];
     }, false],
     'a group for the default tag' => [function (stdClass $b): void {
         $b->operations[0]->group = 'Blog posts';
