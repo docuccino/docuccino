@@ -189,6 +189,25 @@ held is free again once the processes it left behind have ended.
 - It refuses to run with `DOCUCCINO_UPDATE_GOLDEN` set, which would rewrite the goldens instead of checking them.
 - `static` is PHPStan, Pint, the schema copies and `composer validate` for every package.
 
+## Comparing speed and output with another checkout
+
+```bash
+git worktree add ../docuccino-base origin/main && composer install --working-dir=../docuccino-base
+composer compare -- ../docuccino-base
+```
+
+Builds the workbench application with the base and with this checkout by turns, cold and warm, for eight
+rounds. It takes every processor in the queue `composer check` uses, so it waits for running checks and they
+for it.
+
+- `SAME`, exit 0: documents and diagnostics are byte-identical, between the checkouts and between a cold
+  build, a warm one and a second cold one. The median elapsed and processor time of each follow. **"Too noisy
+  to tell"** means the middle half of one side's rounds is spread wider than the two medians are apart:
+  quieten the machine, or believe the processor time. Speed never fails it.
+- `DIFFERENT`, exit 1: the files to diff are named, and nothing is said about speed.
+- Anything else is a comparison that did not happen, and exits non-zero: a checkout compared with itself or
+  running another one's code, a build that failed, a document with nothing in it.
+
 ## Running coverage locally
 
 Line coverage needs a coverage driver. The project uses **pcov** (fast, statement-level):
