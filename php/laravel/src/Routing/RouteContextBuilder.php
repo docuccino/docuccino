@@ -19,6 +19,7 @@ use Illuminate\Foundation\Http\FormRequest as LaravelFormRequest;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use ReflectionNamedType;
+use Throwable;
 
 /**
  * Builds the framework-agnostic {@see RouteContext} for one discovered route: locates the Laravel
@@ -42,7 +43,35 @@ final class RouteContextBuilder
     /** The router's route a descriptor is a form of, or null when none is. */
     public function route(RouteDescriptor $descriptor): ?Route
     {
-        return $this->index->get($descriptor)['route'] ?? $this->locate($descriptor);
+        return $this->resolved($descriptor)['route'] ?? null;
+    }
+
+    /** Why {@see build()} had no context to give, for whoever reports the route. */
+    public function problem(RouteDescriptor $descriptor): Throwable|string
+    {
+        $resolved = $this->resolved($descriptor);
+
+        return $resolved === null
+            ? 'the router has no route with its method, path and host'
+            : $this->reflector->problem($resolved['route']);
+    }
+
+    /**
+     * The route and reflection the resolver already produced, or a lookup and fresh reflection where the
+     * index is empty, as it is on a container miss.
+     *
+     * @return array{route: Route, reflected: ReflectedAction|null}|null
+     */
+    private function resolved(RouteDescriptor $descriptor): ?array
+    {
+        $resolved = $this->index->get($descriptor);
+        if ($resolved !== null) {
+            return $resolved;
+        }
+
+        $route = $this->locate($descriptor);
+
+        return $route === null ? null : ['route' => $route, 'reflected' => $this->reflector->forRoute($route)];
     }
 
     /** The extension set travels whole — see {@see ResolvedExtensions} for why it isn't unpacked here. */
@@ -55,16 +84,8 @@ final class RouteContextBuilder
         ?string $method = null,
         ?string $operationId = null,
     ): ?RouteContext {
-        // Reuse the Route + reflection the resolver already produced. On a container miss the index is
-        // empty, so fall back to a lookup and fresh reflection.
-        $resolved = $this->index->get($descriptor);
-        $route = $resolved['route'] ?? $this->locate($descriptor);
-        if ($route === null) {
-            return null;
-        }
-
-        $reflected = $resolved !== null ? $resolved['reflected'] : $this->reflector->forRoute($route);
-        if ($reflected === null) {
+        ['route' => $route, 'reflected' => $reflected] = $this->resolved($descriptor) ?? ['route' => null, 'reflected' => null];
+        if ($route === null || $reflected === null) {
             return null;
         }
 

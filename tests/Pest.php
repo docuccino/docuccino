@@ -3074,6 +3074,18 @@ function diagnosticsCoded(array $diagnostics, string $code): array
     ));
 }
 
+/** What `route.build-failed` tells the author: why, where, what was running, and what to try. */
+function buildFailureOf(string $signature): Diagnostic
+{
+    $failed = array_values(array_filter(
+        diagnosticsCoded(generateDocument()->diagnostics, 'route.build-failed'),
+        static fn (Diagnostic $d): bool => $d->routeSignature === $signature,
+    ));
+    expect($failed)->toHaveCount(1);
+
+    return $failed[0];
+}
+
 /**
  * A package's `src/` references matching a pattern, as `relative/path.php: FQCN` strings.
  *

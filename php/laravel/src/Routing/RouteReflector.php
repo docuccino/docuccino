@@ -74,6 +74,45 @@ final class RouteReflector
     }
 
     /**
+     * Why {@see forRoute()} answered null: what loading the action threw, or what is not there. Asked once
+     * a route is being reported, so the walk over every route carries no reasons.
+     */
+    public function problem(Route $route): Throwable|string
+    {
+        $uses = $route->getAction('uses');
+        if (! is_string($uses)) {
+            return 'its action is neither a controller method nor a closure';
+        }
+
+        [$class, $method] = explode('@', ltrim($uses, '\\'), 2) + [1 => '__invoke'];
+
+        try {
+            return $this->missingController($route)
+                ?? sprintf('%s has no method %s()', $class, LaravelActionRouteMethod::resolve($class, $method));
+        } catch (Throwable $exception) {
+            return $exception;
+        }
+    }
+
+    /** That the class a route's action names is not there, or null where it is or the action names none. */
+    public function missingController(Route $route): ?string
+    {
+        $class = self::controller($route);
+
+        return $class === null || class_exists($class)
+            ? null
+            : sprintf('its action names %s, and no such class can be loaded', $class);
+    }
+
+    /** The class a route's action names, or null where it names none. */
+    private static function controller(Route $route): ?string
+    {
+        $uses = $route->getAction('uses');
+
+        return is_string($uses) ? explode('@', ltrim($uses, '\\'), 2)[0] : null;
+    }
+
+    /**
      * The class without a leading separator: Laravel's route registrar writes one
      * (`Route::middleware(…)->get(…, [Foo::class, …])`) and `Route::get()` does not, and both name one
      * controller.

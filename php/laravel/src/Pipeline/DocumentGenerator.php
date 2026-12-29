@@ -86,6 +86,7 @@ final class DocumentGenerator
         // project root the ladder still runs, so the fallback degrades rather than publishing a path.
         private readonly MessagePaths $messagePaths = new MessagePaths(new RootRelativeSourcePathResolver('')),
         ?BuildWorkers $workers = null,
+        private readonly BuildFailure $failure = new BuildFailure(new RootRelativeSourcePathResolver('')),
     ) {
         $this->cache = $cache ?? FragmentCache::disabled();
         $this->workers = $workers ?? BuildWorkers::none();
@@ -680,7 +681,7 @@ final class DocumentGenerator
             if ($context === null) {
                 $components->restore($snapshot);
 
-                $bag->add($this->routeFailed($descriptor, $method, 'action could not be reflected'));
+                $bag->add($this->routeFailed($descriptor, $method, $this->contextBuilder->problem($descriptor)));
 
                 return null;
             }
@@ -712,7 +713,7 @@ final class DocumentGenerator
         } catch (Throwable $exception) {
             $components->restore($snapshot);
 
-            $bag->add($this->routeFailed($descriptor, $method, $exception->getMessage()));
+            $bag->add($this->routeFailed($descriptor, $method, $exception));
 
             return null;
         }
@@ -806,9 +807,9 @@ final class DocumentGenerator
             $bag->add(new Diagnostic(
                 severity: Severity::Error,
                 code: 'webhook.build-failed',
-                message: sprintf('Failed to document the webhook "%s": %s', $webhook->name, $this->messagePaths->relative($exception->getMessage())),
+                message: sprintf('The webhook "%s" was left out of the document, because it failed to build: %s', $webhook->name, $this->reason($exception)),
                 routeSignature: $webhook->signature(),
-                help: 'The webhook is not in the document.',
+                help: $this->failure->help($exception, 'the webhook class '.$webhook->class),
             ));
 
             return null;
@@ -1012,19 +1013,28 @@ final class DocumentGenerator
      * publishing less than the build knows says something false, and with no `security` it says anybody
      * may call it. The same goes for a webhook.
      */
-    private function routeFailed(RouteDescriptor $descriptor, string $method, string $reason): Diagnostic
+    private function routeFailed(RouteDescriptor $descriptor, string $method, Throwable|string $failure): Diagnostic
     {
         $signature = $descriptor->signature($method);
 
         return new Diagnostic(
             severity: Severity::Error,
             code: 'route.build-failed',
-            // The reason is usually a thrown message, which is where a machine path gets in; the
-            // signature is ours, so it is composed around the scrubbed half, never through it.
-            message: sprintf('Failed to document %s: %s', $signature, $this->messagePaths->relative($reason)),
+            // The signature is composed around the scrubbed reason, never through it: it reads like a path.
+            message: sprintf('%s was left out of the document, because it failed to build: %s', $signature, $this->reason($failure)),
             routeSignature: $signature,
-            help: 'The route is not in the document.',
+            help: $this->failure->help($failure, match ($descriptor->action) {
+                null, '' => 'this route',
+                'Closure' => 'the closure of this route',
+                default => ltrim($descriptor->action, '\\'),
+            }),
         );
+    }
+
+    /** What was thrown, or found missing, in words that may be published. */
+    private function reason(Throwable|string $failure): string
+    {
+        return $this->messagePaths->relative(is_string($failure) ? $failure : (trim($failure->getMessage()) ?: $failure::class));
     }
 
     /**
