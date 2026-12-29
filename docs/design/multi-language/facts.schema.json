@@ -52,9 +52,9 @@
       "required": ["file"],
       "additionalProperties": false,
       "properties": {
-        "file": { "type": "string", "pattern": "^[^/]" },
+        "file": { "description": "Inside the project, whichever slash it is written with.", "type": "string", "pattern": "^(?![/\\\\]|[A-Za-z][A-Za-z0-9+.-]*:)(?!([^\\x00-\\x1f]*[/\\\\])?\\.\\.([/\\\\]|$))[^\\x00-\\x1f\\x7f-\\x9f]+$" },
         "line": { "type": "integer", "minimum": 0 },
-        "symbol": { "type": "string" }
+        "symbol": { "description": "Never starts with an absolute path, as one naming a closure by its file could.", "type": "string", "pattern": "^(?![/\\\\]|[A-Za-z]:[/\\\\])[^\\x00-\\x1f\\x7f-\\x9f]+$" }
       }
     },
     "spelling": { "description": "Ends up in an id or a name, so no control characters.", "type": "string", "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$" },
@@ -188,7 +188,7 @@
             "closed": { "type": "boolean" }
           }
         },
-        { "required": ["is", "note"], "additionalProperties": false, "properties": { "is": { "const": "note" }, "note": { "type": "string" } } },
+        { "required": ["is", "note"], "additionalProperties": false, "properties": { "is": { "const": "note" }, "note": { "description": "Published as a paragraph, so not blank.", "type": "string", "pattern": "\\S" } } },
         { "required": ["native"], "additionalProperties": false, "properties": { "native": { "$ref": "#/$defs/native" } } }
       ]
     },
@@ -256,7 +256,7 @@
           "if": { "properties": { "fact": { "const": "parameter" } } },
           "then": {
             "required": ["name", "type", "presence"],
-            "properties": { "name": { "type": "string" }, "type": { "$ref": "#/$defs/type" }, "presence": { "enum": ["required", "optional"] }, "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } }, "description": { "type": "string" }, "default": true, "examples": { "type": "array" }, "deprecated": { "type": "boolean" } }
+            "properties": { "name": { "$ref": "#/$defs/label" }, "type": { "$ref": "#/$defs/type" }, "presence": { "enum": ["required", "optional"] }, "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } }, "description": { "type": "string" }, "default": true, "examples": { "type": "array" }, "deprecated": { "type": "boolean" } }
           }
         },
         {
