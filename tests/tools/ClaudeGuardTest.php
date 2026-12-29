@@ -64,7 +64,7 @@ it('commits only the shared part of .claude', function (): void {
 
     expect($tracked)->not->toBeEmpty();
     foreach ($tracked as $file) {
-        expect($file)->toMatch('~^\.claude/(settings\.json|hooks/guard\.php)$~');
+        expect($file)->toMatch('~^\.claude/(settings\.json|hooks/guard\.php|agents/[a-z-]+\.md|skills/[a-z-]+/SKILL\.md)$~');
     }
 });
 

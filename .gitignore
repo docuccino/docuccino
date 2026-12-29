@@ -14,6 +14,12 @@
 !/.claude/hooks/
 /.claude/hooks/*
 !/.claude/hooks/guard.php
+!/.claude/agents/
+/.claude/agents/*
+!/.claude/agents/*.md
+!/.claude/skills/
+/.claude/skills/*/*
+!/.claude/skills/*/SKILL.md
 
 # Starlight docs site (website/) — build artefacts and deps. package-lock.json IS committed.
 /website/node_modules/
