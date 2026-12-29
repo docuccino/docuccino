@@ -190,8 +190,8 @@ it('keeps what a class says beneath what its action says', function (): void {
         ->and($overrode($plain['X-Tenant']))->toBe([['required', true], ['description', 'Of the class.']])
         ->and($objects)->not->toHaveKey('filter[status]')
         ->and($objects['filter']['schema']['properties']['status'])->toMatchArray(['type' => 'string', 'description' => 'Of the action.', 'example' => 'draft'])
-        // One list holds every member that is required, and there what is said last is what holds.
-        ->and($objects['filter']['schema']['required'])->toBe(['status']);
+        // One list holds every member that is required, and the action takes this one off it.
+        ->and($objects['filter']['schema'])->not->toHaveKey('required');
 });
 
 /** What replaces an object takes its members away, and leaves standing which of them the author requires. */
@@ -205,7 +205,7 @@ it('lets an object declared after its members replace them', function (string $a
     }
 })->with([
     'an object' => ['thenObjectAlone', ['type' => 'object', 'properties' => ['x' => ['type' => 'integer'], 'y' => ['type' => 'integer']], 'required' => ['x', 'status']]],
-    'an object, and a member again' => ['thenObject', ['type' => 'object', 'properties' => ['status' => []], 'required' => ['x', 'status', 'kept']]],
+    'an object, and a member again' => ['thenObject', ['type' => 'object', 'properties' => ['status' => []], 'required' => ['x', 'kept']]],
     'text' => ['thenString', ['type' => 'string', 'required' => ['status']]],
     'either of two types' => ['thenUnion', ['anyOf' => [['type' => 'integer'], ['type' => 'string']], 'required' => ['status']]],
 ]);
