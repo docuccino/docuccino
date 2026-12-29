@@ -27,6 +27,7 @@ use Docuccino\Core\Lint\VacuousUnionLint;
 use Docuccino\Core\Pipeline\Assembler;
 use Docuccino\Core\Pipeline\BuildWorkers;
 use Docuccino\Core\Pipeline\FragmentCache;
+use Docuccino\Core\Pipeline\TaskRunner;
 use Docuccino\Core\Provenance\RootRelativeSourcePathResolver;
 use Docuccino\Core\Provenance\SourcePathResolver;
 use Docuccino\Core\Spec\UirSpec;
@@ -283,6 +284,9 @@ final class DocuccinoServiceProvider extends PackageServiceProvider
         $this->app->when(Assembler::class)
             ->needs('$generatorName')
             ->give('docuccino/laravel');
+        $this->app->when(Assembler::class)
+            ->needs(TaskRunner::class)
+            ->give(BuildWorkers::class);
 
         // The OperationFragment cache (design §10): filesystem, off by default. The store resolves the
         // directory once for both the cache that writes it and the command that clears it.
