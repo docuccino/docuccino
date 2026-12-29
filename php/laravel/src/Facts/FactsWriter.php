@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Docuccino\Laravel\Facts;
 
 use Docuccino\Core\Extensions\Context\RouteContext;
-use Docuccino\Core\Facts\Fact;
 use Docuccino\Laravel\DocuccinoServiceProvider;
 use Docuccino\Laravel\Routing\OasPath;
 use stdClass;
@@ -19,7 +18,7 @@ use stdClass;
 final class FactsWriter
 {
     /**
-     * @param  list<array{RouteContext, list<Fact>}>  $operations
+     * @param  list<array{RouteContext, list<array<string, mixed>>}>  $operations
      */
     public static function write(array $operations): string
     {
@@ -38,7 +37,7 @@ final class FactsWriter
     }
 
     /**
-     * @param  list<Fact>  $facts
+     * @param  list<array<string, mixed>>  $facts
      * @return array<string, mixed>
      */
     private static function operation(RouteContext $context, array $facts): array
@@ -50,7 +49,7 @@ final class FactsWriter
             'path' => OasPath::of($context->route->uri),
             ...($host === null ? [] : ['host' => $host]),
             'handler' => $context->actionLabel(),
-            'facts' => array_map(static fn (Fact $fact): array => $fact->toArray(), $facts),
+            'facts' => $facts,
         ];
     }
 }
