@@ -33,6 +33,7 @@ use Docuccino\Core\Extensions\Context\RouteContext;
 use Docuccino\Core\Extensions\Context\RouteDescriptor;
 use Docuccino\Core\Extensions\Contracts\DocumentTransformer;
 use Docuccino\Core\Extensions\Contracts\OperationExtension;
+use Docuccino\Core\Extensions\Contracts\OperationPhase;
 use Docuccino\Core\Extensions\Document\UirDocumentDraft;
 use Docuccino\Core\Extensions\ResolvedExtensions;
 use Docuccino\Core\Extensions\Schema\ComponentRegistry;
@@ -41,6 +42,7 @@ use Docuccino\Core\Extensions\Validation\DefaultValidationRulesToSchema;
 use Docuccino\Core\Extensions\Validation\RuleSet;
 use Docuccino\Core\Extensions\Validation\TaggedVariants;
 use Docuccino\Core\Extensions\Validation\ValidationRule;
+use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Core\Inference\ActionAnalysis;
 use Docuccino\Core\Inference\ActionRef;
 use Docuccino\Core\Inference\CallableRef;
@@ -64,6 +66,7 @@ use Docuccino\Core\Inference\TraceVisitor;
 use Docuccino\Core\Inference\TypeEngine;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Pipeline\Assembler;
+use Docuccino\Core\Pipeline\BuildWorkers;
 use Docuccino\Core\Pipeline\FragmentCache;
 use Docuccino\Core\Pipeline\GenerationResult;
 use Docuccino\Core\Pipeline\OperationFragment;
@@ -99,6 +102,8 @@ use Docuccino\Laravel\Integrations\Validation\RuleSetNormalizer;
 use Docuccino\Laravel\Integrations\Validation\TaggedRules;
 use Docuccino\Laravel\Integrations\Validation\ValidationIntegration;
 use Docuccino\Laravel\Pipeline\DocumentGenerator;
+use Docuccino\Laravel\Registry\DefaultExtensions;
+use Docuccino\Laravel\Registry\ExtensionRegistry;
 use Docuccino\Laravel\Routing\LaravelRouteResolver;
 use Docuccino\Laravel\Testing\ApiContract;
 use Docuccino\Laravel\Tests\Fixtures\Authorization\Member;
@@ -110,6 +115,7 @@ use Docuccino\Laravel\Tests\Fixtures\SpatieData\NestedWrapItemData;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\PageController;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\PageMetaData;
 use Docuccino\Laravel\Tests\Support\BuildSettings;
+use Docuccino\Laravel\Tests\Support\BundledBuild;
 use Docuccino\Laravel\Tests\Support\CountingTypeEngine;
 use Docuccino\Laravel\Tests\Support\FragmentCacheDirs;
 use Docuccino\Laravel\Tests\Support\RulesTraceScript;
@@ -3954,6 +3960,50 @@ function fragmentCacheDir(string $slug): string
     setBuild('cache.path', $dir);
 
     return $dir;
+}
+
+/**
+ * Builds a document from its own facts written as a bundle and read back, with no cache, into an empty one, out
+ * of a full one and in workers, and holds each to the direct build's bytes and diagnostics. The caller sweeps
+ * `$slug` ({@see removeFragmentCacheDirs()}).
+ */
+function expectSameFromBundle(string $key, string $slug): void
+{
+    [$json, $direct] = BundledBuild::collect($key);
+    $schema = json_decode((string) file_get_contents(dirname(__DIR__).'/docs/design/multi-language/facts.schema.json'));
+
+    expect((new Validator)->validate(json_decode($json), $schema)->isValid())->toBeTrue()
+        // Both a winner and what it overruled, or the trail would have nothing to lose.
+        ->and($direct[0])->toContain('"overrode"')
+        ->and(BundledBuild::from($json, $key))->toBe($direct);
+
+    fragmentCacheDir($slug);
+    expect(BundledBuild::from($json, $key))->toBe($direct)
+        ->and(BundledBuild::from($json, $key))->toBe($direct);
+
+    if (BuildWorkers::forkable()) {
+        fragmentCacheDir($slug);
+        app()->instance(BuildWorkers::class, new BuildWorkers(static fn (): int => 3));
+        expect(BundledBuild::from($json, $key))->toBe($direct);
+    }
+}
+
+/**
+ * The extensions a document runs in one phase, in order, before and after stand-ins take their places.
+ *
+ * @return array{list<class-string>, list<class-string>}
+ */
+function operationExtensionsBesideStandIns(string $key, OperationPhase $phase): array
+{
+    $document = app(DocumentConfigFactory::class)->make($key, documentSettings($key), 'skeleton');
+    $order = static fn (): array => array_map(
+        static fn (object $extension): string => $extension::class,
+        app(ExtensionRegistry::class)->resolve(app(), DefaultExtensions::all($document), [])->operationExtensionsFor($phase),
+    );
+    $direct = $order();
+    BundledBuild::standIn(FactsBundle::read('{}'));
+
+    return [$direct, $order()];
 }
 
 /** Take a fragment-cache directory away again, whether or not the row that used it passed. */
