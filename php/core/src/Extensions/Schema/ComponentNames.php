@@ -8,6 +8,7 @@ use Closure;
 use Docuccino\Core\Contract\Pointer;
 use Docuccino\Core\Document\DocumentMembers;
 use Docuccino\Core\Identity\Base32;
+use stdClass;
 
 /**
  * Decides the name every component is published under, and reads and rewrites the `$ref`s pointing at them:
@@ -487,26 +488,36 @@ final class ComponentNames
                 continue;
             }
 
-            if (! is_array($value)) {
+            // An object whose names re-key to a list arrives as a stdClass, and holds references like any other.
+            $object = $value instanceof stdClass;
+            if ($object) {
+                $value = (array) $value;
+            } elseif (! is_array($value)) {
                 continue;
             }
 
-            if (! $extension && DocumentMembers::holdsData($member, $value, $inNameMap)) {
+            if (! $extension && DocumentMembers::holdsData($member, $node[$key], $inNameMap)) {
                 if (str_starts_with($member, 'x-')) {
-                    $node[$key] = self::repoint($value, $reference, null, true);
+                    $inner = self::repoint($value, $reference, null, true);
+                    $node[$key] = $object ? (object) $inner : $inner;
                 }
 
                 continue;
             }
 
-            if ($inNameMap === null && $member === 'discriminator' && is_array($value['mapping'] ?? null)) {
-                $value['mapping'] = array_map(
-                    static fn (mixed $target): mixed => is_string($target) ? $reference($target) : $target,
-                    $value['mapping'],
-                );
+            if ($inNameMap === null && $member === 'discriminator') {
+                $mapping = $value['mapping'] ?? null;
+                if (is_array($mapping) || $mapping instanceof stdClass) {
+                    $targets = array_map(
+                        static fn (mixed $target): mixed => is_string($target) ? $reference($target) : $target,
+                        (array) $mapping,
+                    );
+                    $value['mapping'] = is_array($mapping) ? $targets : (object) $targets;
+                }
             }
 
-            $node[$key] = self::repoint($value, $reference, $extension ? null : DocumentMembers::nameMap($member, $inNameMap), $extension);
+            $inner = self::repoint($value, $reference, $extension ? null : DocumentMembers::nameMap($member, $inNameMap), $extension);
+            $node[$key] = $object ? (object) $inner : $inner;
         }
 
         return $node;

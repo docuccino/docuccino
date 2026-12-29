@@ -311,6 +311,20 @@ it('renames a pointer behind a member only spelled like a stated value', functio
     ],
 ]);
 
+/** JSON keyed by numbers arrives as an object, since a PHP array would write it back as a list. */
+it('renames the references of an object keyed by numbers, and leaves it one', function (): void {
+    $ref = static fn (string $name): string => '#/components/schemas/'.$name;
+    $node = static fn (string $name): array => [
+        'properties' => (object) ['0' => ['$ref' => $ref($name)]],
+        'discriminator' => ['propertyName' => 'kind', 'mapping' => (object) ['0' => $ref($name)]],
+        'example' => (object) ['0' => ['$ref' => $ref('Post')]],
+        'additionalProperties' => new stdClass,
+    ];
+
+    expect(ComponentNames::rename($node('Post'), ['Post' => 'ModelsPost']))->toEqual($node('ModelsPost'))
+        ->and(ComponentNames::referenced($node('Post')))->toBe(['Post', 'Post']);
+});
+
 it('reads the references a node makes by the walk that renames them', function (): void {
     $node = [
         'properties' => ['a' => ['$ref' => '#/components/schemas/A'], 'b' => ['items' => ['$ref' => '#/components/schemas/B']]],
