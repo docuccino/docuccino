@@ -208,6 +208,28 @@ for it.
 - Anything else is a comparison that did not happen, and exits non-zero: a checkout compared with itself or
   running another one's code, a build that failed, a document with nothing in it.
 
+## Comparing generated actions
+
+```bash
+composer compare:generated -- ../docuccino-base            # seed 1
+composer compare:generated -- ../docuccino-base --seed=2   # other actions
+```
+
+Generates 1,000 controller actions from the seed: attributes for parameters, body properties, responses,
+response headers and ignores, on the class and the method, meeting on the same few names, each action once
+more with its attributes in another order. Both checkouts document them all, and the smallest action they disagree on is reduced until nothing
+more can be taken away, then printed with what differs. It exits 0 with `SAME`, 1 with `DIFFERENT`, and
+otherwise as `compare` does.
+
+Not generated, so `SAME` says nothing about them: every other attribute (security, examples, schema and
+operation names, groups, webhooks, versions, …), docblocks, validation rules, routes with more than one
+parameter, middleware, configuration other than how filters are published, and overlays. The type engine is
+the tests' stub, so inference is not covered either.
+
+Run a few seeds after changing how declarations meet each other or what the build found. A pair of
+attributes in one order, over a filter published as an object, once lost its properties with the whole
+suite green; seed 1 finds that.
+
 ## Running coverage locally
 
 Line coverage needs a coverage driver. The project uses **pcov** (fast, statement-level):

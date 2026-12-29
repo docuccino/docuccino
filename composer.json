@@ -94,6 +94,10 @@
             "Composer\\Config::disableProcessTimeout",
             "@php tools/compare.php"
         ],
+        "compare:generated": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php tools/compare-generated.php"
+        ],
         "test": [
             "@php tools/fixture-app-drift.php",
             "pest --parallel"
