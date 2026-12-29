@@ -7,7 +7,7 @@ namespace Docuccino\Laravel\Integrations\Validation;
 use Closure;
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Diagnostics\Severity;
-use Docuccino\Core\Extensions\Context\RouteContext;
+use Docuccino\Core\Extensions\Context\OperationContext;
 use Docuccino\Core\Extensions\Contracts\RuleTransformer;
 use Docuccino\Core\Extensions\Validation\DeclaredFields;
 use Docuccino\Core\Extensions\Validation\RecoveredRequest;
@@ -212,7 +212,7 @@ final class RuleSetNormalizer
      * @param  Closure(): DeclaredFields  $declared
      * @param  bool  $body  whether the rules land in a request body rather than query parameters
      */
-    public static function report(RuleSet $normalized, RouteContext $context, Closure $declared, bool $body): void
+    public static function report(RuleSet $normalized, OperationContext $context, Closure $declared, bool $body): void
     {
         $undecided = self::undecidedFields($normalized);
         if ($undecided === []) {
@@ -226,7 +226,7 @@ final class RuleSetNormalizer
                 continue;
             }
 
-            $context->components->addDiagnostic(new Diagnostic(
+            $context->components()->addDiagnostic(new Diagnostic(
                 severity: Severity::Info,
                 code: 'validation.container-undecided',
                 message: sprintf(
@@ -234,7 +234,7 @@ final class RuleSetNormalizer
                     $field,
                 ),
                 help: self::undecidedHelp($field, $body),
-                routeSignature: $context->route->signature(),
+                routeSignature: $context->route()->signature(),
             ));
         }
     }
