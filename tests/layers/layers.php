@@ -86,6 +86,7 @@ return [
     'Docuccino\Core\Extensions\Schema\TypedExample' => 'assemble',
     'Docuccino\Core\Extensions\Validation\\' => 'assemble',
     'Docuccino\Core\Extensions\Validation\RecoveredRequest' => 'split',
+    'Docuccino\Core\Facts\\' => 'assemble',
     'Docuccino\Core\Identity\\' => 'shared',
     'Docuccino\Core\Identity\OperationIdentities' => 'assemble',
     'Docuccino\Core\Inference\\' => 'source',
