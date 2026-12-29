@@ -238,7 +238,7 @@ final class ClassMetadataFactory
      */
     private function propertyType(ReflectionProperty $property, ?string $docComment): DType
     {
-        $native = $this->typeMapper->map($property->getType());
+        $native = $this->typeMapper->map($property->getType(), $property->getDeclaringClass());
         $precise = self::precise($native);
         if ($precise && ! self::parameterisable($native)) {
             return $native;
@@ -377,7 +377,9 @@ final class ClassMetadataFactory
         // No file (an internal or eval'd class) resolves to no imports, which forFile() already does.
         $file = $class->getFileName() ?: '';
 
-        return $this->imports[$file] ??= ImportContext::forFile($file === '' ? null : $file);
+        $imports = $this->imports[$file] ??= ImportContext::forFile($file === '' ? null : $file);
+
+        return $imports->within($class);
     }
 
     /** Whether a type says something concrete: an `UnknownT`, anywhere in a union, means it doesn't. */

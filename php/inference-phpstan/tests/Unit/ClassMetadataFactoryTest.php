@@ -17,6 +17,8 @@ use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\DocBlockTypeProbe;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Payload\ProbeCollection;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Payload\ProbeError;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Payload\ProbeOptional;
+use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\RelativeTypeProbe;
+use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\RelativeTypeProbeBase;
 
 /**
  * Where reflection and docblocks meet in `classMetadata()`. A docblock REPLACES a reflected type only where
@@ -126,6 +128,28 @@ it('adds class-level @property tags without displacing a real property', functio
     expect(probeMetadataType('magic'))->toEqual(ScalarT::int())
         ->and(probeMetadataType('ownVar'))->toEqual(new ListT(new ClassT(ProbeError::class)));
 });
+
+it('reads self, static and parent as the class they are written in', function (string $property, DType $expected): void {
+    $types = [];
+    foreach ((new ClassMetadataFactory)->forClass(new ClassRef(RelativeTypeProbe::class))->properties as $found) {
+        $types[$found->name] = $found->type;
+    }
+
+    expect($types[$property])->toEqual($expected);
+})->with([
+    'a native self' => ['native', new ClassT(RelativeTypeProbe::class)],
+    'a nullable native self' => ['nullable', UnionT::of([new ClassT(RelativeTypeProbe::class), new NullT])],
+    'self in a docblock' => ['selves', new ListT(new ClassT(RelativeTypeProbe::class))],
+    'static in a docblock' => ['statics', new MapT(ScalarT::string(), new ClassT(RelativeTypeProbe::class))],
+    'parent in a docblock' => ['parents', new ListT(new ClassT(RelativeTypeProbeBase::class))],
+    'self on a class-level tag' => ['magic', new ClassT(RelativeTypeProbe::class)],
+    // Inherited, the word still means the class that wrote it.
+    'an inherited native self' => ['inherited', UnionT::of([new ClassT(RelativeTypeProbeBase::class), new NullT])],
+    'self in an inherited docblock' => ['inheritedSelves', new ListT(new ClassT(RelativeTypeProbeBase::class))],
+    // Through a trait, it means the class using the trait.
+    'a native self from a trait' => ['borrowed', UnionT::of([new ClassT(RelativeTypeProbe::class), new NullT])],
+    'self in a docblock from a trait' => ['borrowedSelves', new ListT(new ClassT(RelativeTypeProbe::class))],
+]);
 
 it('memoises per class and stays total for a class that cannot be resolved', function (): void {
     $factory = new ClassMetadataFactory;
