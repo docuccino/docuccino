@@ -48,6 +48,7 @@ use Docuccino\Laravel\Routing\LaravelRouteResolver;
 use Docuccino\Laravel\Routing\OasPath;
 use Docuccino\Laravel\Routing\RouteContextBuilder;
 use Docuccino\Laravel\Routing\ServedForms;
+use Docuccino\Laravel\Support\UnreadAccess;
 use Docuccino\Laravel\Webhooks\WebhookCollector;
 use Docuccino\Laravel\Webhooks\WebhookDeclaration;
 use Docuccino\Laravel\Webhooks\WebhookOperationBuilder;
@@ -689,6 +690,7 @@ final class DocumentGenerator
 
             $operation = $keepsFacts ? OperationDraft::keepingFacts($context->representation()) : new OperationDraft($context->representation());
             $this->pipeline->run($operation, $context, $resolved);
+            UnreadAccess::check($operation, $context, $this->contextBuilder->unreadMiddleware($descriptor));
             $diagnostics = $this->analysisDiagnostics($context, $signature);
 
             $frozen = $operation->freeze();

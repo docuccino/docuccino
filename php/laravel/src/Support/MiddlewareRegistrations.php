@@ -77,6 +77,12 @@ final class MiddlewareRegistrations
         ];
     }
 
+    /** Whether the router was left with less than the application registers, once {@see read()} has filled it. */
+    public function failed(): bool
+    {
+        return $this->failure !== null;
+    }
+
     /** Resolve the HTTP kernel once, for the registrations its construction writes to the router. */
     private function fill(): void
     {
@@ -102,7 +108,7 @@ final class MiddlewareRegistrations
 
     /**
      * The registrations could not be filled. Named for what the document loses rather than for the
-     * container call that failed, because the reader's problem is a route published as public.
+     * container call that failed.
      */
     private static function unreadable(string $reason): Diagnostic
     {
@@ -112,11 +118,11 @@ final class MiddlewareRegistrations
             message: sprintf(
                 'Could not read this application\'s middleware registrations: resolving %s failed with: %s. '
                 .'Middleware groups, and the aliases an application registers itself, are written to the router '
-                .'when that kernel is constructed — so nothing a route INHERITS from a group is visible to this '
-                .'build. A group\'s throttle publishes no 429 and no rate-limit headers, and a group\'s '
-                .'authenticator publishes no 401 and no security requirement, which documents a protected route '
-                .'as public. Middleware written on the route itself is unaffected. Whatever makes that kernel '
-                .'unresolvable has to be settled before the document describes what a request will meet.',
+                .'when that kernel is constructed — so neither what a route INHERITS from a group nor an alias of '
+                .'the application\'s own is visible to this build. A group\'s throttle publishes no 429 and no '
+                .'rate-limit headers, and an operation behind a group or such an alias is left out of the document '
+                .'where nothing else says who may call it. Whatever makes that kernel unresolvable has to be '
+                .'settled before the document describes what a request will meet.',
                 Kernel::class,
                 $reason,
             ),
