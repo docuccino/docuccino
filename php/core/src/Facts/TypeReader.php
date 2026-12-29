@@ -7,8 +7,8 @@ namespace Docuccino\Core\Facts;
 use stdClass;
 
 /**
- * Reads the types of a bundle. One that cannot be read whole is left out, and every type that leads to it
- * accepts anything ({@see TypeReferences::lost()}), so nothing published dangles or refuses too much.
+ * Reads the types of a bundle. One that cannot be read whole is left out, and every type that leads to it has
+ * to accept anything ({@see widened()}), so nothing published dangles or refuses too much.
  *
  * @internal
  */
@@ -30,8 +30,8 @@ final class TypeReader
     private const array UNREAD_SHAPES = ['fields', 'cases', 'type', 'arguments'];
 
     /**
-     * The types that could be read, by the key references name them by. They come in key order, so which of
-     * two claiming one id is kept does not turn on the order they were sent in.
+     * The types that could be read, as they were sent, by the key references name them by. They come in key
+     * order, so which of two claiming one id is kept does not turn on the order they were sent in.
      *
      * @return array<array-key, TypeDeclaration>
      */
@@ -66,12 +66,18 @@ final class TypeReader
             }
         }
 
-        $schemas = [];
-        foreach ($types as $key => $type) {
-            $schemas[TypeReferences::to((string) $key)] = $type->schema;
-        }
-        $lost = TypeReferences::lost($schemas);
+        return $types;
+    }
 
+    /**
+     * The types with each that leads to one that was not read accepting anything instead.
+     *
+     * @param  array<array-key, TypeDeclaration>  $types  as {@see read()} gives them
+     * @param  array<string, string>  $lost  what {@see TypeReferences::lost()} says of their schemas
+     * @return array<array-key, TypeDeclaration>
+     */
+    public static function widened(array $types, array $lost, ValueReader $reader): array
+    {
         foreach ($types as $key => $type) {
             $at = $lost[TypeReferences::to((string) $key)] ?? null;
             if ($at !== null) {

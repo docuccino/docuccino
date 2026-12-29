@@ -79,7 +79,7 @@ because what is found of one depends on those settings.
 | Fact | Says |
 |---|---|
 | `operation` | What is said of the operation as a whole: its operation id, prose and tags, and whether it is deprecated or internal |
-| `parameter` | One path, query, header or cookie parameter |
+| `parameter` | One path, query, header or cookie parameter, or part of what is known of one |
 | `query.list` | A delimited list: sorts, includes, sparse fields |
 | `query.filters` | A group of named filters |
 | `body` | The request body, its media types, and whether it may be left out |
@@ -96,6 +96,10 @@ Pagination has no fact, see §5.
 
 A type may arrive as a finished JSON Schema in `schema`. It is how PHP moves over one kind of type at a time, and
 a test counts what is left. A literal may leave out `identity`, because some shapes stand for no type.
+
+A `parameter` fact may do the same, with a `schema` in place of its `type`. PHP sends one only where no `type` would
+publish the same schema, such as an `enum` with names for its values. A test counts these too. A `$ref` in one, like
+a `ref`, names a key of `types`.
 
 ### Limits
 
@@ -124,8 +128,10 @@ A whole document nests at most 128 deep, and one that nested deeper could not be
   string and a diagnostic.
 - **A filter that is not listed** may be refused or ignored, so `query.filters` says which in `rejectsUnknown`.
   Left out, it is not known, and the core claims nothing.
-- **A default does not make a value optional.** A framework can apply a default and then refuse it, so the
-  adapter always sends `presence`, and the core never works it out from `default`.
+- **A default does not make a value optional.** A framework can apply a default and then refuse it, so the core
+  never works `presence` out from `default`. One fact of a parameter has to say it, and the others may leave it out.
+  Where none does, a path parameter is reported and published as required, because a path always has all its
+  parameters. Any other is published without it, which means optional.
 - **A body is required** unless it says `"presence": "optional"`. Several `body` facts combine by media type,
   so JSON and multipart can differ.
 - **Several facts for one status are alternatives.** Bodies with the same status and media type become a
@@ -143,6 +149,9 @@ A whole document nests at most 128 deep, and one that nested deeper could not be
   the higher `specificity` wins, and the first stated wins where that is equal too.
 - **An operation's facts are an ordered log.** Every one is applied, and what wins is decided field by field, so
   two facts about one parameter can each supply part of it.
+- **What an author declares of a parameter is its whole type.** At the `attribute` layer the type takes the place of
+  what was found, and any other fact only adds to it. A declared `filter[status]` is a parameter of its own, unless
+  `filter` is published as one object: then it describes that member.
 - **The adapter translates validation rules.** `required_if` or `not_in` reaches the core as a neutral
   constraint, never as a rule name. Rule names are a framework's, and what they mean moves between its
   releases, so only the adapter can read them. Each adapter writes its own translation.
@@ -160,8 +169,10 @@ The core is lenient, and never rejects a bundle for one:
   refused all the same, because ignoring a mistake there could publish an operation as easier to call.
 - **An unknown major version** is refused.
 - **A type the core refuses** is reported, and every type that leads to it, directly or through others, becomes
-  `{}` whole, with a report naming what was lost. Widening only the reference would not do: under `not` or `oneOf`,
-  accepting more in one place refuses more in another.
+  `{}` whole, with a report naming what was lost. So does the type of a fact that leads to it. Widening only the
+  reference would not do: under `not` or `oneOf`, accepting more in one place refuses more in another.
+- **An author can declare what no request can carry**, such as a header called `Bad Name` or a `format` of `""`. The
+  PHP adapter publishes and sends it as it was declared. The core refuses it in a bundle, and says so.
 
 ### When an operation is left out
 
