@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Docuccino\Laravel\Tests\Support;
 
 use Docuccino\Core\Emit\UirEmitter;
+use Docuccino\Core\Extensions\BuiltIn\AttributeOverridesExtension;
 use Docuccino\Core\Facts\FactsBundle;
+use Docuccino\Core\Inference\TypeEngine;
 use Docuccino\Core\Pipeline\GenerationResult;
+use Docuccino\Laravel\Config\DocumentConfigFactory;
 use Docuccino\Laravel\Extensions\SignedRouteParametersExtension;
 use Docuccino\Laravel\Facades\Docuccino;
 use Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension;
+use Docuccino\Laravel\Pipeline\DocumentGenerator;
 
 /**
  * One document built twice: from the application, and from the facts of that build written as a bundle. A
@@ -27,13 +31,14 @@ final class BundledBuild
     {
         $collector = new FactsCollector;
         Docuccino::extend($collector);
+        Docuccino::extend(new FactsCollectorEnd($collector));
         $result = generateDocument(key: $key);
 
         return [$collector->bundle(), self::outcome($result)];
     }
 
     /**
-     * The same build, the parameters its facts state coming from the bundle's text and nowhere else.
+     * The same build, what its facts state coming from the bundle's text and nowhere else.
      *
      * @return array{string, list<array<string, mixed>>}
      */
@@ -46,11 +51,26 @@ final class BundledBuild
         return self::outcome(generateDocument(key: $key));
     }
 
+    /** The document a bundle in any state makes, under either setting for a route that fails. */
+    public static function publish(FactsBundle $bundle, string $key, string $onRouteError = 'skeleton'): string
+    {
+        self::standIn($bundle);
+        $config = app(DocumentConfigFactory::class)->make($key, documentSettings($key), $onRouteError);
+
+        return (new UirEmitter)->emit(app(DocumentGenerator::class)->generate($config, app(TypeEngine::class))->document);
+    }
+
     /** Puts the stand-ins in the places of the extensions that find these facts. */
     public static function standIn(FactsBundle $bundle): void
     {
+        // Once for an application, however many bundles it is given.
+        if (! app()->bound(BundledOmissions::class)) {
+            app()->singleton(BundledOmissions::class);
+            Docuccino::extend(BundledOmissions::class);
+        }
         app()->instance(SignedRouteParametersExtension::class, new BundledParametersExtension($bundle));
         app()->instance(JsonApiPaginateParametersExtension::class, new BundledPaginationExtension($bundle));
+        app()->instance(AttributeOverridesExtension::class, new BundledOverridesExtension($bundle));
     }
 
     /** @return array{string, list<array<string, mixed>>} */

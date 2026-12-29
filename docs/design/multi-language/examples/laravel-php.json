@@ -271,7 +271,7 @@
         },
         {
           "fact": "native",
-          "affects": "operation",
+          "affects": "header",
           "producer": "integration:middleware",
           "layer": "integration",
           "native": {

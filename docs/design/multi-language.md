@@ -77,6 +77,7 @@ Document settings stay in `docuccino.yaml`, which the core reads directly.
 
 | Fact | Says |
 |---|---|
+| `operation` | What is said of the operation as a whole: its operation id, prose and tags, and whether it is deprecated or internal |
 | `parameter` | One path, query, header or cookie parameter |
 | `query.list` | A delimited list: sorts, includes, sparse fields |
 | `query.filters` | A group of named filters |
@@ -107,8 +108,10 @@ Pagination has no fact, see §5.
 - **Several facts for one status are alternatives.** Bodies with the same status and media type become a
   union, in an order that does not depend on the bundle's. This holds within a layer; a higher layer still
   replaces a lower one.
-- **`tags` are the author's own.** For everything else the adapter sends a `group`, such as `Post` for a
-  `PostController`, which `tags.default_strategy` may use. `tags.map` applies to both, as today.
+- **An `operation` fact says what will be published**, and may say only part of it: the docblock's summary and
+  the attribute's are two facts. PHP's `tags` have been through `tags.map` already, because a mapper can be a
+  class of the application's. An adapter that states no tags sends a `group`, such as `Post` for a
+  `PostController`, which `tags.default_strategy` may use.
 - **Expression choices stay in the core.** `query.filters` does not say whether to publish
   `filter[status]` or one deepObject; `representation.filters` decides. That is why a fact is better
   than an `openapi` fragment whenever one exists.
@@ -132,6 +135,21 @@ The core is lenient, and never rejects a bundle for one:
 - **An unknown member of a known fact** is reported and ignored. So a member that would change what the
   others mean may not be added: it has to be a new fact.
 - **An unknown major version** is refused.
+
+### When an operation is left out
+
+An operation published as open when it is not is the one mistake the core may never make. So it reports the
+operation and leaves it out of the document wherever it cannot be sure who may call it:
+
+- **A fact that could not be read may have said so.** It affects `security`, or the `operation` as a whole, or does
+  not say what it affects. That goes for a fact of any kind, `native` and `openapi` included, and for an `openapi`
+  fact whose `target` is outside the parameters, the body and the responses.
+- **It has two entries**, meaning one method, path and host. They are not merged, and neither wins.
+- **An entry is not written the one way**, such as `get`, `/posts/` or `/a/../posts`. The operation it may have
+  meant, here `GET /posts`, is left out with it.
+
+An operation the bundle does not have is left out too. `on_route_error` has no say in any of this: it is for a route
+that fails to build, and its default publishes a skeleton that names no security.
 
 ### What happens when a package differs between languages
 
@@ -279,10 +297,11 @@ the alternative is inventing a programming language in YAML.
 | `constraint` | The field keeps its type, without that restriction | Yes |
 | `type` | An unconstrained schema | Yes |
 | `error` | The status alone, where it is known | Yes |
-| `middleware` | Nothing | No |
+| `middleware` | Nothing, where it says which part of the operation it affects. Otherwise the operation is left out (§4) | Only where the operation is left out |
 
 Middleware is silent because most of it has nothing to document, and a warning on every session
-middleware would teach people to ignore the channel.
+middleware would teach people to ignore the channel. An adapter sends none it knows to be harmless, and says
+`"affects": "header"` of one that only asks for a header. It says `operation` of one that may turn a caller away.
 
 **Caching.** A pack's bytes and the resolved versions its `when` reads are part of the fragment key.
 

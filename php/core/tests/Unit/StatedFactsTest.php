@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Facts\Fact;
 use Docuccino\Core\Facts\FactReader;
+use Docuccino\Core\Facts\OperationFact;
 use Docuccino\Core\Facts\ParameterFact;
 use Docuccino\Core\Facts\ValueReader;
 use Docuccino\Core\Patch\Contribution;
@@ -100,6 +101,7 @@ it('keeps facts no bundle could carry', function (): void {
  */
 it('has every kind of fact answer for what takes it away and what renames it', function (): void {
     $kinds = [
+        OperationFact::KIND => ['removers' => [], 'namesComponents' => false],
         ParameterFact::KIND => ['removers' => ['removeParameter'], 'namesComponents' => false],
     ];
 

@@ -46,6 +46,7 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
     expect((new Validator)->validate($document, $draft)->isValid())->toBe($accepted);
 })->with(function (): array {
     $string = ['kind' => 'scalar', 'scalar' => 'string'];
+    $operation = ['fact' => 'operation', 'operationId' => 'posts.index'];
     $parameter = ['fact' => 'parameter', 'affects' => 'query', 'name' => 'page', 'type' => $string, 'presence' => 'optional'];
     $list = ['fact' => 'query.list', 'name' => 'sort', 'delimiter' => ',', 'values' => ['title'], 'closed' => true];
     $member = ['name' => 'tag', 'match' => 'exact', 'type' => $string];
@@ -54,6 +55,12 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
     $header = ['fact' => 'response.header', 'status' => 429, 'name' => 'Retry-After', 'type' => $string, 'presence' => 'required'];
 
     return [
+        'an operation, whole' => [[...$operation, 'summary' => 'Lists posts.', 'description' => "Newest\nfirst.", 'tags' => ['Posts'], 'deprecated' => true, 'internal' => false, 'requestDescription' => 'Send it whole.'], true],
+        'an operation in part' => [['fact' => 'operation', 'deprecated' => true], true],
+        'an operation of which nothing is said' => [['fact' => 'operation'], false],
+        'an operation that affects something else' => [[...$operation, 'affects' => 'query'], false],
+        'a tag that is not in a list' => [[...$operation, 'tags' => 'Posts'], false],
+        'a control character in a tag' => [[...$operation, 'tags' => ["Posts\n"]], false],
         'a parameter with a default, examples and prose' => [[...$parameter, 'default' => 1, 'examples' => [1, 2], 'description' => 'The page.', 'deprecated' => true], true],
         'a misspelled member' => [[...$parameter, 'deafult' => 1], false],
         'a parameter with no name' => [[...$parameter, 'name' => ''], false],
@@ -117,21 +124,14 @@ it('holds the rest of a bundle to the rules the design states', function (Closur
 
     expect((new Validator)->validate($bundle, $draft)->isValid())->toBe($accepted);
 })->with([
-    'a tagged, deprecated operation' => [function (stdClass $b): void {
-        $b->operations[0]->tags = ['Posts'];
-        $b->operations[0]->deprecated = true;
-    }, true],
-    'a tag that is not in a list' => [function (stdClass $b): void {
-        $b->operations[0]->tags = 'Posts';
+    'prose that no fact says' => [function (stdClass $b): void {
+        $b->operations[0]->summary = 'Lists posts.';
     }, false],
     'a group for the default tag' => [function (stdClass $b): void {
         $b->operations[0]->group = 'Blog posts';
     }, true],
     'a control character in the group' => [function (stdClass $b): void {
         $b->operations[0]->group = "Post\0";
-    }, false],
-    'a control character in a tag' => [function (stdClass $b): void {
-        $b->operations[0]->tags = ["Posts\n"];
     }, false],
     'a component name that is not a legal key' => [function (stdClass $b): void {
         $b->types->{'App\Entity\Post'}->component = 'Post/Summary';
