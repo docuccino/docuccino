@@ -85,13 +85,21 @@ final class FactsBundle
         }
 
         try {
-            $root = $reader->object(JsonValue::decode($json), 'bundle');
+            $sent = JsonValue::decode($json);
         } catch (JsonException) {
             $reader->report('bundle', 'is not JSON, or is nested too deeply to read');
 
             return $bundle;
         }
 
+        $endless = self::endless($sent, 'bundle');
+        if ($endless !== null) {
+            $reader->report($endless, 'is a number too large to be written, so nothing is read');
+
+            return $bundle;
+        }
+
+        $root = $reader->object($sent, 'bundle');
         if ($root === null) {
             return $bundle;
         }
@@ -219,6 +227,27 @@ final class FactsBundle
     public function securityScheme(string $name): ?array
     {
         return $this->securitySchemes[$name] ?? null;
+    }
+
+    /** Where a value has a number such as `1e999`, which JSON can say and PHP reads as infinite, or null. */
+    private static function endless(mixed $value, string $at): ?string
+    {
+        if (is_float($value)) {
+            return is_finite($value) ? null : $at;
+        }
+
+        $isList = is_array($value) && array_is_list($value);
+        foreach (is_array($value) || $value instanceof stdClass ? (array) $value : [] as $member => $inner) {
+            // Most of a bundle is text, so a path is only spelled for what may have a number in it.
+            $found = is_float($inner) || is_array($inner) || $inner instanceof stdClass
+                ? self::endless($inner, $at.($isList ? "[{$member}]" : ".{$member}"))
+                : null;
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        return null;
     }
 
     /**

@@ -139,6 +139,9 @@ out, no type is read past their number, and nothing at all past the size:
 
 A whole document nests at most 128 deep, and one that nested deeper could not be written.
 
+A number too large for a 64-bit float, such as `1e999`, cannot be written either, so nothing is read of a bundle that
+has one.
+
 ### Rules
 
 - **Facts carry resolved values.** If an application renames `sort` to `order`, the adapter sends
