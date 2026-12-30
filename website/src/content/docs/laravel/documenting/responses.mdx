@@ -619,13 +619,29 @@ the inferred body, and `default` goes away. A helper that takes the status as a 
 
 ### Automatic `201 Created`
 
-Returning a resource wrapped directly around a freshly created model — `new InvoiceResource(Invoice::create(...))`,
-`InvoiceResource::make(Invoice::create(...))`, or the same around `Invoice::forceCreate(...)` — is
-documented as `201 Created` automatically, whether you return the resource or its `->response()`. This
-matches Laravel's own behavior: those factory methods set
-`wasRecentlyCreated`, so `ResourceResponse::calculateStatus()` answers `201`. Only that direct
-create-wrap is detected; create into a variable first, or use `#[Response]`, when you need the code to be
-explicit. An explicit `201` always wins.
+Laravel answers `201` when an action returns a resource, or a model, that the same request stored, and
+`200` when the model was there already. `201` is documented alone where the action plainly stores what it
+returns, on every path:
+
+```php
+return new InvoiceResource(Invoice::create($request->validated()));
+
+$invoice = $customer->invoices()->create($request->validated());
+
+return InvoiceResource::make($invoice->load('lines'));
+
+$invoice = new Invoice($request->validated());
+$invoice->save();
+
+return new InvoiceResource($invoice);
+```
+
+Both statuses are documented where the action stores a model of that class in any other way: with
+`firstOrCreate()` or `updateOrCreate()`, on only some paths, inside `DB::transaction()`, or in a helper or an
+action class it calls. The same goes for a model handed to a call that
+takes it by reference, and for a resource returned from a helper such as `$this->respond($invoice)`. An action that stores none is a `200`. Use
+[`#[IgnoreResponse]`](/laravel/reference/attributes/#ignoreresponse) to drop a status that can't happen, or
+[`#[Response]`](/laravel/reference/attributes/#response) to state one yourself. An explicit `201` always wins.
 
 ### A resource's own response
 
