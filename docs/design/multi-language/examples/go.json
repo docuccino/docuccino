@@ -110,7 +110,45 @@
             "kind": "scalar",
             "scalar": "string"
           },
-          "presence": "required"
+          "presence": "required",
+          "constraints": [
+            {
+              "is": "minLength",
+              "value": 5
+            },
+            {
+              "is": "note",
+              "note": "Says what is wrong, and not only that something is."
+            }
+          ],
+          "examples": [
+            "The invoice for May is missing"
+          ]
+        },
+        {
+          "name": "reference",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "optional",
+          "nullable": true,
+          "blankAsNull": true,
+          "constraints": [
+            {
+              "is": "maxLength",
+              "value": 40
+            }
+          ]
+        },
+        {
+          "name": "urgent",
+          "type": {
+            "kind": "scalar",
+            "scalar": "bool"
+          },
+          "presence": "optional",
+          "default": false
         },
         {
           "name": "tags",

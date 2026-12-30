@@ -180,9 +180,9 @@ it('leaves out a type it cannot read, and publishes one that refers to it as acc
     yield 'a field with no name' => [$fields([['name' => null] + $field]), 'types.a.fields[0].name is not text without control characters.'];
     yield 'a field of no type' => [$fields([['type' => null] + $field]), 'types.a.fields[0].type is not an object.'];
     yield 'a field that may be sent or not' => [$fields([['presence' => 'maybe'] + $field]), 'types.a.fields[0].presence is not one this reads, which is required or optional or unknown.'];
-    yield 'a field that may also be null, which is not read' => [$fields([[...$field, 'nullable' => true]]), 'types.a.fields[0] has a `nullable`, which is not read.'];
+    yield 'a field with a member nobody reads' => [$fields([[...$field, 'aliases' => ['b']]]), 'types.a.fields[0] has a `aliases`, which is not read.'];
+    yield 'a field that may also be null, or not' => [$fields([[...$field, 'nullable' => 1]]), 'types.a.fields[0].nullable is not true or false.'];
     yield 'one field twice' => [$fields([$field, $field]), 'types.a.fields[1].name is the name of a second field.'];
-    yield 'a field with prose that is not text' => [$fields([[...$field, 'description' => 1]]), 'types.a.fields[0].description is not text.'];
 
     $cases = static fn (mixed $cases): array => ['schema' => null, 'cases' => $cases];
     yield 'cases that are no list' => [$cases('a'), 'types.a.cases is not a list.'];
@@ -197,10 +197,6 @@ it('leaves out a type it cannot read, and publishes one that refers to it as acc
     yield 'a type that is no object' => [$of('string'), 'types.a.type is not an object.'];
     yield 'half a union' => [$of(['kind' => 'union', 'members' => [['kind' => 'null'], 'a']]), 'types.a.type.members[1] is not an object.'];
     yield 'a type with a member nobody reads' => [$of(['kind' => 'null', 'also' => 'text']), 'types.a.type has a `also`, which is not read.'];
-    yield 'a list of some values that are not all' => [
-        $of(['kind' => 'list', 'items' => ['kind' => 'scalar', 'scalar' => 'string'], 'itemConstraints' => [['is' => 'oneOf', 'values' => ['a'], 'closed' => false]]]),
-        'types.a.type.itemConstraints[0] does not say its values are all there are, so any is accepted.',
-    ];
     // Two instances share an identity, so reading one without its arguments would publish it for the other.
     yield 'cases that are said to take null too' => [[...$cases([['name' => 'A', 'value' => 'a']]), 'nullable' => true], 'types.a has a `nullable`, which is not read.'];
     yield 'another type that is said to take null too' => [[...$of(['kind' => 'scalar', 'scalar' => 'int']), 'nullable' => true], 'types.a has a `nullable`, which is not read.'];

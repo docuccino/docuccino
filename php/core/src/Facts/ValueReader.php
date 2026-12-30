@@ -48,6 +48,8 @@ final class ValueReader
 
     private int $unlisted = 0;
 
+    private int $harmless = 0;
+
     /**
      * What was left out and where, each safe to print.
      *
@@ -56,6 +58,29 @@ final class ValueReader
     public function problems(): array
     {
         return $this->unlisted === 0 ? $this->problems : [...$this->problems, "bundle has {$this->unlisted} more problems, which are not listed."];
+    }
+
+    /** How many of the problems there are may mean that something takes more than was read of it. */
+    public function losses(): int
+    {
+        return count($this->problems) + $this->unlisted - $this->harmless;
+    }
+
+    /**
+     * What `$read` answers, where whatever it cannot read only means that less is said.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $read
+     * @return T
+     */
+    public function sayingLess(callable $read): mixed
+    {
+        $losses = $this->losses();
+        $answer = $read();
+        $this->harmless += $this->losses() - $losses;
+
+        return $answer;
     }
 
     /**
