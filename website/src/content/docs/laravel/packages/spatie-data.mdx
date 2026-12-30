@@ -590,8 +590,8 @@ public function toDTO(): TeamData
 }
 ```
 
-`from($team)` reads each property from the column its input name gives it — `#[MapInputName]`, the
-global strategy, the class's mapper — snake-cased as Eloquent reads attributes. A constructor argument
+`from($team)` reads each property from the column its input name gives it —
+`#[MapInputName]`, the class's mapper, the global strategy — snake-cased as Eloquent reads attributes. A constructor argument
 lands in the promoted property of its name, and an array key in the property whose input name it is.
 The link then points at the member the property is sent as: `#[MapOutputName]`, inside the class's
 envelope, so `"team": "$response.body#/data/slug"` under `data.wrap`.
@@ -750,9 +750,10 @@ JSON your app actually produces and accepts:
 | `allowedRequest*()` | Surfaces the `include`/`exclude`/`only`/`except` query parameters. |
 | `#[SchemaName]` / `#[SchemaId]` | Names the component / pins its diff identity. |
 
-Name mapping resolves in Spatie's own order: a map on the property, then the global strategy, then a
-mapper on the class. So with a global `SnakeCaseMapper`, a `#[MapName(CamelCaseMapper::class)]` on the
-class changes nothing. On a property or a class, a directional `#[MapInputName]`/`#[MapOutputName]` beats
+Name mapping resolves in the order of the laravel-data release you have installed. From 4.24 that is a
+map on the property, then one on the class, then the global strategy. Up to 4.23 the global strategy came
+before the class, so under a global `SnakeCaseMapper` a `#[MapName(CamelCaseMapper::class)]` on the class
+changes nothing. On a property or a class, a directional `#[MapInputName]`/`#[MapOutputName]` beats
 a symmetric `#[MapName]`.
 
 Whatever a property declares travels with it to the mapped key, per direction. A class mapped

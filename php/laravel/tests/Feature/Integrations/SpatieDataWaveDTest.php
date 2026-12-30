@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Composer\InstalledVersions;
 use Docuccino\Core\Extensions\BuiltIn\DefaultTypeMappers;
 use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Extensions\Schema\SchemaConverter;
@@ -311,44 +312,58 @@ it('applies distinct input and output global strategies independently', function
 });
 
 /*
- * Each name is stated here and asked of laravel-data as well, so the expectation is what the server reads
- * and sends: a property's own map, then the application's strategy, then the class's mapper.
+ * The names laravel-data gives, per property and global strategy: a property's own map, then its class's,
+ * then the application's strategy. Where a release before 4.24 differs, its names follow: it put the
+ * strategy before the class and ignored a literal there.
  */
-it('names a property as laravel-data does where the property, the application and the class each map it', function (string $fqcn, string $property, ?string $globalInput, ?string $globalOutput, string $input, string $output): void {
+dataset('names laravel-data gives', [
+    'the class alone' => [CamelCasedData::class, 'fleet_number', null, null, ['fleetNumber', 'fleetNumber']],
+    'the class and a global strategy' => [CamelCasedData::class, 'fleet_number', SnakeCaseMapper::class, StudlyCaseMapper::class, ['fleetNumber', 'fleetNumber'], ['fleet_number', 'FleetNumber']],
+    'a global strategy on the way out only' => [CamelCasedData::class, 'fleet_number', null, SnakeCaseMapper::class, ['fleetNumber', 'fleetNumber'], ['fleetNumber', 'fleet_number']],
+    'a global strategy on the way in only' => [CamelCasedData::class, 'fleet_number', SnakeCaseMapper::class, null, ['fleetNumber', 'fleetNumber'], ['fleet_number', 'fleetNumber']],
+    'a global strategy alone' => [PlainCasedData::class, 'displayName', SnakeCaseMapper::class, StudlyCaseMapper::class, ['display_name', 'DisplayName']],
+    'a property map over both' => [CamelCasedData::class, 'own_ref', StudlyCaseMapper::class, StudlyCaseMapper::class, ['ref', 'ref']],
+    'a property map one way, the class the other' => [CamelCasedData::class, 'display_name', null, null, ['displayName', 'label']],
+    'a property map one way, the class and a global strategy the other' => [CamelCasedData::class, 'display_name', StudlyCaseMapper::class, StudlyCaseMapper::class, ['displayName', 'label'], ['DisplayName', 'label']],
+    // A map for one direction beats a map for both, whichever is written first, on a property as on a class.
+    'a property map for both ways and one for each' => [DirectionallyMappedData::class, 'fleet_number', null, null, ['in', 'out']],
+    'a class map for both ways and one for each' => [DirectionallyMappedData::class, 'display_name', null, null, ['displayName', 'DisplayName']],
+    'laravel-data\'s mapper written as an object' => [DirectionallyMappedData::class, 'ownRef', null, null, ['own_ref', 'own_ref']],
+    'a literal on the class' => [LiteralNamedData::class, 'fleet_number', null, null, ['everything', 'everything'], ['fleet_number', 'fleet_number']],
+    'a literal on the class and a global strategy' => [LiteralNamedData::class, 'fleet_number', StudlyCaseMapper::class, null, ['everything', 'everything'], ['FleetNumber', 'fleet_number']],
+]);
+
+it('names a property as the installed laravel-data does', function (string $fqcn, string $property, ?string $globalInput, ?string $globalOutput, array $names, ?array $before424 = null): void {
     bootLaravelData(null);
     config()->set('data.name_mapping_strategy', ['input' => $globalInput, 'output' => $globalOutput]);
     app()->forgetInstance(DataConfig::class);
+    $expected = version_compare((string) InstalledVersions::getVersion('spatie/laravel-data'), '4.24', '>=') ? $names : $before424 ?? $names;
 
     $theirs = app(DataConfig::class)->getDataClass($fqcn)->properties[$property];
-    expect([$theirs->inputMappedName ?? $property, $theirs->outputMappedName ?? $property])->toBe([$input, $output]);
+    expect([$theirs->inputMappedName ?? $property, $theirs->outputMappedName ?? $property])->toBe($expected);
 
     $reflector = app(DataClassReflector::class);
-    expect([$reflector->inputName($fqcn, $property), $reflector->outputName($fqcn, $property)])->toBe([$input, $output]);
-})->with([
-    'the class alone' => [CamelCasedData::class, 'fleet_number', null, null, 'fleetNumber', 'fleetNumber'],
-    'a global strategy over the class' => [CamelCasedData::class, 'fleet_number', SnakeCaseMapper::class, StudlyCaseMapper::class, 'fleet_number', 'FleetNumber'],
-    'a global strategy on the way out only' => [CamelCasedData::class, 'fleet_number', null, SnakeCaseMapper::class, 'fleetNumber', 'fleet_number'],
-    'a global strategy on the way in only' => [CamelCasedData::class, 'fleet_number', SnakeCaseMapper::class, null, 'fleet_number', 'fleetNumber'],
-    'a property map over both' => [CamelCasedData::class, 'own_ref', StudlyCaseMapper::class, StudlyCaseMapper::class, 'ref', 'ref'],
-    'a property map one way, the class the other' => [CamelCasedData::class, 'display_name', null, null, 'displayName', 'label'],
-    'a property map one way, a global strategy the other' => [CamelCasedData::class, 'display_name', StudlyCaseMapper::class, StudlyCaseMapper::class, 'DisplayName', 'label'],
-    // A map for one direction beats a map for both, whichever is written first, on a property as on a class.
-    'a property map for both ways and one for each' => [DirectionallyMappedData::class, 'fleet_number', null, null, 'in', 'out'],
-    'a class map for both ways and one for each' => [DirectionallyMappedData::class, 'display_name', null, null, 'displayName', 'DisplayName'],
-    'laravel-data\'s mapper written as an object' => [DirectionallyMappedData::class, 'ownRef', null, null, 'own_ref', 'own_ref'],
-    'a literal on the class, which names nothing' => [LiteralNamedData::class, 'fleet_number', null, null, 'fleet_number', 'fleet_number'],
-]);
+    expect([$reflector->inputName($fqcn, $property), $reflector->outputName($fqcn, $property)])->toBe($expected);
+})->with('names laravel-data gives');
+
+it('names a property in the order of either release, whichever is installed', function (string $fqcn, string $property, ?string $globalInput, ?string $globalOutput, array $names, ?array $before424 = null): void {
+    foreach ([[true, $names], [false, $before424 ?? $names]] as [$classMapFirst, $expected]) {
+        $reflector = new DataClassReflector($globalInput, $globalOutput, $classMapFirst);
+        expect([$reflector->inputName($fqcn, $property), $reflector->outputName($fqcn, $property)])->toBe($expected);
+    }
+})->with('names laravel-data gives');
 
 /*
  * The diagnostic is owed exactly where the published name is not the one laravel-data uses, so each row is
  * asked of laravel-data as well.
  */
-it('reports a mapper exactly where the name it gives is not the one published', function (string $fqcn, string $property, ?string $global, bool $input, ?string $reported): void {
+it('reports a mapper exactly where the name it gives is not the one published', function (string $fqcn, string $property, ?string $global, bool $input, ?string $reported, ?string $before424 = null): void {
     bootLaravelData(null);
     config()->set('data.name_mapping_strategy', ['input' => $global, 'output' => $global]);
     app()->forgetInstance(DataConfig::class);
 
     $theirs = app(DataConfig::class)->getDataClass($fqcn)->properties[$property];
+    $reported = version_compare((string) InstalledVersions::getVersion('spatie/laravel-data'), '4.24', '>=') ? $reported : $before424 ?? $reported;
     $sent = ($input ? $theirs->inputMappedName : $theirs->outputMappedName) ?? $property;
     $reflector = app(DataClassReflector::class);
     $published = $input ? $reflector->inputName($fqcn, $property) : $reflector->outputName($fqcn, $property);
@@ -359,8 +374,9 @@ it('reports a mapper exactly where the name it gives is not the one published', 
     'a literal that is also a class name' => [DirectionallyMappedData::class, 'opened_at', null, true, null],
     'a literal on the class' => [LiteralNamedData::class, 'fleet_number', null, true, null],
     'the application\'s mapper on the class' => [CustomMappedData::class, 'displayName', null, true, ReversedNameMapper::class],
-    'the application\'s mapper on the class, unused under a global strategy' => [CustomMappedData::class, 'displayName', SnakeCaseMapper::class, true, null],
-    'the application\'s mapper as the global strategy' => [LiteralNamedData::class, 'fleet_number', ReversedNameMapper::class, false, ReversedNameMapper::class],
+    'the application\'s mapper as the global strategy' => [PlainCasedData::class, 'displayName', ReversedNameMapper::class, false, ReversedNameMapper::class],
+    // Which of the two names it depends on the release.
+    'the application\'s mapper as the global strategy, and laravel-data\'s on the class' => [CamelCasedData::class, 'fleet_number', ReversedNameMapper::class, true, null, ReversedNameMapper::class],
     'the application\'s mapper as an object, on the way in' => [DirectionallyMappedData::class, 'closed_at', null, true, ReversedNameMapper::class],
     'and on the way out, where another map names it' => [DirectionallyMappedData::class, 'closed_at', null, false, null],
 ]);

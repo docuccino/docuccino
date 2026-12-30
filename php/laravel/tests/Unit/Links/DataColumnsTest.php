@@ -102,8 +102,8 @@ it('reads the names laravel-data reads and writes each property under', function
     'a mapped output name, by the constructor' => [FleetVanData::class, [DataConstruction::arguments([[Van::class, BodyColumns::PRIMARY_KEY], [Van::class, 'fleet_number'], [Van::class, 'plate']])], ['id' => [Van::class, 'id'], 'fleet_number' => [Van::class, 'fleet_number'], 'registration' => [Van::class, 'plate']]],
     // Camel-cased in, `fleetNumber` is snake-cased again by the model before it reads the attribute.
     'a model snake-casing the name it is asked for' => [CamelVanData::class, [DataConstruction::model(Van::class)], ['id' => [Van::class, 'id'], 'fleetNumber' => [Van::class, 'fleet_number']]],
-    // A global strategy decides a property's name before its class's map does.
-    'a global strategy over a class map' => [CamelVanData::class, [DataConstruction::model(Van::class)], ['id' => [Van::class, 'id'], 'fleet_number' => [Van::class, 'fleet_number']], 'Spatie\\LaravelData\\Mappers\\SnakeCaseMapper', 'Spatie\\LaravelData\\Mappers\\SnakeCaseMapper'],
+    // The names are the reflector's, so a global strategy reaches them in the same order.
+    'a class map over a global strategy' => [CamelVanData::class, [DataConstruction::model(Van::class)], ['id' => [Van::class, 'id'], 'fleetNumber' => [Van::class, 'fleet_number']], 'Spatie\\LaravelData\\Mappers\\SnakeCaseMapper', 'Spatie\\LaravelData\\Mappers\\SnakeCaseMapper'],
     // What an application's own mapper does is code this does not run; laravel-data's own reads the same handed over as an object.
     'a mapper the application wrote' => [OwnMapperVanData::class, [DataConstruction::model(Van::class)], ['id' => [Van::class, 'id']]],
     'a mapper handed over as an object' => [HandedMapperVanData::class, [DataConstruction::model(Van::class)], ['id' => [Van::class, 'id'], 'fleet_number' => [Van::class, 'fleet_number']]],

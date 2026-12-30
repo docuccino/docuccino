@@ -62,11 +62,13 @@ final class DataClassReflector
      * The global name-mapping strategy (`config('data.name_mapping_strategy.{input,output}')`) as
      * built-in mapper FQCNs, injected by the service provider so this class stays vendor-import-free.
      * A global mapper (commonly `SnakeCaseMapper`) renames every property key that carries no explicit
-     * map attribute — spatie's `NameMappersResolver` falls back to config only in that branch.
+     * map attribute, before or after a map on its class: laravel-data 4.24 put the class first
+     * (`$classMapFirst`).
      */
     public function __construct(
         private readonly ?string $globalInputMapper = null,
         private readonly ?string $globalOutputMapper = null,
+        private readonly bool $classMapFirst = true,
     ) {}
 
     /**
@@ -802,8 +804,8 @@ final class DataClassReflector
 
     /**
      * The name laravel-data gives a property in one direction, as `NameMappersResolver` and
-     * `DataPropertyFactory` resolve it: the property's own map, else the global strategy, else the class's
-     * map, where a literal is ignored. Null where the property is not there, or its mapper is one this
+     * `DataPropertyFactory` resolve it: the property's own map, else the class's, else the global strategy.
+     * Before 4.24 the global strategy came second, and a literal on the class was ignored. Null where the property is not there, or its mapper is one this
      * cannot read.
      */
     public function mappedName(string $fqcn, string $property, bool $input): ?string
@@ -842,18 +844,18 @@ final class DataClassReflector
             return ['map' => $map, 'name' => self::resolveMapped($map, $property, literal: true)];
         }
 
-        $global = $input ? $this->globalInputMapper : $this->globalOutputMapper;
-        if ($global !== null) {
-            return ['map' => $global, 'name' => self::mapWithMapper($global, $property)];
-        }
-
         $attributes = [];
         foreach (self::classChain($fqcn) as $class) {
             array_push($attributes, ...$class->getAttributes());
         }
         $map = self::mapValue($attributes, $input);
 
-        return ['map' => $map, 'name' => $map === null ? $property : self::resolveMapped($map, $property, literal: false)];
+        $global = $input ? $this->globalInputMapper : $this->globalOutputMapper;
+        if ($global !== null && ($map === null || ! $this->classMapFirst)) {
+            return ['map' => $global, 'name' => self::mapWithMapper($global, $property)];
+        }
+
+        return ['map' => $map, 'name' => $map === null ? $property : self::resolveMapped($map, $property, literal: $this->classMapFirst)];
     }
 
     /**
