@@ -297,10 +297,10 @@ security:
 
 | Key | Default | Effect |
 | --- | --- | --- |
-| `auth_middleware` | `'auth*'` | Wildcard (`*` stands for any run of characters; everything else, `\` included, is literal) matched against each route's middleware, in either spelling — the registered alias or the middleware's own class name; a match applies the `default` requirement and documents a `401`. Laravel's own authenticator documents its `401` without it. |
+| `auth_middleware` | `'auth*'` | Wildcard (`*` stands for any run of characters; everything else, `\` included, is literal) matched against each route's middleware, in either spelling — the registered alias or the middleware's own class name; a match applies the `default` requirement and documents a `401`. Laravel's own authenticator documents its `401` without it. It takes one wildcard: a list, a number or a switch is reported and read as `'auth*'`. Leave the value empty to match nothing. |
 | `schemes` | none | `components.securitySchemes` — full breadth: http bearer/basic, apiKey (header/query/cookie), oauth2 flow builders, OpenID Connect. |
-| `default` | none | The per-operation `security` requirement applied to auth-detected routes. |
-| `document` | none | A document-wide `security` requirement. |
+| `default` | none | The per-operation `security` requirement applied to auth-detected routes. One requirement may be written without its list: `{ bearer: [] }`, or `bearer`. |
+| `document` | none | A document-wide `security` requirement, written as `default` is. |
 
 Declaring any `schemes` here **defers** the auto-config security integrations (Sanctum, Passport)
 — explicit config wins. `#[Unauthenticated]` clears a route's requirement regardless.
