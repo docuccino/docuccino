@@ -25,6 +25,7 @@ use Docuccino\Core\Inference\StatusCodes;
 use Docuccino\Inference\PhpStan\Metadata\ClassMetadataFactory;
 use Docuccino\Inference\PhpStan\Runtime\RuntimeAdapter;
 use Docuccino\Inference\PhpStan\Support\ContentTypeHeader;
+use Docuccino\Inference\PhpStan\Support\EncodedData;
 use Docuccino\Inference\PhpStan\Support\FacadeCall;
 use Docuccino\Inference\PhpStan\Support\MadeResponseCall;
 use Docuccino\Inference\PhpStan\Support\OmissionSentinel;
@@ -878,7 +879,9 @@ final class ResponseShapeRefiner
         if (! in_array($class, self::JSON_FQCNS, true)) {
             [$payload, $contentType] = $this->plainBody($this->contentOf($args, 0, $scope), $contentType, $class);
         } elseif ($body !== null) {
-            $payload = $this->payloadOf($scope->getType($body));
+            // Laravel's fourth argument; Symfony's is a bool, which is no options.
+            $options = $args->at(3);
+            $payload = $this->payloadOf(EncodedData::of($scope->getType($body), $options === null ? null : $scope->getType($options)));
         }
         if ($body !== null) {
             [$provenance, $statusTexts] = $this->bodyProvenance($body, $scope, $paramNames);
@@ -1096,10 +1099,22 @@ final class ResponseShapeRefiner
             [$payload, $contentType] = $this->plainBody($type, $contentType, $root);
         } else {
             // A JSON response handed no data sends `{}`, which no `null` describes.
-            $payload = $type === null || $type->isNull()->yes() ? null : $this->payloadOf($type);
+            $payload = $type === null || $type->isNull()->yes() ? null : $this->payloadOf(EncodedData::of($type, $this->subclassOptions($class, $root, $args, $scope)));
         }
 
         return [$payload, ...($body === null ? [[], []] : $this->bodyProvenance($body, $scope, $paramNames)), $contentType];
+    }
+
+    /** The encoding options a derived response's constructors hand the framework's, fixed there or passed here. */
+    private function subclassOptions(string $class, string $root, ArgumentSlots $args, Scope $scope): ?Type
+    {
+        $landing = $this->subclassArguments->options($class, $root);
+        if ($landing !== null && isset($landing['expr'])) {
+            return $this->fileAnalyzer->scopeAtCall($landing['file'], $landing['call'])?->getType($landing['expr']);
+        }
+        $passed = $landing === null ? null : $args->at($landing['parameter']);
+
+        return $passed === null ? null : $scope->getType($passed);
     }
 
     /**
@@ -1462,7 +1477,7 @@ final class ResponseShapeRefiner
      * The body and status arguments of a `response()->json()`/`noContent()` call, made on the factory or through
      * a facade proxying it ({@see FacadeCall}), or null for any other call.
      *
-     * @return array{method: string, body: Node\Expr|null, status: Node\Expr|null, defaultStatus: int|null}|null
+     * @return array{method: string, body: Node\Expr|null, status: Node\Expr|null, defaultStatus: int|null, options: Node\Expr|null}|null
      */
     private function factoryArguments(Node\Expr\MethodCall|Node\Expr\StaticCall $call, Scope $scope): ?array
     {

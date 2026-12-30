@@ -1365,6 +1365,9 @@ commented out, and commenting a template out does not edit anybody's file.
 - `ResponseJsonReturnTypeExtension` on `Illuminate\Contracts\Routing\ResponseFactory::json`
   + `JsonResponse<TPayload>` stub → payload ConstantArrayType survives to return harvest
   (proven in Spike A).
+- Encoding options handed beside the data (`json($data, 200, [], JSON_FORCE_OBJECT)`, `new JsonResponse(…)`,
+  a subclass's parent) are read by `EncodedData`, for the extension and the refiner alike: every array in the
+  body is an object. What a class's object holds is not in sight there, so it stands as typed.
 - `ResponseFactoryFacadeReturnTypeExtension` on `Illuminate\Support\Facades\Facade`: a facade whose root
   is a response factory (`Response::json()`) is typed as the same call on that root. `FacadeCall` builds that
   call — the root `getFacadeRoot()` resolves in the booted app, as Larastan reads a facade, on a `TypeExpr`
