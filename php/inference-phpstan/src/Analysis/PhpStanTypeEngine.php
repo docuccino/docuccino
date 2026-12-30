@@ -920,6 +920,10 @@ final class PhpStanTypeEngine implements TypeEngine
                     continue;
                 }
             }
+            // Reading an arm is the slow part, so one the class cannot reach is not read.
+            if ($narrowTo !== null && ! $rebound && ! NarrowingGuard::satisfiedBy($guard, $narrowTo)) {
+                continue;
+            }
             $sites[] = $this->site($arm->body, $arm->body, $scope, $subject, $guard, $body, $probes, $every, $narrowTo, $rebound);
         }
 
