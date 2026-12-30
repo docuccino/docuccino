@@ -226,6 +226,11 @@ final class LaravelRouteResolver implements RouteResolver
      */
     private function gathered(Route $route): array
     {
+        // An empty answer may be what Laravel remembers of a throw the application caught before the build.
+        if ($route->computedMiddleware === []) {
+            $route->flushController();
+        }
+
         try {
             return [
                 self::strings($route->gatherMiddleware()),
