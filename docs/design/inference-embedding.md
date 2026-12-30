@@ -637,6 +637,11 @@ class as EXACT (`NarrowingGuard::satisfiedBy()` is an `is_a` of that class): `Co
 an interface. That is only sound because the host names the class the value really is — so a page built by a
 configured terminal, whose class is the application's, has its `with()` read whole.
 
+A `match` on the value's own class (`match ($e::class)`) compares it whole, so whether an arm for a SUBCLASS can
+answer turns on whether the class is exact. `CallableRef::$narrowsExactly` says it is, and such an arm is passed
+over. Without it, the default, the first such arm answers, because a subclass may be what was thrown. Both requests
+share one analysis where no arm names a subclass.
+
 An exception MAPPER (`$exceptions->map()`) is read with `CallableRef::$returnsExceptions`: the sites are
 harvested exactly as for a post-processor, and each one that does not hand the parameter back is also read
 into `ActionAnalysis::$throws` as the throw of what it builds — `ThrowAnalyzer::returned()` wraps the
@@ -988,10 +993,11 @@ document CARRIES, and `project_paths` bounds that on purpose; the declaring-call
 the error the document already carries SAYS, so its gate is the application's own source — the same scope
 every other status read uses, for the priming reason below. That is what lets a modular guard state its
 status as plainly as one in `app/`. Measured over one build of the fixture's throw corpus when it held 57
-(it holds 172 actions on three controllers now; every one added since depends only on files those already
+(it holds 189 actions on four controllers now; every one added since depends only on files those already
 did, but for the nine whose closures a helper runs, which add `app/Support/Attempts.php` and the helper
 files, the seventeen that read a reason enum, which add the enums and exception classes they read, the
-twenty-five on the assertion controller, which add it and the two exception classes it throws, and the four
+twenty-five on the assertion controller, which add it and the two exception classes it throws, the seventeen that
+tell an error's class apart, which add their own controller, and the four
 reading a framework parent, a transaction closure or a private guard, which add the exception class and the
 two services they read — none
 re-measured), the analysed-file count is 163 with the read and 163 without, so no recorded walk is discarded; the cost is two
@@ -1033,9 +1039,9 @@ redirect the framework makes (`stream()`, `back()`, `redirect()->to()`, `new Str
 off it. A factory call whose type carries the status as a bare int is refined for it
 (`outranksResolvedType()`), and the status's files — the enums the read went through, the class constants it
 names (`ConstantSource`) — are recorded wherever the response tier reads one. A case chosen at run time is
-folded over every case its type may be, and states a status only where they all agree — the throw side
-carries one status per exception, so cases mapping to two statuses are no status and the unread notice, as
-`abort($a ? 403 : 404)` is. The response tier holds to the same rule, so one read means one answer in both;
+folded over every case its type may be, and states a status only where they all agree: cases mapping to two
+statuses are no status and the unread notice. Codes written at the call are each an exception of its own, so
+`abort($a ? 403 : 404)` is two throws. The response tier holds to the same rules, so one read means one answer in both;
 its `default` for disagreeing cases is vague where `$ok ? 200 : 503` is two responses, but true. That holds
 for `$case->value` too, whose PHPStan type already holds every backing value: where the cases disagree
 (`CaseStatus::disagrees()`) that union is not read as the codes, so inside a helper the read on its
@@ -1136,9 +1142,9 @@ list and the read declines anyway — measured against Symfony's own `ConflictHt
 `__construct` has zero statements — while asking for it primes that file, grows the analysed set and
 discards every walk the replay layer had recorded. That argument is about PRIMING, so it reaches vendor and
 stops there: a primed root is already in the analysed set, its bodies intact, and reading one grows nothing.
-Measured over one build of the fixture app's throw corpus when it held 58 (it holds 172 throw actions now,
+Measured over one build of the fixture app's throw corpus when it held 58 (it holds 189 throw actions now,
 and every one added since depends only on files those already did, but for the nine helper rows, the
-seventeen reason-enum rows, the twenty-five assertion rows and the four framework-parent, closure and
+seventeen reason-enum rows, the twenty-five assertion rows, the seventeen class rows and the four framework-parent, closure and
 private-guard rows, not re-measured), the analysed-file count is the same whether the status reads are scoped to the
 application or to the descend paths — so nothing recorded is discarded — and the wider scope costs one extra live file walk, for an exception class nothing else opened. (The
 absolute counts this paragraph used to give were taken against a smaller corpus than the one above it, and
@@ -1269,12 +1275,20 @@ of the docs site rather than here, because the reader who needs them is the one 
 that published nothing.
 
 Result model: `ThrownException{exceptionFqcn, httpStatusHint: ?int, callChain: list<Frame>,
-confidence: certain|declared|likely, disposition: signal|assertion|internal|dropped}` —
+confidence: certain|declared|likely, disposition: signal|assertion|internal|dropped,
+isExactClass: bool = false}` —
 vendor-declared 500-class exceptions are demoted to `internal`, project-declared kept.
 **Exception identity = (fqcn, httpStatusHint)**: two aborts (403/404) are two responses;
 never dedupe by fqcn alone. Where one identity is met twice the disposition that publishes most wins
 before confidence does (`ThrowDisposition::rank()`): a class one site raises as an error and another as an
-assertion is an error, whichever the walk met first. Engine stops at "exceptions + status hints"; response bodies
+assertion is an error, whichever the walk met first. `isExactClass` says that what is thrown is the class itself:
+a `throw new X`, or an `abort()` at a status the code writes. A `@throws`, a value of a declared type, or a status
+that is unread or that only a docblock states (`@param 403 $code`) leaves it false, since a subclass may be
+thrown, and one inexact site makes the identity inexact. The adapter then documents both answers, a subclass's and
+the class's own, where a renderer tells them apart by `match ($e::class)`. The class's own only ADDS what was read,
+one status with one body: where its arm is a choice of two or has no body, the first answer stands alone. An `instanceof` arm, an `if` or a second
+callback for a subclass is not read that way yet: `$e instanceof NotFoundHttpException` before a default documents
+only the default of an inexact `HttpException`. Engine stops at "exceptions + status hints"; response bodies
 are the pipeline's ExceptionToResponse job. Known limitation (accepted): an incomplete
 `@throws` docblock suppresses descent, hiding deeper exceptions — the docblock is trusted about WHICH
 classes a call raises. It is not trusted about their statuses, which is a separate claim it never makes:

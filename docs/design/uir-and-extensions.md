@@ -1509,6 +1509,8 @@ interface TypeSchemaConverter extends SchemaContext {
 interface ValidationRulesToSchema { /* rules aren't types; per-rule transformer sub-extensions incl. cross-field */ }
 
 interface ExceptionToResponse {
+    // ThrownException::$isExactClass (default false): the class itself is thrown, never a subclass. Hand it on as
+    // CallableRef::$narrowsExactly (default false) to pass over a `match ($e::class)` arm for a subclass.
     public function supports(DType $exceptionType, RouteContext $ctx): bool;
     public function toResponse(DType $exceptionType, RouteContext $ctx, ComponentRegistry $components): ResponseDraft;
 }

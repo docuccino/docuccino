@@ -609,6 +609,12 @@ change one, in the order to reach for them.
    }
    ```
 
+   `$e->isExactClass` says whether `$e->exceptionFqcn` is exactly what is thrown, as with `throw new X`. When it's
+   `false`, a subclass may be thrown instead, as with a `@throws` tag. If your mapper reads a renderer with
+   `$context->engine->analyzeCallable()`, pass it on as `narrowsExactly` on the `CallableRef`, so a
+   `match ($e::class)` arm for a subclass is skipped only when it can't match. Both default to `false`, so you can
+   leave them out.
+
 4. **Keep the body, rename the component.** An `OperationExtension` in the `Finalize` phase claims a
    name over whatever the built-in claimed. The claim is guarded like every other write, so
    [precedence](#every-write-carries-a-contribution) decides — and the tiers do not all claim at one

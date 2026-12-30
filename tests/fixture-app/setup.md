@@ -578,6 +578,11 @@ in the file being walked, and an array return is no type the trace follows:
   `WrittenModelBodyTest` also sends each of them.
 - `app/Exceptions/ArmScopedRenderer.php` — renderers whose `match` arms call what their own condition says the
   exception has: `match (true)` over `instanceof` tests, and `match` on its class.
+- `app/Http/Controllers/ThrownClassController.php` — the errors those renderers tell apart: `abort()`,
+  `abort_if()` and `abort_unless()` at a 404 and at a 403, statuses and classes only a request decides or a
+  docblock states
+  (with `app/Services/RefusalService.php`), the base classes thrown themselves, and a catch
+  for the 404 alone.
 - `app/Models/Product.php` — an idiomatic Eloquent model declaring NO public column properties
   (magic attributes) and documenting its columns the ide-helper way, via class-level
   `@property`/`@property-read` docblock tags (`id: int`, `sku: string`, `description: ?string`,
