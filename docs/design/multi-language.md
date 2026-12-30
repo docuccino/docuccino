@@ -97,12 +97,18 @@ and the three examples say the same.
 
 ### Literal types
 
-A type may arrive as a finished JSON Schema in `schema`. It is how PHP moves over one kind of type at a time, and
-a test counts what is left. A literal may leave out `identity`, because some shapes stand for no type.
+A type may arrive as a finished JSON Schema in `schema`. PHP sends one only where its `fields`, its `cases` or a
+`type` would not publish the same, such as a field with a limit or an example, and a test counts what is left. The
+`cases` of an enum are all there are. Their names are published as `representation.enums.naming` spells them, and
+those in a literal as they were sent. Any type may leave out `identity`, because some shapes stand for no type of the
+application.
 
 A `parameter` or a `body` fact may do the same, with a `schema` in place of its `type`. PHP sends one only where no
 `type` would publish the same schema, such as an object with properties. A test counts these too. A `$ref` in one, like
 a `ref`, names a key of `types`.
+
+The core reads only some of what a field may say: its `name`, `type`, `presence` and `description`. A type with a field
+that says more, such as `nullable` or `constraints`, is reported and left out until it does.
 
 ### Limits
 
@@ -113,7 +119,7 @@ out, no type is read past their number, and nothing at all past the size:
 |---|---|---|
 | Bytes of a bundle, asked before it is decoded | 16 MiB | 0.5 MB of types |
 | Types | 20,000 | 375 |
-| Nesting of a literal | 64 | 12 |
+| Nesting of the schema a type is published as | 64 | 12 |
 | Segments of a `namespace` | 32 | 10 |
 | Characters of a whole `namespace` | 512 | 78 |
 | Characters of a key, `identity`, `name`, `view`, `component` or segment | 512 | 78 |
