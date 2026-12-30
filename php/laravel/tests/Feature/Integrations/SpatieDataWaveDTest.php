@@ -18,14 +18,21 @@ use Docuccino\Laravel\Integrations\SpatieData\DataClassReflector;
 use Docuccino\Laravel\Integrations\SpatieData\DataSchema;
 use Docuccino\Laravel\Integrations\SpatieData\WrapResolver;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\AuthorData;
+use Docuccino\Laravel\Tests\Fixtures\SpatieData\CamelCasedData;
+use Docuccino\Laravel\Tests\Fixtures\SpatieData\CustomMappedData;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\HelperContextProblemData;
+use Docuccino\Laravel\Tests\Fixtures\SpatieData\LiteralNamedData;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\NestedTransformDisabledData;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\NestedUnwrappedData;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\OwnResponseProblemData;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\PlainCasedData;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\ProblemDocumentData;
+use Docuccino\Laravel\Tests\Fixtures\SpatieData\ReversedNameMapper;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\WrappedData;
 use Illuminate\Routing\Router;
+use Spatie\LaravelData\Mappers\SnakeCaseMapper;
+use Spatie\LaravelData\Mappers\StudlyCaseMapper;
+use Spatie\LaravelData\Support\DataConfig;
 use Workbench\App\Http\Controllers\FormController;
 
 /**
@@ -300,4 +307,36 @@ it('applies distinct input and output global strategies independently', function
 
     expect($reflector->inputName(PlainCasedData::class, 'displayName'))->toBe('display_name')
         ->and($reflector->outputName(PlainCasedData::class, 'displayName'))->toBe('DisplayName');
+});
+
+/*
+ * Each name is stated here and asked of laravel-data as well, so the expectation is what the server reads
+ * and sends: a property's own map, then the application's strategy, then the class's mapper.
+ */
+it('names a property as laravel-data does where the property, the application and the class each map it', function (string $fqcn, string $property, ?string $globalInput, ?string $globalOutput, string $input, string $output): void {
+    bootLaravelData(null);
+    config()->set('data.name_mapping_strategy', ['input' => $globalInput, 'output' => $globalOutput]);
+    app()->forgetInstance(DataConfig::class);
+
+    $theirs = app(DataConfig::class)->getDataClass($fqcn)->properties[$property];
+    expect([$theirs->inputMappedName ?? $property, $theirs->outputMappedName ?? $property])->toBe([$input, $output]);
+
+    $reflector = app(DataClassReflector::class);
+    expect([$reflector->inputName($fqcn, $property), $reflector->outputName($fqcn, $property)])->toBe([$input, $output]);
+})->with([
+    'the class alone' => [CamelCasedData::class, 'fleet_number', null, null, 'fleetNumber', 'fleetNumber'],
+    'a global strategy over the class' => [CamelCasedData::class, 'fleet_number', SnakeCaseMapper::class, StudlyCaseMapper::class, 'fleet_number', 'FleetNumber'],
+    'a global strategy on the way out only' => [CamelCasedData::class, 'fleet_number', null, SnakeCaseMapper::class, 'fleetNumber', 'fleet_number'],
+    'a global strategy on the way in only' => [CamelCasedData::class, 'fleet_number', SnakeCaseMapper::class, null, 'fleet_number', 'fleetNumber'],
+    'a property map over both' => [CamelCasedData::class, 'own_ref', StudlyCaseMapper::class, StudlyCaseMapper::class, 'ref', 'ref'],
+    'a property map one way, the class the other' => [CamelCasedData::class, 'display_name', null, null, 'displayName', 'label'],
+    'a property map one way, a global strategy the other' => [CamelCasedData::class, 'display_name', StudlyCaseMapper::class, StudlyCaseMapper::class, 'DisplayName', 'label'],
+    'a literal on the class, which names nothing' => [LiteralNamedData::class, 'fleet_number', null, null, 'fleet_number', 'fleet_number'],
+]);
+
+it('says nothing about a class mapper the global strategies leave unused', function (): void {
+    $snake = SnakeCaseMapper::class;
+
+    expect((new DataClassReflector($snake, $snake))->unrecognisedMappers(CustomMappedData::class))->toBe([])
+        ->and((new DataClassReflector(null, $snake))->unrecognisedMappers(CustomMappedData::class))->toBe([ReversedNameMapper::class]);
 });

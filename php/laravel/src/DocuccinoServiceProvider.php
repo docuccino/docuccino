@@ -505,8 +505,6 @@ final class DocuccinoServiceProvider extends PackageServiceProvider
             return new DataColumns(
                 reflector: $app->make(DataClassReflector::class),
                 wrap: new WrapResolver(self::stringConfig('data.wrap')),
-                globalInputMapper: self::stringConfig('data.name_mapping_strategy.input'),
-                globalOutputMapper: self::stringConfig('data.name_mapping_strategy.output'),
                 normalizers: SpatieDataDigestContributor::normalizers(config('data.normalizers')),
                 castTypes: array_keys(self::dataClassMap('data.casts', [])),
                 transformerTypes: array_keys(self::dataClassMap('data.transformers', [])),
