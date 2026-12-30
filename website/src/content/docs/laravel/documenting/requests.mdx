@@ -1115,6 +1115,9 @@ runs, so it's required on every request.
 | `exclude` | Optional, and unconstrained: none of the rules after it ever run. |
 | `exclude_with:field`, `Rule::excludeIf(…)`, `Rule::excludeUnless(…)`, or two exclude rules | Optional, with no note: no single "Required when" sentence says exactly when Laravel requires it. |
 
+"Ignored when" is left out where a rule ahead of the `exclude_if` could still refuse the value, as
+`string` does in `string|exclude_if:method,card|required`.
+
 A `present` after an exclude rule leaves the field optional with no note, since `present` accepts an
 empty value that "required" would rule out. A `prohibited` after `exclude_if` / `exclude_unless`
 becomes the matching `prohibited_unless` / `prohibited_if`; after any other exclude rule it's dropped.

@@ -66,21 +66,33 @@ it('accepts every body the server accepts, and refuses the ones a rule ahead of 
     'no channel, present ahead of its exclude rule' => [['payment' => ['method' => 'card', 'card_number' => '4242'], 'reference' => 'r-1', 'gift_wrap' => true], false],
 ]);
 
-it('says a field is ignored exactly where Laravel drops it from the validated body', function (): void {
-    // Stated by Laravel: with the card method a sent note is not refused, and not in what the controller gets.
-    $rules = ['method' => 'required', 'note' => 'exclude_if:method,card|required|string'];
-    $validated = static fn (array $body): array => Validator::make($body, $rules)->validate();
+it('says a field is ignored exactly where Laravel drops it unread', function (string $rules, array $body, bool $ignored): void {
+    // Stated by Laravel: with the card method the body is accepted and the note is not in what the
+    // controller gets, or a rule ahead of the exclude rule refuses it.
+    $validator = Validator::make(['method' => 'card', ...$body], ['method' => 'required', 'note' => $rules]);
+    expect($validator->passes() && $validator->validated() === ['method' => 'card'])->toBe($ignored);
 
-    expect($validated(['method' => 'card', 'note' => 5]))->toBe(['method' => 'card'])
-        ->and($validated(['method' => 'transfer', 'note' => 'x']))->toBe(['method' => 'transfer', 'note' => 'x']);
+    $noted = ruleSetNormalizer()->normalize(new RuleSet(['note' => RuleParsing::tokens($rules)]))->fields['note'];
+    $notes = array_values(array_filter(array_map(static fn (ValidationRule $rule): ?string => $rule->note, $noted)));
 
-    $noted = static fn (string $rules): array => ruleSetNormalizer()->normalize(new RuleSet(['note' => RuleParsing::tokens($rules)]))->fields['note'];
-    $notes = static fn (string $rules): array => array_values(array_filter(array_map(static fn (ValidationRule $rule): ?string => $rule->note, $noted($rules))));
+    expect($notes)->toBe($ignored ? ['Ignored when method is card.'] : []);
+})->with([
+    'the exclude rule first' => ['exclude_if:method,card|required|string', ['note' => 5], true],
+    'sometimes ahead of it' => ['sometimes|exclude_if:method,card|required|string', ['note' => 5], true],
+    'nullable ahead of it' => ['nullable|exclude_if:method,card|required|string', ['note' => 5], true],
+    'bail ahead of it' => ['bail|exclude_if:method,card|required|string', ['note' => 5], true],
+    'a type ahead of it' => ['string|exclude_if:method,card|required', ['note' => 5], false],
+    'a type and nullable ahead of it' => ['integer|nullable|exclude_if:method,card|required', ['note' => 'x'], false],
+    'a conditional required ahead of it' => ['required_with:method|exclude_if:method,card|required', [], false],
+    'required ahead of it' => ['required|exclude_if:method,card|string', [], false],
+    'no exclude rule' => ['required_unless:method,card|string', ['note' => 5], false],
+]);
 
-    expect($notes('exclude_if:method,card,cash|required|string'))->toBe(['Ignored when method is card or cash.'])
-        // A `required_unless` written by hand excludes nothing, and a `required` ahead of the exclude rule always runs.
-        ->and($notes('required_unless:method,card|string'))->toBe([])
-        ->and($notes('required|exclude_if:method,card|string'))->toBe([]);
+it('lists every value a field is ignored for', function (): void {
+    $noted = ruleSetNormalizer()->normalize(new RuleSet(['note' => RuleParsing::tokens('exclude_if:method,card,cash|required')]))->fields['note'];
+
+    expect(array_column(array_filter($noted, static fn (ValidationRule $rule): bool => $rule->name === 'required_unless'), 'note'))
+        ->toBe(['Ignored when method is card or cash.']);
 });
 
 it('accepts any value in a field the tag excludes, as the server ignores it unread', function () use ($engine, $routes): void {
