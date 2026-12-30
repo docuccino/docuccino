@@ -92,7 +92,14 @@ Two things an adapter knows have no place here yet: the application's own URL, w
 | `security` | Which schemes satisfy the operation |
 | `authorization` | What a caller must have been granted beyond that: permissions, roles or token abilities |
 | `native` | "I saw this and could not translate it" (§6) |
-| `openapi` | A literal OpenAPI fragment, for anything no fact covers |
+| `openapi` | A literal OpenAPI fragment, for anything no fact covers. **Not read yet**, see below |
+
+**The `openapi` fact is not read yet.** Its shape is in the schema, but the core reports one and publishes nothing from
+it, because no adapter needs to send one so far. Nor does the PHP adapter send what an extension wrote straight onto an
+operation instead of stating a fact. It reports it: one `facts.direct-write` warning for each such operation, in the
+bundle's own diagnostics, naming the parts that are in the document and not in the bundle ("response 403", "header
+parameter X-Tenant", "x-internal-owner"). It knows them by replaying the operation's facts and comparing the two, so a
+build that writes no bundle does nothing for it.
 
 Pagination has no fact, see §5. Nor has a Query Builder: a sort, an include or a filter is a `parameter`, because once an
 adapter has read its package's configuration there is nothing left to say of one that a `parameter` does not. We
@@ -252,7 +259,7 @@ An operation the bundle does not have is left out too, as is a route that fails 
 | A changed default in one language's port | That adapter |
 | A feature one port lacks, such as `trashed` filters in the Rust Query Builder | Nothing. That adapter never sends it |
 | A new kind of filter | That adapter |
-| A new query syntax | That adapter sends `openapi`, and we consider a new fact |
+| A new query syntax | That adapter sends `openapi`, once the core reads it, and we consider a new fact |
 
 ## 5. Identity
 
