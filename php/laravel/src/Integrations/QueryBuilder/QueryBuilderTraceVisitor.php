@@ -340,6 +340,15 @@ final class QueryBuilderTraceVisitor implements FollowsReturnType, TraceVisitor
     private function harvest(Node\Expr\MethodCall $node, TypeScope $scope, string $bucket, string $defaultKind, string $method): void
     {
         foreach ($node->getArgs() as $arg) {
+            // Every entry a condition may add is one a request may name, while a default is only ever one of them.
+            if ($bucket !== 'defaultSorts') {
+                foreach (WrittenEntries::of($arg) as [$entry, $item]) {
+                    $this->collect($entry, $item, $bucket, $defaultKind, $method, $scope);
+                }
+
+                continue;
+            }
+
             $value = $arg->value;
             if ($value instanceof Node\Expr\Array_) {
                 foreach ($value->items as $item) {

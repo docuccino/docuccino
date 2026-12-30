@@ -943,6 +943,23 @@ Spatie renamed that last key in v7 — it was `disable_invalid_includes_query_ex
 v6. Docuccino reads whichever spelling the installed version reads, so a published config file left
 un-renamed by an upgrade documents the `400` the server will still throw.
 
+### Entries only some callers get
+
+An entry behind a condition is documented like any other. Whoever may send it needs to know it exists,
+and an enum without it would call their request invalid:
+
+```php
+QueryBuilder::for(Invoice::class)
+    ->allowedFilters(...array_filter([
+        AllowedFilter::exact('status'),
+        $user->isStaff() ? AllowedFilter::exact('customer') : null, // → filter[customer]
+    ]))
+    ->allowedSorts(array_merge(['issued_at'], $user->isStaff() ? ['margin'] : []));
+```
+
+Docuccino reads both sides of a `? :`, and through `array_filter()`, `array_values()`, `array_merge()` and
+spreads. Say who may use the entry in a comment above it.
+
 ## Query objects (allow-lists in a separate class)
 
 You don't have to build the `QueryBuilder` chain in the controller. A common pattern keeps the
