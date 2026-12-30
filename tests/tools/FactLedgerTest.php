@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Extensions\Contracts\OperationExtension;
+use PhpParser\Node\Stmt\Class_;
+use PhpParser\NodeFinder;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
+use PhpParser\ParserFactory;
 
 /*
  * An operation is to be built from facts alone (docs/design/multi-language.md §4), and most built-in
@@ -16,24 +21,10 @@ function extensionsWritingWithoutFacts(): array
 {
     return [
         'Docuccino\Core\Extensions\BuiltIn\AttributeExamplesExtension',
-        'Docuccino\Laravel\Extensions\AttributeResponsesExtension',
-        'Docuccino\Laravel\Extensions\DeclaredErrorComponentsExtension',
-        'Docuccino\Laravel\Extensions\ErrorResponsesExtension',
         'Docuccino\Laravel\Extensions\IgnoredParametersExtension',
-        'Docuccino\Laravel\Extensions\ImplicitResponsesExtension',
-        'Docuccino\Laravel\Extensions\InferredResponsesExtension',
-        'Docuccino\Laravel\Extensions\RecordedExamplesExtension',
         'Docuccino\Laravel\Extensions\RouteServersExtension',
-        'Docuccino\Laravel\Integrations\ApiResources\CreatedResourceResponsesExtension',
-        'Docuccino\Laravel\Integrations\ApiResources\PaginatedResourceResponsesExtension',
-        'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateResponsesExtension',
-        'Docuccino\Laravel\Integrations\LaravelActions\ActionAuthorizeResponsesExtension',
-        'Docuccino\Laravel\Integrations\LaravelActions\ActionHtmlResponseExtension',
-        'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParametersExtension',
         'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderUntypedFilterExtension',
-        'Docuccino\Laravel\Integrations\RateLimit\RateLimitResponsesExtension',
         'Docuccino\Laravel\Integrations\Support\PageSizeDefaultExtension',
-        'Docuccino\Laravel\Links\ResponseLinkFacts',
     ];
 }
 
@@ -43,29 +34,68 @@ function extensionsWritingWithoutFacts(): array
  */
 function draftQuestions(): array
 {
-    return ['declarevalidatesinput', 'hasmember', 'hasparameter', 'hasresponse', 'parameterkeys', 'responsestatuses', 'producerfor', 'producersfor', 'resolvedfield', 'validatesinput'];
+    return ['declarevalidatesinput', 'hasmember', 'hasparameter', 'hasresponse', 'parameterkeys', 'responseat', 'responsestatuses', 'producerfor', 'producersfor', 'resolvedfield', 'validatesinput'];
 }
 
-it('lists every built-in extension that writes to the draft without a fact', function (): void {
-    $root = dirname(__DIR__, 2);
+/**
+ * What takes part of a draft away along with every fact about it, or settles one as a fact, so it leaves nothing
+ * that is written and not stated. StatedFactsTest holds the draft to that.
+ */
+function draftRetractions(): array
+{
+    return ['removeresponse', 'supersedestatusrange', 'supersedeunreadstatus'];
+}
+
+/**
+ * The methods of another class an extension may hand its draft to, since all they do with it is state facts.
+ *
+ * @return list<string>
+ */
+function draftHelpers(): array
+{
+    return [
+        'Docuccino\Core\Extensions\Validation\ResponseDraftApplier::apply',
+        'Docuccino\Laravel\Extensions\InferredResponsesExtension::document',
+        'Docuccino\Laravel\Integrations\Support\PaginatedResponseBody::wrap',
+        'Docuccino\Laravel\Support\IgnoredStatuses::sweep',
+    ];
+}
+
+/** @return list<string> */
+function everySource(): array
+{
     $sources = [];
     foreach (['core', 'laravel', 'inference-phpstan', 'attributes'] as $package) {
-        foreach (phpSourcesIn($root.'/php/'.$package.'/src') as $file) {
+        foreach (phpSourcesIn(dirname(__DIR__, 2).'/php/'.$package.'/src') as $file) {
             $sources[] = (string) file_get_contents($file);
         }
     }
 
-    $extensions = draftUses($sources, OperationExtension::class, OperationDraft::class, draftQuestions());
+    return $sources;
+}
+
+it('lists every built-in extension that writes to the draft without a fact', function (): void {
+    $extensions = draftUses(everySource(), OperationExtension::class, OperationDraft::class, [...draftQuestions(), ...draftRetractions()], draftHelpers());
     $writing = array_keys(array_filter($extensions, static fn (array $does): bool => $does['writes']));
     $stating = array_keys(array_filter($extensions, static fn (array $does): bool => $does['states']));
 
     expect($writing)->toBe(extensionsWritingWithoutFacts())
         // Lower this with each one that goes. It never rises.
-        ->and(count($writing))->toBeLessThanOrEqual(19)
+        ->and(count($writing))->toBeLessThanOrEqual(5)
         // A scan that stopped seeing either sort would pass the first line for an empty list.
         ->and(count($extensions))->toBeGreaterThan(30)
         ->and($stating)->toContain('Docuccino\Laravel\Extensions\SecurityExtension', 'Docuccino\Laravel\Extensions\PathParametersExtension', 'Docuccino\Laravel\Extensions\AttributeParametersExtension', 'Docuccino\Laravel\Extensions\RequestHeadersExtension', 'Docuccino\Laravel\Integrations\ApiResources\PaginatedResourceParametersExtension', 'Docuccino\Core\Extensions\BuiltIn\AttributeOverridesExtension', 'Docuccino\Laravel\Extensions\SignedRouteParametersExtension', 'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension', 'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParametersExtension', 'Docuccino\Laravel\Extensions\AttributeRequestBodyExtension', 'Docuccino\Laravel\Integrations\FormRequest\CopiedInputParameters', 'Docuccino\Laravel\Integrations\FormRequest\ValidationRequestExtension', 'Docuccino\Laravel\Integrations\LaravelActions\ActionValidationExtension', 'Docuccino\Laravel\Integrations\SpatieData\DataRequestExtension');
 });
+
+it('hands a draft only to a helper that states facts', function (string $helper): void {
+    [$class, $method] = explode('::', $helper);
+    $source = (string) file_get_contents((string) (new ReflectionMethod($class, $method))->getFileName());
+    $statements = (new NodeTraverser(new NameResolver))->traverse((new ParserFactory)->createForHostVersion()->parse($source) ?? []);
+    $declared = (new NodeFinder)->findFirstInstanceOf($statements, Class_::class);
+
+    expect($declared)->not->toBeNull()
+        ->and(draftUsesOf($declared, OperationDraft::class, [...draftQuestions(), ...draftRetractions()], draftHelpers())['writes'])->toBeFalse();
+})->with(draftHelpers(...));
 
 it('asks the draft only questions it has, none of which writes', function (): void {
     $methods = array_map(static fn (ReflectionMethod $method): string => strtolower($method->getName()), (new ReflectionClass(OperationDraft::class))->getMethods());
@@ -84,10 +114,11 @@ it('asks the draft only questions it has, none of which writes', function (): vo
 it('tells stating a fact from writing', function (string $body, bool $states, bool $writes): void {
     $source = "<?php\nnamespace App;\nuse Docuccino\\Core\\Draft\\OperationDraft;\nuse Docuccino\\Core\\Extensions\\Contracts\\OperationExtension;\nfinal class Planted implements OperationExtension\n{\n    public function handle(OperationDraft \$operation, \$context): void\n    {\n        {$body}\n    }\n\n    private function own(OperationDraft \$draft): void\n    {\n        \$draft->hasResponse('200');\n    }\n\n    private function untyped(\$draft): void\n    {\n        \$draft->setSummary('a', null);\n    }\n}\n";
 
-    expect(draftUses([$source], OperationExtension::class, OperationDraft::class, draftQuestions()))->toBe(['App\\Planted' => ['states' => $states, 'writes' => $writes]]);
+    expect(draftUses([$source], OperationExtension::class, OperationDraft::class, draftQuestions(), ['App\\Helper::apply']))->toBe(['App\\Planted' => ['states' => $states, 'writes' => $writes]]);
 })->with([
     'nothing' => ['', false, false],
     'a fact' => ['$operation->state($context);', true, false],
+    'a response' => ['$operation->answer("200", fn ($response) => $response->setDescription("a", $context));', true, false],
     'a fact and a question' => ['if (! $operation->hasParameter("query", "a")) { $operation->state($context); }', true, false],
     'a fact from a helper of its own' => ['$this->own($operation); $operation->state($context);', true, false],
     'a write' => ['$operation->setSummary("a", $context);', false, true],
@@ -95,6 +126,9 @@ it('tells stating a fact from writing', function (string $body, bool $states, bo
     'a parameter, which asking for makes' => ['$operation->parameter("query", "a");', false, true],
     'a write from a closure' => ['array_map(fn ($a) => $operation->setSummary($a, $context), []);', false, true],
     'a draft handed to another class' => ['Other::write($operation);', false, true],
+    'a draft handed to a helper that only states' => ['\\App\\Helper::apply($operation);', true, false],
+    'a draft handed to another method of that helper' => ['\\App\\Helper::write($operation);', false, true],
+    'a draft handed to a method of that name elsewhere' => ['\\App\\Other::apply($operation);', false, true],
     'a draft handed to a helper it inherits' => ['$this->inherited($operation);', false, true],
     'a draft handed to a helper of its own that does not say it takes one' => ['$this->untyped($operation);', false, true],
     'a draft handed to a helper of its own by name' => ['$this->own(draft: $operation);', false, true],

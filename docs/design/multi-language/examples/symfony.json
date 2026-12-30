@@ -437,18 +437,22 @@
           }
         },
         {
-          "fact": "response.header",
+          "fact": "response",
           "affects": "response:201",
           "producer": "inference",
           "layer": "inference",
           "status": 201,
-          "name": "Location",
-          "type": {
-            "kind": "scalar",
-            "scalar": "string"
-          },
-          "presence": "required",
-          "description": "The URL of the new post."
+          "headers": [
+            {
+              "name": "Location",
+              "type": {
+                "kind": "scalar",
+                "scalar": "string"
+              },
+              "presence": "required",
+              "description": "The URL of the new post."
+            }
+          ]
         },
         {
           "fact": "error",

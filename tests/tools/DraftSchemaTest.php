@@ -51,7 +51,11 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
     $authorization = ['fact' => 'authorization', 'affects' => 'security', 'requires' => [$grant]];
     $parameter = ['fact' => 'parameter', 'affects' => 'query', 'name' => 'page', 'type' => $string, 'presence' => 'optional'];
     $body = ['fact' => 'body', 'affects' => 'body', 'type' => $string, 'mediaTypes' => ['application/json']];
-    $header = ['fact' => 'response.header', 'status' => 429, 'name' => 'Retry-After', 'type' => $string, 'presence' => 'required'];
+    $header = ['name' => 'Retry-After', 'type' => $string, 'presence' => 'required'];
+    $response = ['fact' => 'response', 'affects' => 'response:200', 'status' => 200, 'mediaType' => 'application/json', 'type' => $string];
+    $examples = ['fact' => 'response.examples', 'affects' => 'response:200', 'status' => 200, 'mediaType' => 'application/json'];
+    $settled = ['fact' => 'response.settled', 'affects' => 'response:302'];
+    $throttled = static fn (array $header): array => ['fact' => 'error', 'affects' => 'response:429', 'status' => 429, 'headers' => [$header]];
 
     return [
         'an operation, whole' => [[...$operation, 'summary' => 'Lists posts.', 'description' => "Newest\nfirst.", 'tags' => ['Posts'], 'deprecated' => true, 'internal' => false, 'requestDescription' => 'Send it whole.'], true],
@@ -107,6 +111,8 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
         'a body that may be left out' => [[...$body, 'presence' => 'optional'], true],
         'a body that says it is about something else' => [[...$body, 'affects' => 'query'], false],
         'a body written out' => [[...array_diff_key($body, ['type' => true]), 'schema' => ['type' => 'object', 'properties' => ['a' => ['type' => 'string']]]], true],
+        'a body with limits' => [[...$body, 'constraints' => [['is' => 'maxLength', 'value' => 9]]], true],
+        'limits on a body with no type beside them' => [[...array_diff_key($body, ['type' => true]), 'schema' => ['type' => 'string'], 'constraints' => [['is' => 'maxLength', 'value' => 9]]], false],
         'a body written out beside its type' => [[...$body, 'schema' => ['type' => 'string']], false],
         'a body of no type' => [array_diff_key($body, ['type' => true]), false],
         'a body sent as nothing' => [[...$body, 'mediaTypes' => []], false],
@@ -117,11 +123,6 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
         'a range of statuses' => [['fact' => 'error', 'affects' => 'response:5XX', 'status' => '5XX'], true],
         'a range that does not exist' => [['fact' => 'error', 'affects' => 'response', 'status' => '6XX'], false],
         'a status that does not exist' => [['fact' => 'error', 'affects' => 'response', 'status' => 600], false],
-        'a response header' => [[...$header, 'description' => 'Seconds to wait.'], true],
-        'a response header on a range' => [[...$header, 'status' => '5XX'], true],
-        'a response header on a status that does not exist' => [[...$header, 'status' => '6XX'], false],
-        'a response header that does not say whether it is always sent' => [array_diff_key($header, ['presence' => true]), false],
-        'a response header that is not a token' => [[...$header, 'name' => 'Retry After'], false],
         'part of a parameter' => [array_diff_key($parameter, ['type' => true, 'presence' => true]), true],
         'a parameter with a literal type' => [[...array_diff_key($parameter, ['type' => true]), 'schema' => ['not' => ['type' => 'null']]], true],
         'a parameter with its type said twice' => [[...$parameter, 'schema' => ['type' => 'string']], false],
@@ -134,6 +135,28 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
         'a default that is not checked' => [[...$parameter, 'default' => 1, 'defaultUnchecked' => true], true],
         'no default, and it is not checked' => [[...$parameter, 'defaultUnchecked' => true], false],
         'a note the description says already' => [[...$parameter, 'constraints' => [['is' => 'note', 'note' => 'Whole.', 'inDescription' => true]]], true],
+        'a response header' => [$throttled([...$header, 'description' => 'Seconds to wait.', 'example' => 30]), true],
+        'a response header that does not say whether it is always sent' => [$throttled(array_diff_key($header, ['presence' => true])), true],
+        'a response header with no type' => [$throttled(array_diff_key($header, ['type' => true])), false],
+        'a whole Header Object' => [$throttled(['name' => 'Retry-After', 'openapi' => ['content' => []]]), true],
+        'a response header that is not a token' => [$throttled([...$header, 'name' => 'Retry After']), false],
+        'a body as a literal' => [[...array_diff_key($response, ['type' => true]), 'schema' => ['not' => ['type' => 'null']]], true],
+        'a body with a limit' => [[...$response, 'constraints' => [['is' => 'maxLength', 'value' => 5]]], true],
+        'a limit on no type' => [[...array_diff_key($response, ['type' => true]), 'schema' => [], 'constraints' => [['is' => 'maxLength', 'value' => 5]]], false],
+        'a body said twice' => [[...$response, 'schema' => ['type' => 'string']], false],
+        'a body in no media type' => [array_diff_key($response, ['mediaType' => true]), false],
+        'a body that is the whole shape, in a media type somebody named' => [[...$response, 'isWhole' => true, 'namesMediaType' => true], true],
+        'what a response with no body is the whole of' => [[...array_diff_key($response, ['type' => true, 'mediaType' => true]), 'isWhole' => true], false],
+        'an example with a member made up' => [[...$examples, 'example' => ['a' => 'string'], 'filled' => ['a']], true],
+        'a named example' => [[...$examples, 'examples' => ['Empty' => ['value' => []]]], true],
+        'an example in no media type' => [[...array_diff_key($examples, ['mediaType' => true]), 'example' => 1], false],
+        'members made up of no example' => [[...$examples, 'filled' => ['a']], false],
+        'a redirect that is settled' => [[...$settled, 'status' => 302, 'standIn' => '3XX'], true],
+        'a status that was settled and taken away' => [[...$settled, 'affects' => 'response', 'standIn' => 'default'], true],
+        'a status a redirect range never stands in for' => [[...$settled, 'status' => 200, 'standIn' => '3XX'], false],
+        'a range that is settled as another' => [[...$settled, 'status' => '2XX', 'standIn' => 'default'], false],
+        'an error with a name of its own' => [['fact' => 'error', 'affects' => 'response:404', 'status' => 404, 'statusRead' => false, 'component' => 'NotFound', 'componentChosen' => false, 'componentCovers' => 'response', 'componentDescription' => 'It is gone.'], true],
+        'a description of an error nobody named' => [['fact' => 'error', 'affects' => 'response:404', 'status' => 404, 'componentDescription' => 'It is gone.'], false],
         'a header parameter that is not a token' => [[...$parameter, 'affects' => 'header', 'name' => "X-Page\r\nX-Other"], false],
         'a query parameter that is not a token' => [[...$parameter, 'name' => 'filter[page]'], true],
         'an error component that is not a legal key' => [['fact' => 'error', 'status' => 404, 'component' => 'Not Found'], false],
