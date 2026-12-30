@@ -457,6 +457,13 @@ return InvoiceData::from($invoice)->wrap('invoice');   // → { "invoice": { "$r
 The call has to be written in the `return` itself. On a variable returned later, in one branch of a
 ternary, or with a key that isn't a constant, it isn't read and the class's own wrapping is documented.
 
+What `->additional([...])` adds in that same `return` is documented beside the object, and beside the wrap where
+there is one:
+
+```php
+return InvoiceData::from($invoice)->additional(['paid' => true]); // → { "allOf": [{ "$ref": "…" }, { "paid": … }] }
+```
+
 Spatie adds the wrap only when the object itself is the response, returned as it is or through
 `->toResponse($request)`. `response()->json($data)` and `new JsonResponse($data)` send it without one, and are
 documented without one. A paginated collection keeps its envelope either way.

@@ -76,6 +76,14 @@ final class WrittenWrapController extends Controller
         return AuthorData::from(['name' => 'a', 'email' => 'a@example.com'])->wrap('author')->withResponseStatus(202);
     }
 
+    public function withMembers(): AuthorData
+    {
+        return AuthorData::from(['name' => 'a', 'email' => 'a@example.com'])
+            ->additional(['articles' => 3, 'role' => 'author'])
+            ->wrap('author')
+            ->additional(['role' => 'editor', 'editors' => AuthorData::collect([['name' => 'b', 'email' => 'b@example.com']])]);
+    }
+
     public function computed(Request $request): AuthorData
     {
         return AuthorData::from(['name' => 'a', 'email' => 'a@example.com'])->wrap($request->string('key')->value());
