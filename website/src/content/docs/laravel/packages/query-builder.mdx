@@ -921,7 +921,10 @@ Spatie Query Builder runs in **strict mode by default** — an unknown filter, s
 `InvalidQuery` (HTTP `400`). Docuccino documents that `400` on every Query Builder operation, rendered
 in the same style as the document's other errors (your own handler's shape where it renders one, else
 the framework default), so consumers know a
-mistyped parameter is rejected rather than silently ignored:
+mistyped parameter is rejected rather than silently ignored. A handler that tells `InvalidFilterQuery`,
+`InvalidSortQuery`, `InvalidIncludeQuery` and `InvalidFieldQuery` apart is followed for each list the action declares,
+an empty one included, and for `UnknownIncludedFieldsQuery` where relations may be included but no fields are allowed.
+A list whose `disable_invalid_*_query_exception` is on isn't one of them:
 
 ```json
 "400": {
