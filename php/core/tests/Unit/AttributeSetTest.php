@@ -47,7 +47,12 @@ it('knows the nearest level that holds a declaration, and what is on it', functi
         ->and($set->level(Description::class))->toBe(1)
         // One PHP could not build was still written there.
         ->and($set->level(Summary::class))->toBe(0)
-        ->and($set->level(stdClass::class))->toBe(PHP_INT_MAX);
+        ->and($set->level(stdClass::class))->toBe(PHP_INT_MAX)
+        ->and($set->nearest(Summary::class))->toBe([]);
+
+    // Whatever the order they were added in.
+    $set->add($own = new Description(text: 'On the action.'));
+    expect($set->nearest(Description::class))->toBe([$own]);
 });
 
 it('counts a constructor-supplied declaration as declared on the subject', function (): void {

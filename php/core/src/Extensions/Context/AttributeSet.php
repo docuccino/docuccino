@@ -116,7 +116,7 @@ final class AttributeSet
     }
 
     /**
-     * The instances on the level nearest the subject that holds one.
+     * The instances on the level nearest the subject that declares one: none where PHP could not build that one.
      *
      * @template T of object
      *
@@ -125,10 +125,10 @@ final class AttributeSet
      */
     public function nearest(string $class): array
     {
+        $nearest = $this->level($class);
         $out = [];
-        $nearest = null;
         foreach ($this->attributes as $index => $attribute) {
-            if ($attribute instanceof $class && ($nearest ??= $this->levels[$index]) === $this->levels[$index]) {
+            if ($attribute instanceof $class && $this->levels[$index] === $nearest) {
                 $out[] = $attribute;
             }
         }
@@ -149,7 +149,7 @@ final class AttributeSet
         $level = $this->unread[$class]['level'] ?? PHP_INT_MAX;
         foreach ($this->attributes as $index => $attribute) {
             if ($attribute instanceof $class) {
-                return min($level, $this->levels[$index]);
+                $level = min($level, $this->levels[$index]);
             }
         }
 

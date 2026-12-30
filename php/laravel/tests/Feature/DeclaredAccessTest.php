@@ -51,12 +51,12 @@ it('asks Passport and the configured default for an action its open class does n
     expect($security())->toBe([['bearer' => []]]);
 });
 
-it('leaves out an action whose own declaration cannot be read, whatever its class says', function (): void {
+it('leaves out an action whose own declaration cannot be read, whatever its class says', function (string $controller): void {
     bindStubEngine();
-    app('router')->get('api/declared', [OpenController::class, 'mistyped']);
+    app('router')->get('api/declared', [$controller, 'mistyped']);
 
     $result = generateDocument();
 
     expect($result->document->toArray()['paths'])->not->toHaveKey('/api/declared')
         ->and(array_column(diagnosticsCoded($result->diagnostics, 'route.build-failed'), 'routeSignature'))->toContain('GET /api/declared');
-});
+})->with(['an open class' => OpenController::class, 'a secured class' => SecuredChildController::class]);
