@@ -507,10 +507,11 @@
               "schema": { "description": "The body as a literal JSON Schema, where no `type` says what is published. As in `types`, a reference is `#/components/schemas/<key>`.", "type": "object" },
               "typeDescription": { "description": "What the type the body refers to is, where that is no type of the application's own.", "type": "string" },
               "isWhole": { "description": "This is the whole shape of the body, not something to add to a lower layer's.", "const": true },
-              "namesMediaType": { "description": "A range a lower layer states, such as `*/*`, only stood in for `mediaType`.", "const": true }
+              "namesMediaType": { "description": "A range a lower layer states, such as `*/*`, only stood in for `mediaType`.", "const": true },
+              "isThrown": { "description": "An error sends this body, and `component` is its name. A body the status is also answered with is published beside it.", "const": true }
             },
             "not": { "required": ["type", "schema"] },
-            "dependentRequired": { "type": ["mediaType"], "constraints": ["type"], "schema": ["mediaType"], "isWhole": ["mediaType"], "namesMediaType": ["mediaType"], "typeDescription": ["mediaType"], "componentChosen": ["component"], "componentCovers": ["component"], "componentDescription": ["component"] },
+            "dependentRequired": { "type": ["mediaType"], "constraints": ["type"], "schema": ["mediaType"], "isWhole": ["mediaType"], "namesMediaType": ["mediaType"], "isThrown": ["mediaType"], "typeDescription": ["mediaType"], "componentChosen": ["component"], "componentCovers": ["component"], "componentDescription": ["component"] },
             "dependentSchemas": { "mediaType": { "anyOf": [{ "required": ["type"] }, { "required": ["schema"] }] } }
           }
         },

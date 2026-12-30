@@ -188,6 +188,8 @@ has one.
 - **Several facts for one status are parts of one answer**, and what wins is decided keyword by keyword. An
   adapter that finds two bodies of one media type sends their union as one fact. A fact that knows the whole shape
   says `isWhole`, and one that names a media type a range could only stand in for says `namesMediaType`.
+- **A body an error sends says `isThrown`**, and its `component` is then the name of that body. The core publishes it
+  beside a body the operation returns at the status, in an order made from what they say.
 - **An error is stated as it is sent**, after the application's own exception handling. Which bodies are shared, and
   which name wins, the core decides over the whole document.
 - **The headers of a status are stated together**, because the document takes them from one producer.

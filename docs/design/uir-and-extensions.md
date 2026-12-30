@@ -1859,6 +1859,13 @@ body matches the document's error style:
 | 404 | the route has ≥1 model-bound path parameter — ONE 404 per operation, not per param | `ModelNotFoundException` |
 | 403 | `can:` / `signed` / `verified` middleware, token middleware naming a scope or ability or spatie/laravel-permission's middleware (`RouteAuthentication::denial()`; spatie's refuses a guest with this 403, not a 401), or a FormRequest `authorize()` the engine proves is not a literal `return true` | `AuthorizationException`; the package's `MissingScopeException`/`MissingAbilityException` for token middleware, spatie's `UnauthorizedException` |
 
+A body the action RETURNS at the status is no rival of one that is thrown: either may be sent. The two are kept
+apart while the status is built (`SchemaDraft::throwing()`) and joined once, when it freezes (`Draft\JoinedBody`),
+so the order they were found in says nothing. One that takes in another stands for both, and otherwise each is a
+branch of an `anyOf`. An error's component name goes with its own body, onto the branch, and its headers are not
+`required`, since the returned response has none. Whoever outranks inference states the whole body, as before.
+A mapper that answers with a `$ref` to a shared response replaces the returned one: OpenAPI has no union of responses.
+
 Precedence & dedup: it writes at the integration layer and runs LATE, so a status the action ALSO
 throws explicitly (already applied by `ErrorResponsesExtension`) owns its status-keyed response and the
 synthesis is shadowed by PatchGuard — never a double response. Overridable by docblock/attribute/overlay;
