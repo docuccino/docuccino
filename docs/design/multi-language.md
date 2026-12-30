@@ -322,16 +322,28 @@ the name. It does not substitute, because it often could not: Laravel Go's
 
 - **The id** hashes `[identity#view, ...arguments]`. With no arguments this is today's hash.
 - **What counts in an argument** is whatever changes the JSON or what is accepted: kind, format, presence,
-  nullability, constraints and enum values, with keys, fields and union members sorted. `description`,
+  nullability, constraints and enum values, with keys, fields and union members sorted. A union inside a union counts
+  as one, and a union of one type as that type. `description`,
   `examples`, `default`, `deprecated`, `source`, `component` and a `note` do not count. Today's inline schema
-  hash is close, but it does count `default` and `deprecated`. A `ref` counts as the tuple of the type it names.
+  hash is close, but it does count `default` and `deprecated`. A `ref` counts as the tuple of the type it names, which
+  is hashed as that type's own id: so an argument stays short however many generic types are inside one another. A type
+  with no `identity` has no id to count as. `blankAsNull` does not count either, since the JSON stays the same.
 - **Send every argument**, in order, with defaults filled in, even one that never reaches the JSON. Leaving one
   out would move ids whenever an analyser improved. Rust lifetimes are not arguments; a const generic is a
   `literal`.
 - **If any argument is not known, send none**, and describe the type at its bounds. An `unknown` or `native`
-  anywhere inside one, constraints included, makes it not known.
+  anywhere inside one, constraints included, makes it not known. The core leaves out an instance whose arguments it
+  cannot read whole, because it would be published for another, and everything that refers to it accepts anything.
+  Something unread that does not count, such as a `default` the field refuses, does not leave it out.
+- **Two that count the same are one type.** Of declarations with one id, the first by key is published and the others
+  refer to it, so its descriptions and the order of its members stand. One that says something else of the JSON is
+  reported and left out, and so is a name that another of them asks for.
 - **The name** is the arguments, then the type, then the view: `PostPaginator`, `OrderErrorResult`. When two
-  collide, the arguments gain namespace segments first, since the generic type's own are the same for both.
+  collide, the arguments gain namespace segments first, since the generic type's own are the same for both:
+  `ShopPostPaginator`. They gain at most 8, then the generic type's own come, then a hash. An argument with no name
+  reads as what it is: `PostListResult`, `StringOrNullResult`. The members of a union are in the order of the alphabet
+  with null last, however they were sent. Where the arguments make a name of more than 512
+  characters, the type's own name stands without them. A `component` beside `arguments` is not read.
 - **Recursion.** A type that contains itself with a larger argument never ends. The adapter stops there and
   sends that one without arguments.
 - **An argument is not a use.** A type named only in `arguments` is declared but not published.

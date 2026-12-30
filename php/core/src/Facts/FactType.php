@@ -185,7 +185,7 @@ final class FactType
         }
 
         return match (true) {
-            is_string($schema['$ref'] ?? null) => ['kind' => 'ref', 'type' => Pointer::unescape(substr($schema['$ref'], strlen(TypeReferences::to(''))))],
+            is_string($schema['$ref'] ?? null) => ['kind' => 'ref', 'type' => TypeReferences::keyOf($schema['$ref'])],
             is_array($schema['anyOf'] ?? null) => self::among('union', $schema['anyOf']),
             is_array($schema['allOf'] ?? null) => self::among('intersection', $schema['allOf']),
             $type === 'null' => ['kind' => 'null'],
@@ -429,7 +429,7 @@ final class FactType
         $is = $constraint['is'] ?? null;
         $keyword = $is === 'oneOf' ? 'enum' : $is;
         if (! is_string($keyword) || $is === 'enum' || ! self::isConstraint($keyword)) {
-            $reader->report($at, 'is not a constraint this reads');
+            $reader->reportLimit($at, 'is not a constraint this reads');
 
             return $schema;
         }
@@ -438,7 +438,7 @@ final class FactType
         $types = array_filter((array) ($schema['type'] ?? []), is_string(...));
         $about = SchemaKeywords::typesOf($keyword);
         if ($types === [] || ($about !== null && array_intersect($about, $types) === []) || ! self::holds($keyword, $value, $types, $schema)) {
-            $reader->report($at, 'is not a constraint this reads');
+            $reader->reportLimit($at, 'is not a constraint this reads');
 
             return $schema;
         }
@@ -450,7 +450,7 @@ final class FactType
             return $schema;
         }
         if (array_key_exists($keyword, $schema)) {
-            $reader->report($at, 'states a second `'.($is === 'oneOf' ? 'oneOf' : $keyword).'`, so the first stands');
+            $reader->reportLimit($at, 'states a second `'.($is === 'oneOf' ? 'oneOf' : $keyword).'`, so the first stands');
 
             return $schema;
         }

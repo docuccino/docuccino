@@ -143,6 +143,20 @@ it('reports where an operation was read from if that is nowhere in the project, 
     'a dependency outside the project' => [['dependencies' => ['/etc/x']], 'dependencies[0] is not a path inside the project'],
 ]);
 
+it('publishes an instance of a generic type, and no type that is only an argument of one', function () use ($sent, $settings, $compile, $operation, $answer): void {
+    $type = static fn (string $name, array $more = []): array => ['identity' => 'go:'.$name, 'name' => $name, 'namespace' => ['App'], 'fields' => [], ...$more];
+    $result = $compile($sent([
+        'types' => ['Post' => $type('Post'), 'Key' => $type('Key', ['arguments' => [['kind' => 'ref', 'type' => 'Post']]])],
+        'webhooks' => [],
+        ...$operation([[...$answer, 'mediaType' => 'application/json', 'type' => ['kind' => 'ref', 'type' => 'Key']]]),
+    ]), $settings());
+    $schemas = $result->document->toArray()['components']['schemas'];
+
+    expect(array_keys($schemas))->toBe(['PostKey'])
+        // What says where a component came from has to know it by the id it is published with.
+        ->and(array_keys($result->schemaSources))->toBe([$schemas['PostKey']['x-docuccino']['id']]);
+});
+
 it('leaves out an operation it cannot be sure of, and says so', function () use ($sent, $settings, $compile, $operation, $answer): void {
     $result = $compile($sent($operation([$answer, ['fact' => 'tenancy', 'affects' => 'security']])), $settings());
 

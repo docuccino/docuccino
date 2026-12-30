@@ -197,10 +197,19 @@ it('leaves out a type it cannot read, and publishes one that refers to it as acc
     yield 'a type that is no object' => [$of('string'), 'types.a.type is not an object.'];
     yield 'half a union' => [$of(['kind' => 'union', 'members' => [['kind' => 'null'], 'a']]), 'types.a.type.members[1] is not an object.'];
     yield 'a type with a member nobody reads' => [$of(['kind' => 'null', 'also' => 'text']), 'types.a.type has a `also`, which is not read.'];
-    // Two instances share an identity, so reading one without its arguments would publish it for the other.
     yield 'cases that are said to take null too' => [[...$cases([['name' => 'A', 'value' => 'a']]), 'nullable' => true], 'types.a has a `nullable`, which is not read.'];
     yield 'another type that is said to take null too' => [[...$of(['kind' => 'scalar', 'scalar' => 'int']), 'nullable' => true], 'types.a has a `nullable`, which is not read.'];
-    yield 'arguments, which nothing reads yet' => [['arguments' => [['kind' => 'null']]], 'types.a has `arguments`, which is not read, so the type is left out.'];
+    foreach (['no list of arguments' => ['a', '.arguments is not a list.'], 'an argument that is no type' => [['a'], '.arguments[0] is not an object.'], 'an argument with a limit nobody reads' => [
+        [['kind' => 'list', 'items' => ['kind' => 'null'], 'itemConstraints' => [['is' => 'even']]]], '.arguments[0].itemConstraints[0] is not a constraint this reads.',
+    ]] as $case => [$arguments, $problem]) {
+        yield $case => [['arguments' => $arguments], 'types.a'.$problem];
+    }
+    $unknown = ' has `arguments[0]`, which is not known all the way down or nests too deep, so the type is left out.';
+    yield 'an argument that is not known' => [['arguments' => [['kind' => 'unknown', 'reason' => 'It is made at run time.']]], 'types.a'.$unknown];
+    yield 'an argument not known all the way down' => [['arguments' => [['kind' => 'map', 'key' => ['kind' => 'scalar', 'scalar' => 'string'], 'value' => ['kind' => 'unknown', 'reason' => 'It is made at run time.']]]], 'types.a'.$unknown];
+    yield 'an argument that is no type of the bundle' => [['arguments' => [['kind' => 'ref', 'type' => 'c']]], 'types.a'.$unknown];
+    yield 'an argument that stands for no type' => [['arguments' => [['kind' => 'ref', 'type' => 'b']]], 'types.a'.$unknown];
+    yield 'an argument nested too deep' => [['arguments' => [array_reduce(range(1, 31), static fn (array $type): array => ['kind' => 'union', 'members' => [['kind' => 'list', 'items' => $type], ['kind' => 'null']]], ['kind' => 'null'])]], 'types.a'.$unknown];
 
     foreach (['https://example.test/a.json', '#/components/schemas/b/properties/post', '#/paths', '#', 'b'] as $reference) {
         yield "a reference to {$reference}" => [['schema' => ['items' => ['$ref' => $reference]]], $unresolved($reference)];
