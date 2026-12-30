@@ -8,9 +8,11 @@ use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Diagnostics\Severity;
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Draft\ResponseDraft;
+use Docuccino\Core\Extensions\Context\MappedResponse;
 use Docuccino\Core\Extensions\Context\RouteContext;
 use Docuccino\Core\Extensions\Contracts\OperationExtension;
 use Docuccino\Core\Extensions\Contracts\OperationPhase;
+use Docuccino\Core\Extensions\Validation\ResponseDraftApplier;
 use Docuccino\Core\Inference\ThrowConfidence;
 use Docuccino\Core\Inference\ThrowDisposition;
 use Docuccino\Core\Inference\ThrownException;
@@ -30,6 +32,9 @@ use Illuminate\Cache\RateLimiter;
  * still looked up in the booted app's `RateLimiter::for` registrations, but only to check that the
  * registration exists — see {@see checkRegistered()}.
  *
+ * An application that answers the throttle with another response sends no 429, and the document publishes
+ * what it sends instead ({@see isSentInstead()}).
+ *
  * The body comes from the error-response chain rather than this integration — see {@see body()} for why a
  * middleware-synthesized response has to ask, and why it stays inline.
  *
@@ -44,6 +49,7 @@ final class RateLimitResponsesExtension implements OperationExtension
         private readonly RateLimiter $limiters,
         private readonly ThrottleParser $parser = new ThrottleParser,
         private readonly RateLimitResponse $response = new RateLimitResponse,
+        private readonly ResponseDraftApplier $applier = new ResponseDraftApplier,
     ) {}
 
     public function phase(): OperationPhase
@@ -78,16 +84,54 @@ final class RateLimitResponsesExtension implements OperationExtension
             $this->checkRegistered($name, $context);
         }
 
-        // Asked before anything is built: the body below comes from the error-response chain, which
-        // registers a shared response component as it goes ({@see IgnoredResponses}).
-        if (IgnoredResponses::drops($context, '429')) {
+        $throw = new ThrownException(self::THROTTLE_EXCEPTION, 429, [], ThrowConfidence::Certain, ThrowDisposition::Signal);
+        $components = $context->components->snapshot();
+        $notes = $context->notes()->snapshot();
+        $mapped = $context->mapThrow($throw);
+
+        if ($mapped !== null && self::isSentInstead($mapped)) {
+            // Asked again as any other throw is, so the status really sent is the one an ignore names.
+            $context->components->restore($components);
+            $context->notes()->restore($notes);
+            $sent = IgnoredResponses::mapThrow($context, $throw);
+            if ($sent !== null) {
+                $this->applier->apply($operation, $sent->draft, $sent->producer(), $context->actionSource());
+            }
+
             return;
         }
 
-        $operation->answer('429', fn (ResponseDraft $response) => $this->write($response, $context, Contribution::integration('rate-limit', $context->actionSource())));
+        if (IgnoredResponses::drops($context, '429')) {
+            $context->components->restore($components);
+            $context->notes()->restore($notes);
+            // The rollback took the match with it.
+            IgnoredResponses::drops($context, '429');
+
+            return;
+        }
+
+        // What the chain says is copied in, so the shared response it registered goes, and its notes too where
+        // it said nothing.
+        $chain = $mapped === null ? null : $this->body($mapped, $context);
+        $context->components->restoreResponses($components);
+        if ($chain === null) {
+            $context->notes()->restore($notes);
+        }
+
+        $operation->answer('429', fn (ResponseDraft $response) => $this->write($response, $chain, Contribution::integration('rate-limit', $context->actionSource())));
     }
 
-    private function write(ResponseDraft $response, RouteContext $context, Contribution $contribution): void
+    /**
+     * Whether the application answers a throttled request with a response of its own rather than the 429: at
+     * another status, or for the exception it translates this one to. Neither carries the throttle's headers.
+     */
+    private static function isSentInstead(MappedResponse $mapped): bool
+    {
+        return $mapped->translated !== null || $mapped->draft->status !== '429';
+    }
+
+    /** @param  ChainBody|null  $chain */
+    private function write(ResponseDraft $response, ?array $chain, Contribution $contribution): void
     {
         // Every throttled route documents the same 429, headers and all, so the component it hoists into
         // can be named after the error rather than after the number.
@@ -110,7 +154,6 @@ final class RateLimitResponsesExtension implements OperationExtension
         //
         // So a chain that ANSWERED is used as it stands, `content: null` included; only a chain with
         // nothing to say falls through to the framework shape.
-        $chain = $this->body($context);
         $content = $chain === null ? $built['content'] : $chain['content'];
         $placeholders = $chain['placeholders'] ?? [];
         if (is_array($content)) {
@@ -153,15 +196,10 @@ final class RateLimitResponsesExtension implements OperationExtension
      * all — is then hoisted into its own shared component by `SharedErrorResponses`, which it can be
      * because the headers are identical for every throttled route.
      *
-     * Asking is a read, so the shared response the mapper registers is rolled back — this operation
-     * `$ref`s nothing, and an unreferenced component would make a cold build's bytes differ from a
-     * warm one's. Any schema the copied content points at stays registered.
-     *
-     * A mapper's ROUTE NOTES roll back only where its answer is DISCARDED, which is the same rule
-     * {@see IgnoredResponses::mapThrow()} states: a note written while building something nobody will see
-     * is a fact about nothing and reaches the document as a diagnostic asking the author to fix it, while
-     * a note about the body this 429 goes on to publish — or deliberately withholds — describes a
-     * response the route really has.
+     * Asking is a read, so {@see handle()} rolls back the shared response the mapper registers — this
+     * operation `$ref`s nothing, and an unreferenced component would make a cold build's bytes differ from a
+     * warm one's. Any schema the copied content points at stays registered. A mapper's ROUTE NOTES roll back
+     * only where its answer is DISCARDED, which is the same rule {@see IgnoredResponses::mapThrow()} states.
      *
      * The filled members of each media type's example travel beside the content, since the chain's draft
      * is the only thing that knows them. A body reached through a `$ref` states none: what is copied there
@@ -169,42 +207,8 @@ final class RateLimitResponsesExtension implements OperationExtension
      *
      * @return ChainBody|null
      */
-    private function body(RouteContext $context): ?array
+    private function body(MappedResponse $mapped, RouteContext $context): ?array
     {
-        $components = $context->components->snapshot();
-        $notes = $context->notes()->snapshot();
-        $answer = null;
-
-        try {
-            $answer = $this->ask($context);
-        } finally {
-            $context->components->restoreResponses($components);
-            if ($answer === null) {
-                $context->notes()->restore($notes);
-            }
-        }
-
-        return $answer;
-    }
-
-    /**
-     * One consultation of the chain: its answer, or null where nothing usable came back.
-     *
-     * @return ChainBody|null
-     */
-    private function ask(RouteContext $context): ?array
-    {
-        $mapped = $context->mapThrow(new ThrownException(
-            self::THROTTLE_EXCEPTION,
-            429,
-            [],
-            ThrowConfidence::Certain,
-            ThrowDisposition::Signal,
-        ));
-        if ($mapped === null) {
-            return null;
-        }
-
         $frozen = $mapped->draft->freeze();
         if ($frozen->content !== null && $frozen->content !== []) {
             $placeholders = [];

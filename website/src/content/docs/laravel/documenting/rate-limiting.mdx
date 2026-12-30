@@ -128,6 +128,7 @@ matches the rest of the document:
 | `error_responses` is `default` | Laravel's `{ "message": string }`, which is what `ThrottleRequests` returns. |
 | Your own handler covers throttling | Whatever that handler builds. |
 | Your own handler covers throttling, and its body doesn't read | No body — the `429` keeps its status, description and rate-limit headers. Publishing Laravel's shape over a renderer you replaced would name members your server never sends. |
+| Your own handler answers throttling with another status, or `$exceptions->map()` turns it into another exception | No `429`. The response you send instead is documented under its own status, without the rate-limit headers, which only the throttle exception carries. |
 | Nothing in the chain answers | The stock `{ "message": string }`. |
 | `error_responses` is `none` | No `429` at all. That switch turns off every error the document synthesizes rather than reads, and this is one of them; the rate-limit headers go with it, since a response is the only place a header can be published. |
 

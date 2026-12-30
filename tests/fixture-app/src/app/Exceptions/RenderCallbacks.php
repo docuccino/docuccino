@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Exceptions;
 
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -57,5 +58,11 @@ class RenderCallbacks
 
             return response()->json(['error' => $e->getMessage()], 409);
         };
+    }
+
+    /** A throttled request answered at a status of the application's own. */
+    public function throttledAsLocked(): callable
+    {
+        return fn (ThrottleRequestsException $e): JsonResponse => response()->json(['error' => 'locked', 'retry' => true], 423);
     }
 }

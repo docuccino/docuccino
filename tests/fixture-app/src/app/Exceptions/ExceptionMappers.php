@@ -8,8 +8,10 @@ use App\Exceptions\Relayed\ExportRefusedException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\LockedHttpException;
 use Throwable;
 
 /**
@@ -95,5 +97,11 @@ class ExceptionMappers
     public function unnamed(): callable
     {
         return fn (OrderConflictException $e) => $e->getPrevious() ?? new \RuntimeException('unknown');
+    }
+
+    /** A throttled request answered as a locked one, by a class that carries its status. */
+    public function throttledAsLocked(): callable
+    {
+        return fn (ThrottleRequestsException $e) => new LockedHttpException('Locked for now.', $e);
     }
 }
