@@ -994,6 +994,11 @@ final class ResponseShapeRefiner
             $this->touchProject($file);
         }
 
+        // The bare class says "some redirect", which stays true whatever its own code sends.
+        if (TransportResponseCall::isRedirect($root) && TransportResponseCall::mayRestate($class, $root)) {
+            return null;
+        }
+
         $args = $new->isFirstClassCallable()
             ? ArgumentSlots::of([])
             : ArgumentSlots::of($new->getArgs(), $this->constructorParameterNames($class));

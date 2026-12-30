@@ -109,7 +109,6 @@ use Docuccino\Laravel\Webhooks\WebhookCollector;
 use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
-use Illuminate\Contracts\Routing\ResponseFactory;
 use Illuminate\Foundation\AliasLoader;
 use Illuminate\Support\Facades\Route;
 use Laravel\Passport\Passport;
@@ -328,7 +327,7 @@ final class DocuccinoServiceProvider extends PackageServiceProvider
 
             $responders = array_map(
                 static fn (string $bound): string => get_debug_type(rescue(static fn (): mixed => $app->make($bound), report: false)),
-                ['redirect', ResponseFactory::class],
+                BuildFingerprint::RESPONDERS,
             );
 
             return new BuildFingerprint($engine, $app->basePath(), $app->make(EnginePackage::class), $aliases, $responders);

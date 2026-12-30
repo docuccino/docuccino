@@ -45,7 +45,7 @@ function redirectStatusAnalyses(): array
     return $analyses ??= FixtureRunner::analyzeMany(
         'app/Http/Controllers/RedirectStatusController.php',
         'App\\Http\\Controllers\\RedirectStatusController',
-        ['helper', 'to', 'route', 'facade', 'back', 'toRoute', 'factory', 'constructed', 'helperStatus', 'unread', 'spread', 'handed', ...REDIRECT_STATUS_UNSTATED, 'stated'],
+        ['helper', 'to', 'route', 'facade', 'back', 'toRoute', 'factory', 'constructed', 'helperStatus', 'unread', 'spread', 'handed', 'plainSubclass', 'restated', 'restatedAbove', ...REDIRECT_STATUS_UNSTATED, 'stated'],
     );
 }
 
@@ -88,3 +88,15 @@ it('claims no status where the one the call states cannot be read', function (st
 it('leaves a redirect a collaborator hands back as the bare class', function (): void {
     expect(redirectStatusReturn('handed'))->toEqual(new ClassT(REDIRECT_STATUS_CLASS));
 })->group('fixture');
+
+it('carries the 302 of a redirect class that leaves how it is sent alone', function (): void {
+    expect(redirectStatusReturn('plainSubclass'))->toEqual(new ClassT('App\\Http\\Responses\\LandingResponse', [new UnknownT('payload not folded'), new LiteralT(302)]));
+})->group('fixture');
+
+it('claims no status for a redirect class that may replace the one it was built with', function (string $method, string $class): void {
+    // `prepare()` runs as the response is sent, after every status written where it is built.
+    expect(redirectStatusReturn($method))->toEqual(new ClassT($class));
+})->with([
+    'in a method of its own' => ['restated', 'App\\Http\\Responses\\SeeOtherResponse'],
+    'in a parent\'s, and built with 301' => ['restatedAbove', 'App\\Http\\Responses\\SignedOutResponse'],
+])->group('fixture');

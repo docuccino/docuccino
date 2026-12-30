@@ -684,9 +684,9 @@ What gets documented instead is only what the class itself proves:
 
 A redirect whose call names no status is a `302`, which is what `redirect()`, `back()`, `to_route()` and
 the redirector's methods send. Where the status can't be read, the redirect gets the OAS `3XX` range key:
-one taken from the request, a redirect a collaborator hands back, or one made by a macro or by a
-redirector or response factory you bound in place of Laravel's, either of which may default to another
-code. Pin it with [`#[Response(status: 302)]`](/laravel/reference/attributes/#response) when
+one taken from the request, a redirect a collaborator hands back, one made by a macro, by a `redirect()`
+of your own, or by a redirector or response factory you bound in place of Laravel's, any of which may
+default to another code, or a redirect class of yours that overrides how it's sent, such as `prepare()`. Pin it with [`#[Response(status: 302)]`](/laravel/reference/attributes/#response) when
 the endpoint always answers with one code, and declare each code where it answers with several — a
 declared 3xx **retires** the range, taking the `Location` header with it, so the document says exactly
 one thing about the redirect rather than a precise answer and a vague one side by side.

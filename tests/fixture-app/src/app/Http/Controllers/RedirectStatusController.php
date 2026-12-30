@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Contracts\Archiver;
+use App\Http\Responses\LandingResponse;
+use App\Http\Responses\SeeOtherResponse;
+use App\Http\Responses\SignedOutResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Redirect;
@@ -124,6 +127,21 @@ class RedirectStatusController extends Controller
     public function plainConstructed(): RedirectResponse
     {
         return new RedirectResponse('/archive');
+    }
+
+    public function plainSubclass(): LandingResponse
+    {
+        return new LandingResponse('/archive');
+    }
+
+    public function restated(): SeeOtherResponse
+    {
+        return new SeeOtherResponse('/archive');
+    }
+
+    public function restatedAbove(): SignedOutResponse
+    {
+        return new SignedOutResponse('/archive', 301);
     }
 
     public function plainFlash(): RedirectResponse
