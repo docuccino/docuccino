@@ -531,6 +531,9 @@ in the file being walked, and an array return is no type the trace follows:
   one branch only.
 - `app/Http/Controllers/UntypedArrayController.php` — bodies made of `$request->all()`, whose type names neither
   its keys nor its values, in every place a body holds one, beside arrays whose type does.
+- `app/Http/Controllers/ForcedObjectController.php` with `PositionsResponse` and `QueuedResponse` in
+  `app/Http/Responses` — JSON bodies given `JSON_FORCE_OBJECT` beside the data, in every spelling that takes
+  options, beside ones it changes nothing of.
 - `app/Http/Controllers/PlainResponseBodyController.php` and `app/Http/Responses/LockedNoticeResponse.php` —
   plain responses handed a string, nothing or an array: constructed, through the `response()` helper, the
   factory, the `Response` facade, Symfony's own response and a subclass handing its parent the content,
