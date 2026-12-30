@@ -71,7 +71,11 @@
           "presence": "required",
           "description": "When the customer wrote in."
         }
-      ]
+      ],
+      "source": {
+        "file": "tickets/ticket.go",
+        "line": 12
+      }
     },
     "example.com/helpdesk/tickets.Status": {
       "identity": "go:example.com/helpdesk/tickets.Status",
@@ -373,17 +377,26 @@
     {
       "method": "GET",
       "path": "/tickets/{id}",
+      "name": "getTicket",
       "handler": "example.com/helpdesk/tickets.Show",
       "group": "Tickets",
       "security": [],
       "authorization": [],
+      "source": {
+        "file": "tickets/handlers.go",
+        "line": 58,
+        "symbol": "tickets.Show"
+      },
+      "dependencies": [
+        "tickets/handlers.go",
+        "tickets/ticket.go"
+      ],
       "facts": [
         {
           "fact": "operation",
           "affects": "operation",
           "producer": "docblock",
           "layer": "docblock",
-          "operationId": "getTicket",
           "summary": "Shows a ticket."
         },
         {
