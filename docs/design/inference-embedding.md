@@ -465,7 +465,10 @@ the harvest a shapeless class. `ResponseShapeRefiner` follows the indirection an
    resource bare sends — and is emitted as `JsonResponse<TheResource, PayloadStatusT>`: the status is KNOWN,
    it is the payload's to decide as it is for the bare return (the created-model 201, a Data class's
    `calculateResponseStatus()`), and a header stamped afterwards changes nothing about it; a chain's
-   `->setStatusCode()` still overrides it. An application-written `toResponse()` is read with that object as
+   `->setStatusCode()` still overrides it, and `PayloadStatusT` then follows as the last argument. That is what
+   tells the resource rendering itself from `response()->json($resource, 202)`, which only encodes it: the
+   adapter publishes an encoded object without the envelope its own `toResponse()` adds
+   (`FrameworkClasses::sentBy()`). An application-written `toResponse()` is read with that object as
    `$this` — not memoised, since an inherited override answers for whichever object it renders — whether it
    is reached directly, through the framework's `response()`, or by returning the object bare; inside it,
    `parent::toResponse()` is the framework rendering that object. EVERY return of the override is a response
