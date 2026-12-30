@@ -566,6 +566,11 @@ in the file being walked, and an array return is no type the trace follows:
 - `app/Http/Controllers/DashboardPageController.php` — a Blade page: `view('…')` behind a declared
   `: View` (the contract) and behind no return type at all. Proof that the engine hands back the CONCRETE
   `Illuminate\View\View` either way, so recognising only the contract would miss every real app.
+- `app/Http/Controllers/{ChainedStatus,TraitStatus,HeldStatus,InheritedStatus,CaseValue,DepotStatus,ConstantBody,ConstantSort}Controller.php` +
+  `app/Support/{JobStatuses,NamesRefusals,ExpiryStatuses,ListedColumns,RelayedStatuses,VanStatuses,CourierStatuses,NamesLosses,DepotStatuses,NamesWaits,NamesPauses,UnloadableStatuses}.php` +
+  `app/Enums/ParcelState.php` — values written as a class constant
+  in another file: behind a second constant, behind one a trait writes, inherited, from an interface, as a case's value, held in a local, in a body and in a traced
+  query. Each controller names one constant, so its dependency list says where that one was written.
 - `app/Models/Product.php` — an idiomatic Eloquent model declaring NO public column properties
   (magic attributes) and documenting its columns the ide-helper way, via class-level
   `@property`/`@property-read` docblock tags (`id: int`, `sku: string`, `description: ?string`,
