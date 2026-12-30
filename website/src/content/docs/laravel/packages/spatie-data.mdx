@@ -450,9 +450,8 @@ return InvoiceData::from($invoice)->withoutWrapping(); // → { "$ref": "#/compo
 return InvoiceData::from($invoice)->wrap('invoice');   // → { "invoice": { "$ref": "…" } }
 ```
 
-The call has to be part of the returned value: made as a statement of its own
-(`$data->withoutWrapping();`), or with a key that isn't a constant, it isn't read and the class's own
-wrapping is documented.
+The call has to be written in the `return` itself. On a variable returned later, in one branch of a
+ternary, or with a key that isn't a constant, it isn't read and the class's own wrapping is documented.
 
 #### Classes that unwrap themselves
 

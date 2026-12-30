@@ -39,6 +39,32 @@ final class WrittenWrapController extends Controller
         return AuthorData::collect([['name' => 'a', 'email' => 'a@example.com']], DataCollection::class)->wrap('authors');
     }
 
+    public function chosen(Request $request): AuthorData
+    {
+        $author = AuthorData::from(['name' => 'a', 'email' => 'a@example.com']);
+
+        return $request->boolean('short') ? $author->wrap('a') : $author->wrap('author');
+    }
+
+    public function sometimes(Request $request): AuthorData
+    {
+        $author = AuthorData::from(['name' => 'a', 'email' => 'a@example.com']);
+
+        return $request->boolean('bare') ? $author->withoutWrapping() : $author->wrap('author');
+    }
+
+    public function assigned(Request $request): AuthorData
+    {
+        $author = AuthorData::from(['name' => 'a', 'email' => 'a@example.com']);
+        if ($request->boolean('bare')) {
+            $author = $author->withoutWrapping();
+        } else {
+            $author = $author->wrap('author');
+        }
+
+        return $author;
+    }
+
     public function computed(Request $request): AuthorData
     {
         return AuthorData::from(['name' => 'a', 'email' => 'a@example.com'])->wrap($request->string('key')->value());

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Docuccino\Inference\PhpStan\Extensions\DataToResponseReturnTypeExtension;
 use Docuccino\Inference\PhpStan\Extensions\DataTransformReturnTypeExtension;
-use Docuccino\Inference\PhpStan\Extensions\DataWrapReturnTypeExtension;
 use Docuccino\Inference\PhpStan\Extensions\VendorConcern;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\InheritedResponseProbeData;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\OwnResponseProbeData;
@@ -64,10 +63,10 @@ it('takes every path it compares from the reflection it was handed', function ()
         ->and(strlen($source))->toBeGreaterThan(1000);
 });
 
-it('leaves the Data extensions with no vendor test of their own', function (string $fqcn): void {
+it('leaves both Data extensions with no vendor test of their own', function (string $fqcn): void {
     // The wiring half, read from source rather than driven: PHPStan's ClassReflection is final, and a
     // double that redeclares a vendor type is the shape docs/design/defect-classes.md warns about. So
-    // what is asserted here is that no extension still decides this for itself — a `getFileName()`
+    // what is asserted here is that neither extension still decides this for itself — a `getFileName()`
     // inside one is the defect coming back, and the answer it would give is the one proven above.
     $source = (string) file_get_contents((string) (new ReflectionClass($fqcn))->getFileName());
 
@@ -78,5 +77,4 @@ it('leaves the Data extensions with no vendor test of their own', function (stri
 })->with([
     DataToResponseReturnTypeExtension::class,
     DataTransformReturnTypeExtension::class,
-    DataWrapReturnTypeExtension::class,
 ]);

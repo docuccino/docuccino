@@ -116,5 +116,9 @@ it('recovers the wrap an action writes from its source', function (string $metho
     'the last call wins' => ['rewrapped', ['App\\Data\\AuthorData', 'author']],
     'a partial after it' => ['partial', ['App\\Data\\AuthorData', 'author']],
     'a collection' => ['collection', ['Spatie\\LaravelData\\DataCollection', 'authors']],
+    // What cannot be told from the returned expression alone claims no envelope, never one of several.
+    'one of two keys' => ['chosen', ['App\\Data\\AuthorData', 'unsaid']],
+    'a key or none' => ['sometimes', ['App\\Data\\AuthorData', 'unsaid']],
+    'assigned on two paths and returned' => ['assigned', ['App\\Data\\AuthorData', 'unsaid']],
     'a key only a request decides' => ['computed', ['App\\Data\\AuthorData', 'unsaid']],
 ])->group('fixture');

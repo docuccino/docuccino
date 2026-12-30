@@ -9,7 +9,7 @@ use Docuccino\Core\Inference\DType\DType;
 use Docuccino\Core\Inference\DType\LiteralT;
 
 /**
- * The wrap written on a Data object or collection as it is returned — `->wrap('x')`, `->withoutWrapping()` —
+ * The wrap written on a Data object or collection in the expression that returns it — `->wrap('x')`, `->withoutWrapping()` —
  * which laravel-data puts ahead of the class's `defaultWrap()` and `data.wrap`. The engine hands it over as a
  * last type argument, laravel-data's own `Wrap` holding the key, or null for none.
  *
