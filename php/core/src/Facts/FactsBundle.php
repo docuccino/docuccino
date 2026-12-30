@@ -10,6 +10,7 @@ use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Extensions\Context\RepresentationPolicy;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Extensions\Schema\ComponentRegistry;
+use Docuccino\Core\Links\OperationLinks;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Support\Arr;
 use Docuccino\Core\Support\Json;
@@ -42,7 +43,7 @@ final class FactsBundle
      * it is in the bundle. `unread` is each status a fact that could not be read was about. Null for an operation
      * left out, which nothing brings back.
      *
-     * @var array<string, array<string, array<string, array{facts: array<array-key, Fact>, unread: list<string>, group: string|null}|null>>>
+     * @var array<string, array<string, array<string, array{facts: array<array-key, Fact>, unread: list<string>, group: string|null, links: OperationLinks|null}|null>>>
      */
     private array $operations = [];
 
@@ -173,6 +174,18 @@ final class FactsBundle
     public function group(string $method, string $path, ?string $host = null): ?string
     {
         return $this->operations[$method][$path][strtolower($host ?? '')]['group'] ?? null;
+    }
+
+    /** What the operation can be linked by. Where an answer was not read, nothing says what any of them gives. */
+    public function links(string $method, string $path, ?string $host = null): ?OperationLinks
+    {
+        $operation = $this->operations[$method][$path][strtolower($host ?? '')] ?? null;
+        if (! isset($operation['links']) || $operation['unread'] === []) {
+            return $operation['links'] ?? null;
+        }
+        $links = $operation['links'];
+
+        return new OperationLinks($links->takes, [], $links->declared, $links->unreadable);
     }
 
     /**
@@ -369,7 +382,7 @@ final class FactsBundle
             return;
         }
 
-        $this->reader->reportUnread($operation, ['method', 'path', 'host', 'handler', 'group', 'security', 'authorization', 'facts'], $at);
+        $this->reader->reportUnread($operation, ['method', 'path', 'host', 'handler', 'group', 'security', 'authorization', 'links', 'facts'], $at);
 
         // Where the entry belongs, as near as can be told. One that is not written as it should be may be about an
         // operation that is, and restrict it, so neither is published.
@@ -412,12 +425,12 @@ final class FactsBundle
         }
 
         $this->webhooks[] = [$method, $name];
-        $this->operations[$method][self::WEBHOOK.$name][''] = $facts === null ? null : ['facts' => $facts, 'unread' => $unread, 'group' => null];
+        $this->operations[$method][self::WEBHOOK.$name][''] = $facts === null ? null : ['facts' => $facts, 'unread' => $unread, 'group' => null, 'links' => null];
     }
 
     /**
      * @param  array<array-key, mixed>  $operation
-     * @return array{facts: array<array-key, Fact>, unread: list<string>, group: string|null}|null
+     * @return array{facts: array<array-key, Fact>, unread: list<string>, group: string|null, links: OperationLinks|null}|null
      */
     private function entry(array $operation, ?string $path, string $at): ?array
     {
@@ -461,7 +474,8 @@ final class FactsBundle
             }
         }
 
-        return ['facts' => $this->withPathsRequired($facts, $at.'.facts'), 'unread' => $unread, 'group' => $this->reader->optionalText($operation, 'group', $at)];
+        return ['facts' => $this->withPathsRequired($facts, $at.'.facts'), 'unread' => $unread, 'group' => $this->reader->optionalText($operation, 'group', $at),
+            'links' => array_key_exists('links', $operation) ? OperationLinksReader::read($operation['links'], $at.'.links', $this->reader) : null];
     }
 
     /**

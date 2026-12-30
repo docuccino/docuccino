@@ -76,6 +76,9 @@ Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
 Document settings stay in `docuccino.yaml`, which the core reads directly. A bundle holds one document's operations,
 because what is found of one depends on those settings.
 
+Two things an adapter knows have no place here yet: the application's own URL, which is the server where
+`docuccino.yaml` names none, and the steps an operation takes in a workflow.
+
 ### Facts
 
 | Fact | Says |
@@ -124,8 +127,8 @@ out, no type is read past their number, and nothing at all past the size:
 | Segments of a `namespace` | 32 | 10 |
 | Characters of a whole `namespace` | 512 | 78 |
 | Characters of a key, `identity`, `name`, `view`, `component` or segment | 512 | 78 |
-| Diagnostics | 10,000 | |
-| Characters of a diagnostic's `message` or `help` | 65,536 | |
+| Diagnostics | 10,000 | 14 in our tests |
+| Characters of a diagnostic's `message` or `help` | 65,536 | 382 in our tests |
 
 A whole document nests at most 128 deep, and one that nested deeper could not be written.
 
@@ -177,6 +180,10 @@ A whole document nests at most 128 deep, and one that nested deeper could not be
   `representation.enums.naming` says how it is given one. An adapter sends `names` only where the application has
   them, such as the cases of an enum, and `descriptions` where it has those: one for each value, in their order. The
   list an author declares is published as they wrote it.
+- **An operation says what it can be linked by, and the core writes the links.** `links` is no fact, because nothing
+  competes for it. It says which record and column each path parameter is looked up by, which columns an answer sends
+  as they are stored, and what an author linked. A part that cannot be read is left out whole, which costs a link and
+  never makes a wrong one. Where a fact about an answer was not read, what its answers give is not used either.
 - **Paths are relative to the project root.** The schema refuses a leading `/`. In the words of a diagnostic only the
   adapter can tell a path from a route, so it makes them relative before it sends them.
 - **An adapter reports what it found, and the core what it did.** What is wrong with `docuccino.yaml` or with the

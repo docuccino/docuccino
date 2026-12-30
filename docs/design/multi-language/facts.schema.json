@@ -81,6 +81,58 @@
         "facts": { "description": "As an operation has them: the `body` is what the application sends, and a `response` what it expects back.", "type": "array", "items": { "$ref": "#/$defs/fact" } }
       }
     },
+    "links": {
+      "description": "What ties this operation to others. The core joins what one gives to what another takes.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "takes": {
+          "description": "Path parameter => the record and the column it is looked up by. `scopedTo` is the parameter whose record it has to belong to.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["resource", "key"],
+            "additionalProperties": false,
+            "properties": { "resource": { "$ref": "#/$defs/label" }, "key": { "$ref": "#/$defs/label" }, "scopedTo": { "$ref": "#/$defs/label" } }
+          }
+        },
+        "gives": {
+          "description": "Each column a JSON body sends as it is stored, and where. `resource` and `key` are compared with a `takes` and never published.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["status", "resource", "key", "pointer"],
+            "additionalProperties": false,
+            "properties": {
+              "status": { "type": "string", "pattern": "^2[0-9][0-9]$" },
+              "resource": { "$ref": "#/$defs/label" },
+              "key": { "$ref": "#/$defs/label" },
+              "pointer": { "type": "string", "pattern": "^(/[^/\\x00-\\x1f]*)+$" },
+              "body": { "description": "The type whose member it is.", "type": "string" }
+            }
+          }
+        },
+        "declared": {
+          "description": "Each link an author wrote.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["operation"],
+            "additionalProperties": false,
+            "properties": {
+              "operation": { "description": "An operation id, or `GET /posts/{post}`.", "$ref": "#/$defs/label" },
+              "parameters": { "description": "What each parameter is filled with, as OpenAPI writes it.", "type": ["object", "array"] },
+              "name": { "type": "string" },
+              "status": { "description": "The first success where it is left out.", "type": "string" },
+              "description": { "type": "string" },
+              "layer": { "$ref": "#/$defs/layer" },
+              "source": { "$ref": "#/$defs/source" }
+            }
+          }
+        },
+        "unreadable": { "description": "Why a link an author wrote could not be sent.", "type": "array", "items": { "$ref": "#/$defs/spelling" } }
+      }
+    },
     "words": { "description": "Every path in it is relative to the project.", "type": "string", "maxLength": 65536, "pattern": "\\S" },
     "diagnostic": {
       "type": "object",
@@ -294,6 +346,7 @@
         "group": { "description": "What the default tag strategy works from, such as `Post` for a PostController.", "$ref": "#/$defs/label" },
         "security": { "description": "What the operation ends up asking for: what its facts come to, or the document's own security where they name none. Any one of these will do, and an empty list lets anybody in.", "$ref": "#/$defs/requirements" },
         "authorization": { "description": "What a caller must have been granted beyond that, once every fact is weighed. Empty where that is nothing.", "$ref": "#/$defs/grants" },
+        "links": { "$ref": "#/$defs/links" },
         "source": { "$ref": "#/$defs/source" },
         "dependencies": { "type": "array", "items": { "type": "string", "pattern": "^[^/]" } },
         "facts": { "description": "An ordered log: every fact is applied, and each field goes to the highest rank, then to the first stated.", "type": "array", "items": { "$ref": "#/$defs/fact" } }

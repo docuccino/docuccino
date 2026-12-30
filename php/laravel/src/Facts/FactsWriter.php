@@ -18,9 +18,12 @@ use Docuccino\Core\Facts\SecurityFact;
 use Docuccino\Core\Facts\TypedFact;
 use Docuccino\Core\Facts\TypeReferences;
 use Docuccino\Core\Facts\ValueReader;
+use Docuccino\Core\Links\OperationLinks;
 use Docuccino\Core\Pipeline\OperationFragment;
 use Docuccino\Core\Provenance\MessagePaths;
+use Docuccino\Core\Support\JsonValue;
 use Docuccino\Laravel\DocuccinoServiceProvider;
+use Docuccino\Laravel\Links\ResponseLinkFacts;
 use Docuccino\Laravel\Routing\OasPath;
 use LogicException;
 use stdClass;
@@ -134,6 +137,7 @@ final class FactsWriter
     {
         $host = $context->route->domain;
         $access = Access::of($operation, $context->document->documentSecurity());
+        $links = $context->notes()->all()[OperationLinks::CHANNEL][ResponseLinkFacts::signature($context)] ?? [];
 
         return [
             'method' => strtoupper($context->httpMethod()),
@@ -142,6 +146,7 @@ final class FactsWriter
             'handler' => $context->actionLabel(),
             'security' => SecurityFact::asObjects(SecurityFact::renamed($access['security'], $renames[2])),
             'authorization' => $access['authorization'],
+            ...($links === [] ? [] : ['links' => JsonValue::decode($links[0])]),
             'facts' => array_map(static fn (Fact $fact): array => FactReader::renamedIn(self::inBundle($fact, $published)->toArray(), ...$renames), $facts),
         ];
     }

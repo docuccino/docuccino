@@ -227,6 +227,19 @@ it('holds the rest of a bundle to the rules the design states', function (Closur
         $type->fields[1]->examples = ['Hello'];
         $type->fields[1]->deprecated = true;
     }, true],
+    'an operation that says what it can be linked by' => [function (stdClass $b): void {
+        $b->operations[0]->links = (object) [
+            'takes' => (object) ['post' => (object) ['resource' => 'Post', 'key' => 'id', 'scopedTo' => 'user']],
+            'gives' => [(object) ['status' => '200', 'resource' => 'Post', 'key' => 'id', 'pointer' => '/data/id']],
+            'declared' => [(object) ['operation' => 'GET /posts', 'parameters' => (object) ['page' => 1]]],
+        ];
+    }, true],
+    'a pointer that is none' => [function (stdClass $b): void {
+        $b->operations[0]->links = (object) ['gives' => [(object) ['status' => '200', 'resource' => 'Post', 'key' => 'id', 'pointer' => 'id']]];
+    }, false],
+    'a parameter looked up by nothing' => [function (stdClass $b): void {
+        $b->operations[0]->links = (object) ['takes' => (object) ['post' => (object) ['resource' => 'Post']]];
+    }, false],
     'a webhook with nothing said of it' => [function (stdClass $b): void {
         $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'facts' => []]];
     }, true],

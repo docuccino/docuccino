@@ -36,6 +36,7 @@ use Docuccino\Laravel\Integrations\Sanctum\SanctumSecurityExtension;
 use Docuccino\Laravel\Integrations\SpatieData\DataPartialsExtension;
 use Docuccino\Laravel\Integrations\SpatieData\DataRequestExtension;
 use Docuccino\Laravel\Integrations\TimacdonaldJsonApi\TimacdonaldJsonApiParametersExtension;
+use Docuccino\Laravel\Links\ResponseLinkFacts;
 use Docuccino\Laravel\Pipeline\DocumentGenerator;
 use stdClass;
 
@@ -182,6 +183,7 @@ final class BundledBuild
             app()->instance($extension, new BundledRequestExtension(app($extension)));
         }
         app()->instance(AttributeRequestBodyExtension::class, new BundledBodyExtension($bundle));
+        app()->instance(ResponseLinkFacts::class, new BundledLinksExtension($bundle));
         app()->instance(RequestHeadersExtension::class, new BundledHeadersExtension($bundle));
         app()->instance(SecurityExtension::class, new BundledSecurityExtension($bundle));
         foreach ([AttributeSecurityExtension::class, PassportSecurityExtension::class, PermissionExtension::class, SanctumAbilitiesExtension::class, SanctumSecurityExtension::class] as $extension) {
