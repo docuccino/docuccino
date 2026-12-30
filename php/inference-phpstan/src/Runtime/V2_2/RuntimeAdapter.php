@@ -7,6 +7,7 @@ namespace Docuccino\Inference\PhpStan\Runtime\V2_2;
 use Docuccino\Core\Support\GeneratedDirectory;
 use Docuccino\Inference\PhpStan\Extensions\DataToResponseReturnTypeExtension;
 use Docuccino\Inference\PhpStan\Extensions\DataTransformReturnTypeExtension;
+use Docuccino\Inference\PhpStan\Extensions\DataWrapReturnTypeExtension;
 use Docuccino\Inference\PhpStan\Extensions\ResourceCollectionReturnTypeExtension;
 use Docuccino\Inference\PhpStan\Extensions\ResourceCollectionTransformReturnTypeExtension;
 use Docuccino\Inference\PhpStan\Extensions\ResponseFactoryFacadeReturnTypeExtension;
@@ -279,6 +280,7 @@ final class RuntimeAdapter implements RuntimeAdapterContract
             ResponseFactoryFacadeReturnTypeExtension::class => 'dynamicStaticMethodReturnTypeExtension',
             DataToResponseReturnTypeExtension::class => 'dynamicMethodReturnTypeExtension',
             DataTransformReturnTypeExtension::class => 'dynamicMethodReturnTypeExtension',
+            DataWrapReturnTypeExtension::class => 'dynamicMethodReturnTypeExtension',
             ResourceCollectionTransformReturnTypeExtension::class => 'dynamicMethodReturnTypeExtension',
             ResourceCollectionReturnTypeExtension::class => 'dynamicStaticMethodReturnTypeExtension',
         ] as $extensionClass => $tag) {
