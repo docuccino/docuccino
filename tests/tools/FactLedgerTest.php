@@ -22,7 +22,6 @@ function extensionsWritingWithoutFacts(): array
     return [
         'Docuccino\Core\Extensions\BuiltIn\AttributeExamplesExtension',
         'Docuccino\Laravel\Extensions\IgnoredParametersExtension',
-        'Docuccino\Laravel\Extensions\RouteServersExtension',
         'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderUntypedFilterExtension',
         'Docuccino\Laravel\Integrations\Support\PageSizeDefaultExtension',
     ];
@@ -81,7 +80,7 @@ it('lists every built-in extension that writes to the draft without a fact', fun
 
     expect($writing)->toBe(extensionsWritingWithoutFacts())
         // Lower this with each one that goes. It never rises.
-        ->and(count($writing))->toBeLessThanOrEqual(5)
+        ->and(count($writing))->toBeLessThanOrEqual(4)
         // A scan that stopped seeing either sort would pass the first line for an empty list.
         ->and(count($extensions))->toBeGreaterThan(30)
         ->and($stating)->toContain('Docuccino\Laravel\Extensions\SecurityExtension', 'Docuccino\Laravel\Extensions\PathParametersExtension', 'Docuccino\Laravel\Extensions\AttributeParametersExtension', 'Docuccino\Laravel\Extensions\RequestHeadersExtension', 'Docuccino\Laravel\Integrations\ApiResources\PaginatedResourceParametersExtension', 'Docuccino\Core\Extensions\BuiltIn\AttributeOverridesExtension', 'Docuccino\Laravel\Extensions\SignedRouteParametersExtension', 'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension', 'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParametersExtension', 'Docuccino\Laravel\Extensions\AttributeRequestBodyExtension', 'Docuccino\Laravel\Integrations\FormRequest\CopiedInputParameters', 'Docuccino\Laravel\Integrations\FormRequest\ValidationRequestExtension', 'Docuccino\Laravel\Integrations\LaravelActions\ActionValidationExtension', 'Docuccino\Laravel\Integrations\SpatieData\DataRequestExtension');

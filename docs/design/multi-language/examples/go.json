@@ -1,0 +1,480 @@
+{
+  "facts": "0.1",
+  "adapter": {
+    "name": "docuccino/go",
+    "version": "0.0.0",
+    "language": "go",
+    "framework": "net/http"
+  },
+  "packages": {
+    "std": "1.25.0"
+  },
+  "securitySchemes": {
+    "bearerAuth": {
+      "type": "http",
+      "scheme": "bearer"
+    }
+  },
+  "types": {
+    "example.com/helpdesk/tickets.Ticket": {
+      "identity": "go:example.com/helpdesk/tickets.Ticket",
+      "name": "Ticket",
+      "namespace": [
+        "Helpdesk",
+        "Tickets"
+      ],
+      "description": "Something a customer asked for help with.",
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int",
+            "format": "int64"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "subject",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "status",
+          "type": {
+            "kind": "ref",
+            "type": "example.com/helpdesk/tickets.Status"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "tags",
+          "type": {
+            "kind": "list",
+            "items": {
+              "kind": "scalar",
+              "scalar": "string"
+            }
+          },
+          "presence": "optional"
+        },
+        {
+          "name": "opened_at",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string",
+            "format": "date-time"
+          },
+          "presence": "required",
+          "description": "When the customer wrote in."
+        }
+      ]
+    },
+    "example.com/helpdesk/tickets.Status": {
+      "identity": "go:example.com/helpdesk/tickets.Status",
+      "name": "Status",
+      "namespace": [
+        "Helpdesk",
+        "Tickets"
+      ],
+      "cases": [
+        {
+          "name": "StatusOpen",
+          "value": "open",
+          "description": "Somebody still has to answer."
+        },
+        {
+          "name": "StatusClosed",
+          "value": "closed"
+        }
+      ]
+    },
+    "example.com/helpdesk/tickets.NewTicket": {
+      "identity": "go:example.com/helpdesk/tickets.NewTicket",
+      "name": "NewTicket",
+      "namespace": [
+        "Helpdesk",
+        "Tickets"
+      ],
+      "fields": [
+        {
+          "name": "subject",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "tags",
+          "type": {
+            "kind": "list",
+            "items": {
+              "kind": "scalar",
+              "scalar": "string"
+            }
+          },
+          "presence": "optional"
+        }
+      ]
+    },
+    "example.com/helpdesk/tickets.TicketPage": {
+      "identity": "go:example.com/helpdesk/tickets.TicketPage",
+      "name": "TicketPage",
+      "namespace": [
+        "Helpdesk",
+        "Tickets"
+      ],
+      "fields": [
+        {
+          "name": "data",
+          "type": {
+            "kind": "list",
+            "items": {
+              "kind": "ref",
+              "type": "example.com/helpdesk/tickets.Ticket"
+            }
+          },
+          "presence": "required"
+        },
+        {
+          "name": "page",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "total",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required"
+        }
+      ]
+    },
+    "example.com/helpdesk/web.Problem": {
+      "identity": "go:example.com/helpdesk/web.Problem",
+      "name": "Problem",
+      "namespace": [
+        "Helpdesk",
+        "Web"
+      ],
+      "fields": [
+        {
+          "name": "title",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "status",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "required"
+        },
+        {
+          "name": "detail",
+          "type": {
+            "kind": "scalar",
+            "scalar": "string"
+          },
+          "presence": "optional"
+        }
+      ]
+    }
+  },
+  "operations": [
+    {
+      "method": "POST",
+      "path": "/tickets",
+      "handler": "example.com/helpdesk/tickets.Create",
+      "group": "Tickets",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "authorization": [],
+      "facts": [
+        {
+          "fact": "operation",
+          "affects": "operation",
+          "producer": "docblock",
+          "layer": "docblock",
+          "operationId": "createTicket",
+          "summary": "Opens a ticket."
+        },
+        {
+          "fact": "security",
+          "affects": "security",
+          "producer": "integration:web",
+          "layer": "integration",
+          "anyOf": [
+            {
+              "bearerAuth": []
+            }
+          ]
+        },
+        {
+          "fact": "body",
+          "affects": "body",
+          "producer": "inference",
+          "layer": "inference",
+          "type": {
+            "kind": "ref",
+            "type": "example.com/helpdesk/tickets.NewTicket"
+          },
+          "mediaTypes": [
+            "application/json"
+          ]
+        },
+        {
+          "fact": "response",
+          "affects": "response:201",
+          "producer": "inference",
+          "layer": "inference",
+          "status": 201,
+          "mediaType": "application/json",
+          "type": {
+            "kind": "ref",
+            "type": "example.com/helpdesk/tickets.Ticket"
+          },
+          "description": "The ticket, opened."
+        },
+        {
+          "fact": "error",
+          "affects": "response:401",
+          "producer": "integration:web",
+          "layer": "integration",
+          "status": 401,
+          "mediaType": "application/problem+json",
+          "type": {
+            "kind": "ref",
+            "type": "example.com/helpdesk/web.Problem"
+          },
+          "description": "No valid token was sent."
+        },
+        {
+          "fact": "error",
+          "affects": "response:422",
+          "producer": "integration:web",
+          "layer": "integration",
+          "status": 422,
+          "mediaType": "application/problem+json",
+          "type": {
+            "kind": "ref",
+            "type": "example.com/helpdesk/web.Problem"
+          },
+          "description": "The ticket has no subject."
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/tickets",
+      "handler": "example.com/helpdesk/tickets.List",
+      "group": "Tickets",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "authorization": [],
+      "facts": [
+        {
+          "fact": "operation",
+          "affects": "operation",
+          "producer": "docblock",
+          "layer": "docblock",
+          "operationId": "listTickets",
+          "summary": "Lists tickets, newest first."
+        },
+        {
+          "fact": "security",
+          "affects": "security",
+          "producer": "integration:web",
+          "layer": "integration",
+          "anyOf": [
+            {
+              "bearerAuth": []
+            }
+          ]
+        },
+        {
+          "fact": "parameter",
+          "affects": "query",
+          "producer": "inference",
+          "layer": "inference",
+          "name": "status",
+          "type": {
+            "kind": "ref",
+            "type": "example.com/helpdesk/tickets.Status"
+          },
+          "presence": "optional",
+          "description": "Only tickets in this state."
+        },
+        {
+          "fact": "parameter",
+          "affects": "query",
+          "producer": "inference",
+          "layer": "inference",
+          "name": "page",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int"
+          },
+          "presence": "optional",
+          "constraints": [
+            {
+              "is": "minimum",
+              "value": 1
+            }
+          ],
+          "default": 1
+        },
+        {
+          "fact": "response",
+          "affects": "response:200",
+          "producer": "inference",
+          "layer": "inference",
+          "status": 200,
+          "mediaType": "application/json",
+          "type": {
+            "kind": "ref",
+            "type": "example.com/helpdesk/tickets.TicketPage"
+          },
+          "description": "One page of tickets."
+        },
+        {
+          "fact": "error",
+          "affects": "response:401",
+          "producer": "integration:web",
+          "layer": "integration",
+          "status": 401,
+          "mediaType": "application/problem+json",
+          "type": {
+            "kind": "ref",
+            "type": "example.com/helpdesk/web.Problem"
+          },
+          "description": "No valid token was sent."
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/tickets/{id}",
+      "handler": "example.com/helpdesk/tickets.Show",
+      "group": "Tickets",
+      "security": [],
+      "authorization": [],
+      "facts": [
+        {
+          "fact": "operation",
+          "affects": "operation",
+          "producer": "docblock",
+          "layer": "docblock",
+          "operationId": "getTicket",
+          "summary": "Shows a ticket."
+        },
+        {
+          "fact": "parameter",
+          "affects": "path",
+          "producer": "inference",
+          "layer": "inference",
+          "name": "id",
+          "type": {
+            "kind": "scalar",
+            "scalar": "int",
+            "format": "int64"
+          },
+          "presence": "required"
+        },
+        {
+          "fact": "response",
+          "affects": "response:200",
+          "producer": "inference",
+          "layer": "inference",
+          "status": 200,
+          "mediaType": "application/json",
+          "type": {
+            "kind": "ref",
+            "type": "example.com/helpdesk/tickets.Ticket"
+          },
+          "description": "The ticket."
+        },
+        {
+          "fact": "error",
+          "affects": "response:404",
+          "producer": "integration:web",
+          "layer": "integration",
+          "status": 404,
+          "mediaType": "application/problem+json",
+          "type": {
+            "kind": "ref",
+            "type": "example.com/helpdesk/web.Problem"
+          },
+          "description": "There is no such ticket."
+        }
+      ]
+    }
+  ],
+  "webhooks": [
+    {
+      "name": "ticket.closed",
+      "method": "POST",
+      "facts": [
+        {
+          "fact": "operation",
+          "affects": "operation",
+          "producer": "docblock",
+          "layer": "docblock",
+          "operationId": "ticketClosed",
+          "summary": "Sent when a ticket is closed."
+        },
+        {
+          "fact": "body",
+          "affects": "body",
+          "producer": "inference",
+          "layer": "inference",
+          "type": {
+            "kind": "ref",
+            "type": "example.com/helpdesk/tickets.Ticket"
+          },
+          "mediaTypes": [
+            "application/json"
+          ]
+        },
+        {
+          "fact": "response",
+          "affects": "response:204",
+          "producer": "fallback",
+          "layer": "fallback",
+          "status": 204,
+          "description": "Received."
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "info",
+      "code": "go.handler-opaque",
+      "message": "tickets.Export writes its answer through an interface, so what it sends is not known.",
+      "source": {
+        "file": "tickets/handlers.go",
+        "line": 91
+      },
+      "help": "Write the answer with web.JSON."
+    }
+  ]
+}

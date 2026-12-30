@@ -188,6 +188,25 @@
         "deviceAuthorization": { "type": "object", "required": ["deviceAuthorizationUrl", "tokenUrl", "scopes"], "additionalProperties": false, "properties": { "deviceAuthorizationUrl": { "$ref": "#/$defs/url" }, "tokenUrl": { "$ref": "#/$defs/url" }, "refreshUrl": { "$ref": "#/$defs/url" }, "scopes": { "type": "object", "additionalProperties": { "type": "string" } } } }
       }
     },
+    "server": {
+      "description": "A Server Object, as OpenAPI writes it.",
+      "type": "object",
+      "required": ["url"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "$ref": "#/$defs/label" },
+        "description": { "type": "string" },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["default"],
+            "additionalProperties": false,
+            "properties": { "default": { "type": "string" }, "enum": { "type": "array", "minItems": 1, "items": { "type": "string" } }, "description": { "type": "string" } }
+          }
+        }
+      }
+    },
     "native": {
       "description": "Something the adapter saw and could not translate. A pack may; otherwise the core widens.",
       "type": "object",
@@ -340,7 +359,7 @@
       "properties": {
         "method": { "$ref": "#/$defs/method" },
         "path": { "description": "Written one way: no slash at the end, no empty, `.` or `..` segment, no query, and escaped only where it has to be, in upper case.", "type": "string", "pattern": "^(?!.*/\\.\\.?(/|$))(?!.*%(?:[0-9A-F]?[a-f]|2[DE]|3[0-9]|[46][1-9A-F]|[57][0-9A]|5F|7E))(/|(/[^/?#\\x00-\\x1f\\x7f]+)+)$" },
-        "host": { "type": "string" },
+        "host": { "description": "Tells it apart from the same path on another host. It is published only as the `servers` of an `operation` fact.", "type": "string" },
         "name": { "type": "string" },
         "handler": { "type": "string" },
         "group": { "description": "What the default tag strategy works from, such as `Post` for a PostController.", "$ref": "#/$defs/label" },
@@ -385,8 +404,8 @@
           "if": { "properties": { "fact": { "const": "operation" } } },
           "then": {
             "description": "Every part is as it will be published, and one left out is not stated.",
-            "anyOf": [{ "required": ["operationId"] }, { "required": ["summary"] }, { "required": ["description"] }, { "required": ["tags"] }, { "required": ["deprecated"] }, { "required": ["internal"] }, { "required": ["requestDescription"] }],
-            "properties": { "affects": { "const": "operation" }, "operationId": { "$ref": "#/$defs/label" }, "summary": { "type": "string" }, "description": { "type": "string" }, "tags": { "type": "array", "items": { "$ref": "#/$defs/label" } }, "deprecated": { "type": "boolean" }, "internal": { "description": "Whether it is left out of what outsiders are shown.", "type": "boolean" }, "requestDescription": { "description": "How to fill in this operation's body, where it has one, beside what the body's type says of itself.", "type": "string" } }
+            "anyOf": [{ "required": ["operationId"] }, { "required": ["summary"] }, { "required": ["description"] }, { "required": ["tags"] }, { "required": ["deprecated"] }, { "required": ["internal"] }, { "required": ["requestDescription"] }, { "required": ["servers"] }],
+            "properties": { "affects": { "const": "operation" }, "operationId": { "$ref": "#/$defs/label" }, "summary": { "type": "string" }, "description": { "type": "string" }, "tags": { "type": "array", "items": { "$ref": "#/$defs/label" } }, "deprecated": { "type": "boolean" }, "internal": { "description": "Whether it is left out of what outsiders are shown.", "type": "boolean" }, "requestDescription": { "description": "How to fill in this operation's body, where it has one, beside what the body's type says of itself.", "type": "string" }, "servers": { "description": "Where it is served from, in place of the document's own servers.", "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/server" } } }
           }
         },
         {

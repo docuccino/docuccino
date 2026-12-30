@@ -16,6 +16,7 @@ dataset('draft documents', [
     'Laravel Go' => ['facts', 'laravel-go.json'],
     'Laravel Rust' => ['facts', 'laravel-rust.json'],
     'Symfony' => ['facts', 'symfony.json'],
+    'Go, read whole by the core' => ['facts', 'go.json'],
     'a pack' => ['pack', 'pack.yaml'],
     'performance evidence' => ['performance', 'performance.json'],
 ]);
@@ -32,7 +33,7 @@ it('has a row for every example', function (): void {
     $files = array_map(basename(...), (array) glob(dirname(__DIR__, 2).'/docs/design/multi-language/examples/*'));
     sort($files);
 
-    expect($files)->toBe(['laravel-go.json', 'laravel-php.json', 'laravel-rust.json', 'pack.yaml', 'performance.json', 'symfony.json']);
+    expect($files)->toBe(['go.json', 'laravel-go.json', 'laravel-php.json', 'laravel-rust.json', 'pack.yaml', 'performance.json', 'symfony.json']);
 });
 
 it('holds a known fact to its members', function (array $fact, bool $accepted): void {
@@ -59,6 +60,8 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
 
     return [
         'an operation, whole' => [[...$operation, 'summary' => 'Lists posts.', 'description' => "Newest\nfirst.", 'tags' => ['Posts'], 'deprecated' => true, 'internal' => false, 'requestDescription' => 'Send it whole.'], true],
+        'an operation on a host of its own' => [['fact' => 'operation', 'servers' => [['url' => 'https://{a}.example.com', 'variables' => ['a' => ['enum' => ['b'], 'default' => 'b']]]]], true],
+        'a server variable with no default' => [['fact' => 'operation', 'servers' => [['url' => 'https://{a}.example.com', 'variables' => ['a' => ['enum' => ['b']]]]]], false],
         'an operation in part' => [['fact' => 'operation', 'deprecated' => true], true],
         'an operation of which nothing is said' => [['fact' => 'operation'], false],
         'an operation that affects something else' => [[...$operation, 'affects' => 'query'], false],
