@@ -66,6 +66,7 @@ Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
 | `adapter` | Name, version, language, framework |
 | `packages` | Installed packages and their resolved versions |
 | `securitySchemes` | What each scheme named by a `security` fact is. One in `docuccino.yaml` with the same name wins, with a diagnostic when they differ |
+| `responses` | Each answer the application shares between operations itself, which a fact names with `sharedResponse` |
 | `packs` | Packs the adapter found, inlined (§6) |
 | `types` | Every named type: fields, enum cases, another type such as a union, or a literal JSON Schema |
 | `operations` | One entry per method, path and host: who may call it, and a list of facts |
@@ -81,8 +82,9 @@ because what is found of one depends on those settings.
 | `operation` | What is said of the operation as a whole: its operation id, prose and tags, and whether it is deprecated or internal |
 | `parameter` | One path, query, header or cookie parameter, or part of what is known of one |
 | `body` | The request body, its media types, and whether it may be left out |
-| `response`, `error` | A status, its body and media type. The status may be `5XX` or `default` |
-| `response.header` | One header sent with a status |
+| `response`, `error` | A status, its body, media type and headers. The status may be `5XX` or `default` |
+| `response.examples` | Bodies sent at a status in one media type |
+| `response.settled` | Somebody named the status that `3XX` or `default` only stood in for |
 | `security` | Which schemes satisfy the operation |
 | `authorization` | What a caller must have been granted beyond that: permissions, roles or token abilities |
 | `native` | "I saw this and could not translate it" (§6) |
@@ -143,9 +145,12 @@ A whole document nests at most 128 deep, and one that nested deeper could not be
   of that header.
 - **A field that turns on another is described in words**, such as "Required when `type` is `card`.", where no limit
   says it. The words are part of the field's description.
-- **Several facts for one status are alternatives.** Bodies with the same status and media type become a
-  union, in an order that does not depend on the bundle's. This holds within a layer; a higher layer still
-  replaces a lower one.
+- **Several facts for one status are parts of one answer**, and what wins is decided keyword by keyword. An
+  adapter that finds two bodies of one media type sends their union as one fact. A fact that knows the whole shape
+  says `isWhole`, and one that names a media type a range could only stand in for says `namesMediaType`.
+- **An error is stated as it is sent**, after the application's own exception handling. Which bodies are shared, and
+  which name wins, the core decides over the whole document.
+- **The headers of a status are stated together**, because the document takes them from one producer.
 - **An `operation` fact says what will be published**, and may say only part of it: the docblock's summary and
   the attribute's are two facts. PHP's `tags` have been through `tags.map` already, because a mapper can be a
   class of the application's. An adapter that states no tags sends a `group`, such as `Post` for a
@@ -183,6 +188,9 @@ The core is lenient, and never rejects a bundle for one:
 - **An unknown fact** is not applied, and the core reports it. `affects` says which part of the
   operation it was about, so the core stops claiming certainty there. That is why `affects` is
   required on every fact, known ones included.
+- **An answer that could not be read** may have been a status no other fact names, or a body unlike the one they
+  give. The status it was about stays, or `default` where that is not known, and every body it could have been
+  about becomes one of any shape. That goes for a fact of any kind that affects `response`, other than an example.
 - **An unknown member of a known fact** is reported and ignored. So a member that would change what the
   others mean may not be added: it has to be a new fact. A `security` or `authorization` fact with one is
   refused all the same, because ignoring a mistake there could publish an operation as easier to call.

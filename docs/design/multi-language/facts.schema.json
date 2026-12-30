@@ -30,6 +30,12 @@
       "propertyNames": { "$ref": "#/$defs/componentKey" },
       "additionalProperties": { "$ref": "#/$defs/securityScheme" }
     },
+    "responses": {
+      "description": "Each answer the application itself shares between operations, as an OpenAPI Response Object under the key a fact's `sharedResponse` names it by. A type it refers to is one of `types`.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/componentKey" },
+      "additionalProperties": { "type": "object" }
+    },
     "packs": {
       "type": "array",
       "items": {
@@ -267,11 +273,27 @@
         "facts": { "description": "An ordered log: every fact is applied, and each field goes to the highest rank, then to the first stated.", "type": "array", "items": { "$ref": "#/$defs/fact" } }
       }
     },
+    "responseHeader": {
+      "type": "object",
+      "required": ["name"],
+      "oneOf": [{ "required": ["type"] }, { "required": ["schema"] }, { "required": ["openapi"] }],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/token" },
+        "type": { "$ref": "#/$defs/type" },
+        "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } },
+        "schema": { "description": "As a response's.", "type": "object" },
+        "openapi": { "description": "A whole Header Object, for one the other members cannot say.", "type": "object" },
+        "presence": { "description": "Left out where it is not known whether it is always sent.", "enum": ["required", "optional"] },
+        "description": { "type": "string" },
+        "example": true
+      }
+    },
     "fact": {
       "type": "object",
       "required": ["fact", "affects", "producer", "layer"],
       "properties": {
-        "fact": { "enum": ["operation", "parameter", "body", "response", "error", "response.header", "security", "authorization", "native", "openapi"] },
+        "fact": { "enum": ["operation", "parameter", "body", "response", "error", "response.examples", "response.settled", "security", "authorization", "native", "openapi"] },
         "affects": { "description": "What an older core must stop being certain about when it does not know this fact.", "type": "string", "pattern": "^(path|query|header|cookie|body|security|operation|response(:([1-5](XX|[0-9]{2})|default))?)$" },
         "producer": { "type": "string", "pattern": "^(inference|attribute|docblock|fallback|integration:[a-z0-9]([a-z0-9-]*[a-z0-9])?)$" },
         "layer": { "$ref": "#/$defs/layer" },
@@ -354,10 +376,12 @@
           "if": { "properties": { "fact": { "const": "body" } } },
           "then": {
             "required": ["mediaTypes"],
+            "dependentRequired": { "constraints": ["type"] },
             "oneOf": [{ "required": ["type"] }, { "required": ["schema"] }],
             "properties": {
               "affects": { "const": "body" },
               "type": { "$ref": "#/$defs/type" },
+              "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } },
               "schema": { "description": "In place of `type`, as a named type has one: for a body with no type of its own, whose fields are written here.", "type": "object" },
               "mediaTypes": { "description": "Every one of them may carry it.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+/[!#$%&'*+.^_`|~0-9A-Za-z-]+( *;[ -~]+)?$" } },
               "presence": { "description": "Required when left out.", "enum": ["required", "optional"] }
@@ -368,14 +392,52 @@
           "if": { "properties": { "fact": { "enum": ["response", "error"] } } },
           "then": {
             "required": ["status"],
-            "properties": { "status": { "$ref": "#/$defs/status" }, "type": { "$ref": "#/$defs/type" }, "mediaType": { "type": "string" }, "component": { "$ref": "#/$defs/componentKey" }, "description": { "type": "string" } }
+            "properties": {
+              "status": { "$ref": "#/$defs/status" },
+              "statusRead": { "description": "Whether the status was read, or stands in for one nobody could name. Left out where the fact does not say.", "type": "boolean" },
+              "sharedResponse": { "description": "This answer is the one under that key of the bundle's `responses`.", "$ref": "#/$defs/componentKey" },
+              "component": { "description": "What an error asks to be called where its body is shared. Whether it is shared is the core's to decide.", "$ref": "#/$defs/componentKey" },
+              "componentChosen": { "description": "False where `component` only says the status, so a name somebody chose may replace it.", "const": false },
+              "componentCovers": { "description": "The name is for every media type of the status, not only this one.", "const": "response" },
+              "componentDescription": { "description": "What the error is.", "type": "string" },
+              "description": { "type": "string" },
+              "headers": { "description": "Every header sent with the status, as far as this producer knows. They replace the ones a lower layer states, all together.", "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/responseHeader" } },
+              "mediaType": { "$ref": "#/$defs/label" },
+              "type": { "$ref": "#/$defs/type" },
+              "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } },
+              "schema": { "description": "The body as a literal JSON Schema, where no `type` says what is published. As in `types`, a reference is `#/components/schemas/<key>`.", "type": "object" },
+              "typeDescription": { "description": "What the type the body refers to is, where that is no type of the application's own.", "type": "string" },
+              "isWhole": { "description": "This is the whole shape of the body, not something to add to a lower layer's.", "const": true },
+              "namesMediaType": { "description": "A range a lower layer states, such as `*/*`, only stood in for `mediaType`.", "const": true }
+            },
+            "not": { "required": ["type", "schema"] },
+            "dependentRequired": { "type": ["mediaType"], "constraints": ["type"], "schema": ["mediaType"], "isWhole": ["mediaType"], "namesMediaType": ["mediaType"], "typeDescription": ["mediaType"], "componentChosen": ["component"], "componentCovers": ["component"], "componentDescription": ["component"] },
+            "dependentSchemas": { "mediaType": { "anyOf": [{ "required": ["type"] }, { "required": ["schema"] }] } }
           }
         },
         {
-          "if": { "properties": { "fact": { "const": "response.header" } } },
+          "if": { "properties": { "fact": { "const": "response.examples" } } },
           "then": {
-            "required": ["status", "name", "type", "presence"],
-            "properties": { "status": { "$ref": "#/$defs/status" }, "name": { "$ref": "#/$defs/token" }, "type": { "$ref": "#/$defs/type" }, "presence": { "enum": ["required", "optional"] }, "description": { "type": "string" } }
+            "required": ["status", "mediaType"],
+            "anyOf": [{ "required": ["example"] }, { "required": ["examples"] }],
+            "properties": {
+              "status": { "$ref": "#/$defs/status" },
+              "mediaType": { "$ref": "#/$defs/label" },
+              "example": { "description": "A body that is sent, which may be null. One at the `attribute` layer is declared, and any other steps aside for it." },
+              "filled": { "description": "The members of `example` made up from their type rather than read.", "type": "array", "items": { "type": "string" } },
+              "examples": { "description": "Bodies that are sent, each an OpenAPI Example Object under its name.", "type": "object", "additionalProperties": { "type": "object" } }
+            },
+            "dependentRequired": { "filled": ["example"] }
+          }
+        },
+        {
+          "if": { "properties": { "fact": { "const": "response.settled" } } },
+          "then": {
+            "description": "Somebody named the status that `standIn` only stood in for, which takes over what was found under it. With no status it was taken away again, and `standIn` goes all the same.",
+            "required": ["standIn"],
+            "properties": { "status": { "type": "integer", "minimum": 100, "maximum": 399 }, "standIn": { "enum": ["3XX", "default"] } },
+            "if": { "required": ["status"], "properties": { "standIn": { "const": "3XX" } } },
+            "then": { "properties": { "status": { "minimum": 300 } } }
           }
         },
         {
