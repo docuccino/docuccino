@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Docuccino\Core\Inference\ActionAnalysis;
 use Docuccino\Core\Inference\DType\ClassT;
+use Docuccino\Core\Inference\DType\ScalarT;
 use Docuccino\Core\Inference\ReturnSite;
 use Docuccino\Core\Inference\SourceLocation;
 use Docuccino\Core\Inference\TypeEngine;
@@ -15,9 +16,11 @@ use Docuccino\Laravel\Tests\Support\WorkbenchEngine;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 use Spatie\QueryBuilder\QueryBuilder;
+use Workbench\App\Models\Form;
 
 require_once __DIR__.'/compare.php';
 
@@ -35,6 +38,7 @@ const GENERATED_BODIES = [
     'nothing' => 'return null;',
     'filters' => "return \\Spatie\\QueryBuilder\\QueryBuilder::for(\\Workbench\\App\\Models\\Form::class)->allowedFilters(['name', \\Spatie\\QueryBuilder\\AllowedFilter::exact('status')])->allowedSorts(['name'])->get();",
     'paginate' => "return \\Docuccino\\Laravel\\Tests\\Fixtures\\ApiResources\\ArticleResource::collection(\\Workbench\\App\\Models\\Form::query()->paginate(\$request->integer('per_page', 25)));",
+    'page' => "return \\Workbench\\App\\Models\\Form::query()->paginate(\$request->integer('per_page', 25));",
     'header' => "\$request->header('X-Tenant');\n\n        return null;",
     'resource' => 'return new \\Docuccino\\Laravel\\Tests\\Fixtures\\ApiResources\\ArticleJsonApiResource(null);',
 ];
@@ -72,6 +76,7 @@ const GENERATED_QUERY_NAMES = [
     'nothing' => ["'search'", "'search[a]'", "'filter'", "'filter[a]'"],
     'filters' => ["'filter'", "'filter'", "'filter[status]'", "'filter[new]'", "'filter[a][b]'", "'sort'"],
     'paginate' => ["'page'", "'per_page'", "'page[size]'", "'page[number]'"],
+    'page' => ["'page'", "'per_page'", "'page[size]'", "'page[number]'"],
     'header' => ["'X-Tenant'", "'search'"],
     'resource' => ["'include'", "'fields'", "'fields[articles]'"],
 ];
@@ -278,6 +283,7 @@ function generated_documents(string $checkout, string $folder): array
         $returns = match ($action['body']) {
             'resource' => new ClassT(ArticleJsonApiResource::class),
             'paginate' => new ClassT(AnonymousResourceCollection::class, [new ClassT(ArticleResource::class)]),
+            'page' => new ClassT(LengthAwarePaginator::class, [ScalarT::int(), new ClassT(Form::class)]),
             default => null,
         };
         if ($returns !== null) {
@@ -288,7 +294,7 @@ function generated_documents(string $checkout, string $folder): array
             $class,
             'show',
             ['request' => new ClassT(Request::class)],
-            $action['body'] === 'paginate' ? Builder::class : QueryBuilder::class,
+            in_array($action['body'], ['paginate', 'page'], true) ? Builder::class : QueryBuilder::class,
         );
 
         $path = 'api/generated/'.$number.'/'.($action['route'] === 'optional' ? '{item?}' : '{item}');
