@@ -13,6 +13,7 @@ use Docuccino\Core\Pipeline\GenerationResult;
 use Docuccino\Core\Pipeline\OperationFragment;
 use Docuccino\Laravel\Config\BuildConfig;
 use Docuccino\Laravel\Config\DocumentConfigFactory;
+use Docuccino\Laravel\Extensions\RecordedExamplesExtension;
 use Docuccino\Laravel\Pipeline\DocumentGenerator;
 use Docuccino\Laravel\Tests\Fixtures\OperationFacts\StatedOperationController;
 use Docuccino\Laravel\Tests\Support\BundledBuild;
@@ -183,7 +184,7 @@ it('runs the stand-in where the extension it replaces runs', function (): void {
     [$direct, $after] = operationExtensionsBesideStandIns('stated', OperationPhase::Overrides);
 
     expect($after)->toBe(array_map(
-        static fn (string $class): string => $class === AttributeOverridesExtension::class ? BundledOverridesExtension::class : $class,
+        static fn (string $class): string => in_array($class, [AttributeOverridesExtension::class, RecordedExamplesExtension::class], true) ? BundledOverridesExtension::class : $class,
         $direct,
     ));
 });

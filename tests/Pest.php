@@ -6104,14 +6104,15 @@ function layerReadingFunctions(): array
  * What each concrete class descending from `$contract` does with a parameter of type `$draft`: whether it
  * states a fact on it, and whether it does anything else that could write. Handing the draft on counts as
  * writing, whatever the receiver does, except to a method the same class declares with that type, which is
- * read as well. The first parameter of `handle()` is the draft whether or not it says so.
+ * read as well, or to one of `$helpers`. The first parameter of `handle()` is the draft whether or not it says so.
  * An inherited member counts as the heir's own, a trait's too.
  *
  * @param  list<string>  $sources
  * @param  list<string>  $questions  lower-case names of the draft's methods that write nothing
+ * @param  list<string>  $helpers  each method of another class that only states facts on it, as `Class::method`
  * @return array<string, array{states: bool, writes: bool}> by class, sorted
  */
-function draftUses(array $sources, string $contract, string $draft, array $questions): array
+function draftUses(array $sources, string $contract, string $draft, array $questions, array $helpers = []): array
 {
     $classes = [];
     foreach ($sources as $source) {
@@ -6139,7 +6140,7 @@ function draftUses(array $sources, string $contract, string $draft, array $quest
             $classes[$class->namespacedName->toString()] = [
                 'concrete' => $class instanceof Node\Stmt\Class_ && ! $class->isAbstract(),
                 'above' => array_map(static fn (Node\Name $name): string => $name->toString(), $above),
-                ...draftUsesOf($class, $draft, $questions),
+                ...draftUsesOf($class, $draft, $questions, $helpers),
             ];
         }
     }
@@ -6172,15 +6173,28 @@ function draftUses(array $sources, string $contract, string $draft, array $quest
  * One class's share of {@see draftUses()}.
  *
  * @param  list<string>  $questions
+ * @param  list<string>  $helpers
  * @return array{states: bool, writes: bool}
  */
-function draftUsesOf(Node\Stmt\ClassLike $class, string $draft, array $questions): array
+function draftUsesOf(Node\Stmt\ClassLike $class, string $draft, array $questions, array $helpers = []): array
 {
     $finder = new NodeFinder;
     $typed = static fn (Node\Param $param): bool => ($type = $param->type instanceof Node\NullableType ? $param->type->type : $param->type) instanceof Node\Name && $type->toString() === $draft;
     $own = [];
     foreach ($class->getMethods() as $method) {
         $own[$method->name->toLowerString()] = $method->params;
+    }
+    // The type of each property, which is how a class it is handed to is known.
+    $held = [];
+    foreach ($class->getProperties() as $property) {
+        foreach ($property->props as $prop) {
+            $held[$prop->name->toString()] = $property->type;
+        }
+    }
+    foreach ($class->getMethod('__construct')->params ?? [] as $param) {
+        if ($param->flags !== 0 && $param->var instanceof Node\Expr\Variable && is_string($param->var->name)) {
+            $held[$param->var->name] = $param->type;
+        }
     }
     $states = false;
     $writes = false;
@@ -6196,10 +6210,26 @@ function draftUsesOf(Node\Stmt\ClassLike $class, string $draft, array $questions
 
         $isDraft = static fn (Node $node): bool => $node instanceof Node\Expr\Variable && in_array($node->name, $named, true);
         $harmless = [];
-        foreach ($finder->findInstanceOf($method->stmts ?? [], Node\Expr\MethodCall::class) as $call) {
+        foreach ($finder->find($method->stmts ?? [], static fn (Node $node): bool => $node instanceof Node\Expr\MethodCall || $node instanceof Node\Expr\StaticCall) as $call) {
             $called = $call->name instanceof Node\Identifier ? $call->name->toLowerString() : '';
-            if ($isDraft($call->var) && ($called === 'state' || in_array($called, $questions, true))) {
-                $states = $states || $called === 'state';
+            $on = $call instanceof Node\Expr\StaticCall ? $call->class : null;
+            if ($call instanceof Node\Expr\MethodCall && $call->var instanceof Node\Expr\PropertyFetch && $call->var->name instanceof Node\Identifier) {
+                $on = $held[$call->var->name->toString()] ?? null;
+            }
+            if ($on instanceof Node\Name && $call->name instanceof Node\Identifier && in_array($on->toString().'::'.$call->name->toString(), $helpers, true)) {
+                foreach ($call->args as $argument) {
+                    if ($argument instanceof Node\Arg && $isDraft($argument->value)) {
+                        $states = true;
+                        $harmless[] = $argument->value;
+                    }
+                }
+            }
+            if ($call instanceof Node\Expr\StaticCall) {
+                continue;
+            }
+
+            if ($isDraft($call->var) && (in_array($called, ['state', 'answer'], true) || in_array($called, $questions, true))) {
+                $states = $states || ! in_array($called, $questions, true);
                 $harmless[] = $call->var;
             }
             if ($call->var instanceof Node\Expr\Variable && $call->var->name === 'this') {
