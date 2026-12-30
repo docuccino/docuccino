@@ -2419,8 +2419,8 @@ So this is one place the project accepts a precise claim over a vague one, again
 the reason is that the vague answer here is not cheap: it is paid on almost every array-typed property in
 the document.
 
-None of the three holds for an array of `mixed` whose key may be an int or a string: a bare `array` as the
-analyser reads it, `mixed[]`, `array<array-key, mixed>`. It is not a spelling of a list of anything, and
+None of the three holds for an array of `mixed` whose key may be an int or something else: a bare `array` as the
+analyser reads it, `mixed[]`, `array<array-key, ?mixed>`, `array<mixed, mixed>`. It is not a spelling of a list of anything, and
 `$request->all()` is an object on nearly every request. It is a `MapT` whose key is int-capable, and the
 schema mapper publishes that as `type: [array, object]` with no claim about the items.
 `array<int, mixed>` is still a list.

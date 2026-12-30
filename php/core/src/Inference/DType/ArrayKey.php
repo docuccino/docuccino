@@ -17,10 +17,31 @@ final class ArrayKey
     /** The `array<K, V>` decision: a list for an int-capable key, else a keyed map. */
     public static function arrayOf(DType $key, DType $value): DType
     {
-        // `array`, `mixed[]`, `array<array-key, mixed>`. A key that is only an int is still a list's.
-        $untyped = $key instanceof UnionT && $value instanceof UnknownT && $value->reason === 'mixed';
+        if (self::isMixed($value)) {
+            // `array`, `mixed[]`, `array<mixed, mixed>`: every spelling of anything under any key is one type.
+            $key = self::isMixed($key) ? UnionT::of([ScalarT::int(), ScalarT::string()]) : $key;
 
-        return self::mayBeInt($key) && ! $untyped ? new ListT($value) : new MapT($key, $value);
+            if (self::mayBeInt($key) && self::mayBeOther($key)) {
+                return new MapT($key, new UnknownT('mixed'));
+            }
+        }
+
+        return self::mayBeInt($key) ? new ListT($value) : new MapT($key, $value);
+    }
+
+    /** Whether a type is `mixed`, which a union with anything still is: `?mixed`, `mixed|null`. */
+    private static function isMixed(DType $type): bool
+    {
+        return $type instanceof UnionT
+            ? array_filter($type->members, self::isMixed(...)) !== []
+            : $type instanceof UnknownT && $type->reason === 'mixed';
+    }
+
+    /** Whether an int-capable key may be something else too, which no int-only union (`1|2`) may. */
+    private static function mayBeOther(DType $key): bool
+    {
+        return $key instanceof UnionT
+            && array_filter($key->members, static fn (DType $member): bool => ! self::mayBeInt($member) || self::mayBeOther($member)) !== [];
     }
 
     /** Whether an array with this key can carry an int key — a union counts if any member can. */

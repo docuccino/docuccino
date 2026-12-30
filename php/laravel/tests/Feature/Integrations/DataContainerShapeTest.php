@@ -309,6 +309,16 @@ it('lets the declared container survive every rule vocabulary combination', func
         'maxProperties' => 100,
     ])],
 
+    // A map of arrays nothing says the keys of: Laravel's `array` on a value takes `[1, 2]` and `{"a": 1}` alike.
+    'map of either + `.*` override' => ['theme', (new TypeStringParser)->parse('array<string, mixed[]>'), containerOverride(['theme.*' => ['array']]), [
+        'type' => 'object',
+        'additionalProperties' => ['type' => ['array', 'object']],
+    ]],
+    'map of either' => ['theme', (new TypeStringParser)->parse('array<string, mixed[]>'), null, [
+        'type' => 'object',
+        'additionalProperties' => ['type' => ['array', 'object'], 'items' => [], 'additionalProperties' => []],
+    ]],
+
     // ── A recovered list. Nothing here may move: the container it declares and the rule word an override
     // restates agree already, so the size keyword counts items and the `.*` constraints stay in `items`.
     'list' => ['tags', new ListT(ScalarT::string()), null, [

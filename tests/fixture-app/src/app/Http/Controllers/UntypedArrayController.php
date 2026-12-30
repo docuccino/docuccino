@@ -64,6 +64,21 @@ final class UntypedArrayController extends Controller
         return response()->json($this->names());
     }
 
+    public function anyKey(): JsonResponse
+    {
+        return response()->json($this->anything());
+    }
+
+    public function nullableValues(): JsonResponse
+    {
+        return response()->json($this->anythingOrNull());
+    }
+
+    public function numbered(): JsonResponse
+    {
+        return response()->json($this->slots());
+    }
+
     public function settings(): JsonResponse
     {
         return response()->json($this->keyed());
@@ -73,6 +88,24 @@ final class UntypedArrayController extends Controller
     private function names(): array
     {
         return ['Ada', 'Grace'];
+    }
+
+    /** @return array<mixed, mixed> */
+    private function anything(): array
+    {
+        return [];
+    }
+
+    /** @return array<array-key, mixed|null> */
+    private function anythingOrNull(): array
+    {
+        return [];
+    }
+
+    /** @return array<1|2, mixed> */
+    private function slots(): array
+    {
+        return [];
     }
 
     /** @return array<string, mixed> */

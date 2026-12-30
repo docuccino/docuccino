@@ -12,6 +12,7 @@ use Docuccino\Core\Inference\DType\NullT;
 use Docuccino\Core\Inference\DType\ScalarT;
 use Docuccino\Core\Inference\DType\UnionT;
 use Docuccino\Core\Inference\DType\UnknownT;
+use Docuccino\Core\TypeGrammar\TypeStringParser;
 
 /**
  * The `array<K, V>` list-vs-map rule, owned here so the docblock grammar and the PHPStan translator
@@ -66,7 +67,18 @@ it('keeps the keys of an array of mixed open where they may be ints or strings',
 })->with([
     'array, mixed[], array<array-key, mixed>' => [UnionT::of([ScalarT::int(), ScalarT::string()]), new UnknownT('mixed'), MapT::class],
     'array<int, mixed>' => [ScalarT::int(), new UnknownT('mixed'), ListT::class],
+    // A union of ints is still only ints.
+    'array<1|2, mixed>' => [UnionT::of([new LiteralT(1), new LiteralT(2)]), new UnknownT('mixed'), ListT::class],
+    'array<string, mixed>' => [ScalarT::string(), new UnknownT('mixed'), MapT::class],
+    "array<'a'|'b', mixed>" => [UnionT::of([new LiteralT('a'), new LiteralT('b')]), new UnknownT('mixed'), MapT::class],
     'string[]' => [UnionT::of([ScalarT::int(), ScalarT::string()]), ScalarT::string(), ListT::class],
     // The value had a type, which this build could not read; its author still wrote `V[]`.
     'V[] of an unread V' => [UnionT::of([ScalarT::int(), ScalarT::string()]), new UnknownT('translation depth budget exhausted'), ListT::class],
+]);
+
+it('reads every spelling of anything under any key as the one type', function (string $written): void {
+    expect((new TypeStringParser)->parse($written))->toEqual(new MapT(UnionT::of([ScalarT::int(), ScalarT::string()]), new UnknownT('mixed')));
+})->with([
+    'mixed[]', '(mixed|null)[]', 'array<mixed>', 'array<?mixed>', 'array<array-key, mixed>', 'array<array-key, ?mixed>',
+    'array<array-key, mixed|null>', 'array<int|string, mixed>', 'array<mixed, mixed>', 'array<mixed, ?mixed>', 'non-empty-array<mixed>',
 ]);

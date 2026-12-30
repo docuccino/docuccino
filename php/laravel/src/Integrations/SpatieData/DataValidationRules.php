@@ -280,7 +280,7 @@ final class DataValidationRules
     }
 
     /**
-     * Whether these rules carry a map whose value schema is itself an object.
+     * Whether these rules carry a map whose value schema is itself an object, and not one that may be a list.
      *
      * @param  list<ValidationRule>  $rules
      */
@@ -295,7 +295,7 @@ final class DataValidationRules
         $decoded = json_decode($json, true);
         $type = is_array($decoded) ? $decoded['type'] ?? null : null;
 
-        return $type === 'object' || (is_array($type) && in_array('object', $type, true));
+        return in_array('object', (array) $type, true) && ! in_array('array', (array) $type, true);
     }
 
     /**

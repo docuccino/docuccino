@@ -16,7 +16,7 @@ beforeEach(function (): void {
 });
 
 it('publishes an array of unknown keys as a list or an object', function (): void {
-    $methods = ['helper', 'json', 'constructed', 'returned', 'nested', 'extended', 'nullable', 'values', 'named', 'settings'];
+    $methods = ['helper', 'json', 'constructed', 'returned', 'nested', 'extended', 'nullable', 'values', 'anyKey', 'nullableValues', 'numbered', 'named', 'settings'];
     $published = [];
     foreach (FixtureRunner::analyzeMany('app/Http/Controllers/UntypedArrayController.php', 'App\\Http\\Controllers\\UntypedArrayController', $methods) as $method => $raw) {
         $type = ActionAnalysis::fromArray($raw)->returns[0]->type;
@@ -36,6 +36,10 @@ it('publishes an array of unknown keys as a list or an object', function (): voi
         'extended' => $either,
         'nullable' => ['type' => ['array', 'object', 'null'], 'items' => [], 'additionalProperties' => []],
         'values' => ['type' => 'array', 'items' => []],
+        'anyKey' => $either,
+        'nullableValues' => $either,
+        // Whatever it holds, no key is anything but an int.
+        'numbered' => ['type' => 'array', 'items' => []],
         'named' => ['type' => 'array', 'items' => ['type' => 'string']],
         'settings' => ['type' => 'object', 'additionalProperties' => []],
     ]);
