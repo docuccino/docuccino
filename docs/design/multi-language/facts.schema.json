@@ -134,6 +134,26 @@
         "unreadable": { "description": "Why a link an author wrote could not be sent.", "type": "array", "items": { "$ref": "#/$defs/spelling" } }
       }
     },
+    "workflowStep": {
+      "description": "One call in a sequence a consumer follows. The core puts the steps of each workflow together. An expression is one of Arazzo's, such as `$inputs.email`, `$response.body#/id` or `$steps.open.outputs.ticket`.",
+      "type": "object",
+      "required": ["workflow"],
+      "additionalProperties": false,
+      "properties": {
+        "workflow": { "description": "The id of the workflow, of letters, digits, `_` and `-`.", "type": "string" },
+        "order": { "description": "Where the step runs, low to high. Each step of a workflow has its own.", "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+        "id": { "description": "What later steps call this one. The operation id where it is left out.", "type": "string" },
+        "description": { "type": "string" },
+        "parameters": { "description": "Parameter => a value or an expression. Where it travels is read off the operation, which has to have it.", "type": "object" },
+        "body": { "description": "What is sent, its members values or expressions.", "type": ["object", "array"] },
+        "contentType": { "description": "`application/json` where it is left out.", "type": "string" },
+        "outputs": { "description": "Name => the expression a later step reads it by.", "type": "object", "additionalProperties": { "type": "string" } },
+        "unreadable": { "description": "Why a step an author wrote could not be sent, in place of everything but the workflow.", "type": "string" }
+      },
+      "if": { "required": ["unreadable"] },
+      "then": { "maxProperties": 2 },
+      "else": { "required": ["order"] }
+    },
     "words": { "description": "Every path in it is relative to the project.", "type": "string", "maxLength": 65536, "pattern": "\\S" },
     "diagnostic": {
       "type": "object",
@@ -367,6 +387,7 @@
         "security": { "description": "What the operation ends up asking for: what its facts come to, or the document's own security where they name none. Any one of these will do, and an empty list lets anybody in.", "$ref": "#/$defs/requirements" },
         "authorization": { "description": "What a caller must have been granted beyond that, once every fact is weighed. Empty where that is nothing.", "$ref": "#/$defs/grants" },
         "links": { "$ref": "#/$defs/links" },
+        "workflowSteps": { "description": "Each step of a workflow that this operation is.", "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/workflowStep" } },
         "source": { "$ref": "#/$defs/source" },
         "dependencies": { "description": "The files that what is said here was read from. Nothing is made of them yet.", "type": "array", "items": { "$ref": "#/$defs/file" } },
         "facts": { "description": "An ordered log: every fact is applied, and each field goes to the highest rank, then to the first stated.", "type": "array", "items": { "$ref": "#/$defs/fact" } }

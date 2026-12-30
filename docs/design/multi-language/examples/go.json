@@ -253,6 +253,21 @@
         }
       ],
       "authorization": [],
+      "workflowSteps": [
+        {
+          "workflow": "open-ticket",
+          "order": 1,
+          "id": "open",
+          "description": "Say what is wrong.",
+          "body": {
+            "subject": "$inputs.subject",
+            "urgent": true
+          },
+          "outputs": {
+            "ticket": "$response.body#/id"
+          }
+        }
+      ],
       "facts": [
         {
           "fact": "operation",
@@ -434,6 +449,15 @@
       "dependencies": [
         "tickets/handlers.go",
         "tickets/ticket.go"
+      ],
+      "workflowSteps": [
+        {
+          "workflow": "open-ticket",
+          "order": 2,
+          "parameters": {
+            "id": "$steps.open.outputs.ticket"
+          }
+        }
       ],
       "facts": [
         {

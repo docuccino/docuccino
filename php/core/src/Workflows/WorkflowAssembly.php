@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Workflows;
+namespace Docuccino\Core\Workflows;
 
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Diagnostics\Severity;
@@ -19,7 +19,7 @@ use Docuccino\Core\Extensions\Contracts\RouteNoteCollector;
 use Docuccino\Core\Extensions\Document\UirDocumentDraft;
 use Docuccino\Core\Extensions\Ordering\ExtensionOrder;
 use Docuccino\Core\Extensions\Ordering\Priorities;
-use Docuccino\Laravel\Versioning\ApiVersionTransformer;
+use Docuccino\Core\Extensions\Schema\UnusableBodyDeclarations;
 
 /**
  * Turns what each operation said about the workflows it takes part in into the document's
@@ -36,12 +36,12 @@ use Docuccino\Laravel\Versioning\ApiVersionTransformer;
  *
  * A step whose operation this document does not publish is dropped in silence. That is the multi-document
  * case rather than a mistake — one workflow's steps can live in documents that do not overlap — and a
- * warning there would fire on every build of every application that splits its routes. It runs after API
- * versioning, so "publish" means what the version being documented publishes.
+ * warning there would fire on every build of every application that splits its routes. An adapter that takes
+ * operations away, as API versioning does, declares itself `before` this, so "publish" means what is left.
  *
  * @internal
  */
-#[ExtensionOrder(priority: Priorities::LATE, after: [ApiVersionTransformer::class])]
+#[ExtensionOrder(priority: Priorities::LATE)]
 final class WorkflowAssembly implements DocumentTransformer, RouteNoteCollector
 {
     /** What a workflow id and a step id may be spelled with, which is Arazzo's own character set. */
@@ -204,7 +204,7 @@ final class WorkflowAssembly implements DocumentTransformer, RouteNoteCollector
             $parameters[] = new StepParameter($name, $in, $value);
         }
 
-        $payload = is_array($step['body'] ?? null) ? $step['body'] : [];
+        $payload = $step['body'] ?? null;
         $description = is_string($step['description'] ?? null) ? $step['description'] : '';
 
         $outputs = self::expressions($step['outputs'] ?? null);
@@ -213,7 +213,7 @@ final class WorkflowAssembly implements DocumentTransformer, RouteNoteCollector
             $undocumented = ResponsePointer::undocumented($operation, $doc, $expression);
 
             if ($undocumented !== null) {
-                $context->report(self::outputUndocumented($workflow, $stepId, $name, $undocumented));
+                $context->report(self::outputUndocumented($workflow, $stepId, (string) $name, $undocumented));
             }
         }
 
@@ -222,7 +222,7 @@ final class WorkflowAssembly implements DocumentTransformer, RouteNoteCollector
             operation: $node,
             description: $description === '' ? null : $description,
             parameters: $parameters,
-            body: $payload === [] ? null : new StepBody(
+            body: $payload === null ? null : new StepBody(
                 is_string($step['contentType'] ?? null) && $step['contentType'] !== '' ? $step['contentType'] : 'application/json',
                 $payload,
             ),
@@ -250,8 +250,8 @@ final class WorkflowAssembly implements DocumentTransformer, RouteNoteCollector
     /**
      * One entry per DECLARATION, not per route that reached it.
      *
-     * An action bound to more than one route records the same `#[WorkflowStep]` once per route, and
-     * they are identical but for the route. Left as several, one attribute produces "two steps are
+     * A handler bound to more than one route records the same declaration once per route, and
+     * they are identical but for the route. Left as several, one declaration produces "two steps are
      * both called read" and "2 steps both declare order 2" — reports whose remedy is to edit a second
      * declaration that does not exist, which is the diagnostic that teaches people to stop reading the
      * channel. So they collapse, and the survivor is chosen by route signature rather than by which
@@ -645,7 +645,7 @@ final class WorkflowAssembly implements DocumentTransformer, RouteNoteCollector
                 $route === '' ? 'an operation' : $route,
                 $reason,
             ),
-            help: 'A step is carried as JSON, so its `parameters` and `body` have to be values JSON can hold — scalars, arrays of them, and the runtime expressions. A pure enum case or a non-UTF-8 string is the usual cause; write the value the wire carries instead.',
+            help: 'A step is carried as JSON, so its `parameters` and `body` have to be values JSON can hold — scalars, arrays of them, and the runtime expressions. Text that is not UTF-8, or a value JSON has no form for, is the usual cause; write the value the wire carries instead.',
         );
     }
 
@@ -658,7 +658,7 @@ final class WorkflowAssembly implements DocumentTransformer, RouteNoteCollector
                 'The configuration describes a workflow "%s" that no operation declares a step of, so nothing carries the description.',
                 $id,
             ),
-            help: 'Config enriches a workflow that #[WorkflowStep] declares; it does not create one. Check the spelling, or retire the entry if the workflow is gone.',
+            help: 'Config enriches a workflow that operations declare steps of; it does not create one. Check the spelling, or retire the entry if the workflow is gone.',
         );
     }
 }

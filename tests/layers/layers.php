@@ -92,6 +92,7 @@ return [
     'Docuccino\Core\Extensions\Validation\DeclaredFields' => 'source',
     'Docuccino\Core\Extensions\Validation\RecoveredRequest' => 'split',
     'Docuccino\Core\Facts\\' => 'assemble',
+    'Docuccino\Core\Facts\LiteralObjects' => 'shared',
     'Docuccino\Core\Identity\\' => 'shared',
     'Docuccino\Core\Identity\OperationIdentities' => 'assemble',
     'Docuccino\Core\Inference\\' => 'source',
@@ -147,6 +148,7 @@ return [
     'Docuccino\Core\TypeGrammar\\' => 'source',
     'Docuccino\Core\TypeGrammar\DeclaredTypeParser' => 'assemble',
     'Docuccino\Core\Versioning\\' => 'shared',
+    'Docuccino\Core\Workflows\\' => 'assemble',
     'Docuccino\Inference\PhpStan\Analysis\\' => 'source',
     'Docuccino\Inference\PhpStan\Extensions\\' => 'source',
     'Docuccino\Inference\PhpStan\Metadata\\' => 'source',
@@ -316,6 +318,5 @@ return [
     'Docuccino\Laravel\Versioning\VersionChangeCollector' => 'split',
     'Docuccino\Laravel\Webhooks\\' => 'assemble',
     'Docuccino\Laravel\Webhooks\WebhookCollector' => 'source',
-    'Docuccino\Laravel\Workflows\\' => 'assemble',
-    'Docuccino\Laravel\Workflows\WorkflowStepExtension' => 'source',
+    'Docuccino\Laravel\Workflows\\' => 'source',
 ];

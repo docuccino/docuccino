@@ -243,6 +243,21 @@ it('holds the rest of a bundle to the rules the design states', function (Closur
     'a parameter looked up by nothing' => [function (stdClass $b): void {
         $b->operations[0]->links = (object) ['takes' => (object) ['post' => (object) ['resource' => 'Post']]];
     }, false],
+    'an operation that is a step of a workflow' => [function (stdClass $b): void {
+        $b->operations[0]->workflowSteps = [(object) ['workflow' => 'publish', 'order' => 1, 'id' => 'list', 'description' => 'Find it.', 'parameters' => (object) ['page' => 1], 'body' => (object) ['a' => '$inputs.a'], 'contentType' => 'application/json', 'outputs' => (object) ['post' => '$response.body#/0/id']]];
+    }, true],
+    'a step with no place in its workflow' => [function (stdClass $b): void {
+        $b->operations[0]->workflowSteps = [(object) ['workflow' => 'publish']];
+    }, false],
+    'a step whose place is no number that is kept' => [function (stdClass $b): void {
+        $b->operations[0]->workflowSteps = [(object) ['workflow' => 'publish', 'order' => 1e30]];
+    }, false],
+    'a step that could not be sent' => [function (stdClass $b): void {
+        $b->operations[0]->workflowSteps = [(object) ['workflow' => 'publish', 'unreadable' => 'A channel is no JSON.']];
+    }, true],
+    'a step that could not be sent, and was' => [function (stdClass $b): void {
+        $b->operations[0]->workflowSteps = [(object) ['workflow' => 'publish', 'order' => 1, 'unreadable' => 'A channel is no JSON.']];
+    }, false],
     'a webhook with nothing said of it' => [function (stdClass $b): void {
         $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'facts' => []]];
     }, true],
