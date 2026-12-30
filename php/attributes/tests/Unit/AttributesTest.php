@@ -8,6 +8,7 @@ use Docuccino\Attributes\CaseDescription;
 use Docuccino\Attributes\CookieParameter;
 use Docuccino\Attributes\DeprecatedOperation;
 use Docuccino\Attributes\Description;
+use Docuccino\Attributes\Enum;
 use Docuccino\Attributes\ErrorComponent;
 use Docuccino\Attributes\Example;
 use Docuccino\Attributes\ExcludeFromDocs;
@@ -109,6 +110,7 @@ function attributeCatalogue(): array
         'ErrorComponent' => [ErrorComponent::class, Attribute::TARGET_CLASS | Attribute::TARGET_METHOD],
         'Webhook' => [Webhook::class, Attribute::TARGET_CLASS],
         'WorkflowStep' => [WorkflowStep::class, $classFn | Attribute::IS_REPEATABLE],
+        'Enum' => [Enum::class, Attribute::TARGET_PROPERTY],
         'Mock' => [Mock::class, Attribute::TARGET_CLASS | Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE],
         'Versioning\\AddedEnumValue' => [AddedEnumValue::class, Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE],
         'Versioning\\AddedOperation' => [AddedOperation::class, Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE],
@@ -174,6 +176,7 @@ function defaultArgs(string $class): array
         OperationId::class, SchemaId::class => ['id'],
         SchemaName::class, Security::class, ErrorComponent::class, Webhook::class => ['name'],
         CaseDescription::class => ['a description'],
+        Enum::class => [['draft', 'sent']],
         IgnoreResponse::class => [200],
         Summary::class => ['Create an invoice'],
         ApiVersionChange::class => ['2026-09-01', 'Invoices publish `title` where they used to publish `name`.'],

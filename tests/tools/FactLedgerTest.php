@@ -33,7 +33,7 @@ function extensionsWritingWithoutFacts(): array
  */
 function draftQuestions(): array
 {
-    return ['declarevalidatesinput', 'hasmember', 'hasparameter', 'hasresponse', 'parameterkeys', 'responseat', 'responsestatuses', 'producerfor', 'producersfor', 'resolvedfield', 'validatesinput'];
+    return ['declarevalidatesinput', 'hasmember', 'hasparameter', 'hasresponse', 'parameterkeys', 'responseat', 'responsestatuses', 'producerfor', 'producersfor', 'resolvedfield', 'shapefound', 'validatesinput'];
 }
 
 /**

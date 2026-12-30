@@ -24,6 +24,7 @@ final readonly class BodyParameter
      * @param  string|null  $format  The JSON Schema format, such as `date`
      * @param  bool|null  $required  Whether the server insists on it; null says nothing
      * @param  mixed  $example  An example value
+     * @param  list<string|int|float|bool|null>|null  $enum  Every value the server takes; in a list, every value of an item
      */
     public function __construct(
         public string $name,
@@ -32,5 +33,6 @@ final readonly class BodyParameter
         public ?string $format = null,
         public ?bool $required = null,
         public mixed $example = null,
+        public ?array $enum = null,
     ) {}
 }

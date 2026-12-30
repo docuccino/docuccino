@@ -99,6 +99,7 @@ QueryParameter:
     - { name: required, type: boolean, default: null, description: "Whether the server insists on it; null says nothing" }
     - { name: default, type: value, default: null, description: "What the server uses where it is not sent" }
     - { name: example, type: value, default: null, description: "An example value" }
+    - { name: enum, type: "list<scalar>", default: null, description: "Every value the server takes; without a `type`, the type is that of the values" }
 
 PathParameter:
   description: Refine a path parameter (type, format, example).
@@ -113,6 +114,7 @@ PathParameter:
     - { name: description, type: string, default: null, description: "What it identifies, for the consumer" }
     - { name: format, type: string, default: null, description: "The JSON Schema format, such as `uuid`" }
     - { name: example, type: value, default: null, description: "An example value" }
+    - { name: enum, type: "list<scalar>", default: null, description: "Every value the server takes; without a `type`, the type is that of the values" }
 
 HeaderParameter:
   description: Add or patch a request header parameter.
@@ -132,6 +134,7 @@ HeaderParameter:
     - { name: format, type: string, default: null, description: "The JSON Schema format, such as `uuid`" }
     - { name: required, type: boolean, default: null, description: "Whether the server insists on it; null says nothing" }
     - { name: example, type: value, default: null, description: "An example value" }
+    - { name: enum, type: "list<scalar>", default: null, description: "Every value the server takes; without a `type`, the type is that of the values" }
 
 CookieParameter:
   description: Add or patch a cookie parameter.
@@ -145,6 +148,7 @@ CookieParameter:
     - { name: format, type: string, default: null, description: "The JSON Schema format, such as `uuid`" }
     - { name: required, type: boolean, default: null, description: "Whether the server insists on it; null says nothing" }
     - { name: example, type: value, default: null, description: "An example value" }
+    - { name: enum, type: "list<scalar>", default: null, description: "Every value the server takes; without a `type`, the type is that of the values" }
 
 BodyParameter:
   description: Add or patch one property of the request body.
@@ -161,6 +165,7 @@ BodyParameter:
     - { name: format, type: string, default: null, description: "The JSON Schema format, such as `date`" }
     - { name: required, type: boolean, default: null, description: "Whether the server insists on it; null says nothing" }
     - { name: example, type: value, default: null, description: "An example value" }
+    - { name: enum, type: "list<scalar>", default: null, description: "Every value the server takes; in a list, every value of an item" }
 
 RuleSchema:
   description: Document what a custom validation rule accepts.
@@ -385,6 +390,17 @@ CaseDescription:
     go: A constant takes no tag, and its doc comment says the same.
   options:
     - { name: description, type: string, description: "What the case means, for the consumer" }
+
+Enum:
+  description: State every value a property takes.
+  details: |
+    For a closed list that the property's type does not show, such as a string with four values. The list is the
+    author's word: a value missing from it is one the document calls invalid. In a list property it is what each item
+    takes. A property that can be null still can.
+  places: [field]
+  facts: [field.type, field.constraints]
+  options:
+    - { name: values, type: "list<scalar>", description: "The values, as they are sent" }
 
 Mock:
   description: Hint how a mock server should fake a property.

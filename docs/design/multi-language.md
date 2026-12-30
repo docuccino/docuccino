@@ -218,7 +218,8 @@ has one.
 - **The core names the values of a closed list**, because an SDK needs an identifier for `-title` and
   `representation.enums.naming` says how it is given one. An adapter sends `names` only where the application has
   them, such as the cases of an enum, and `descriptions` where it has those: one for each value, in their order. The
-  list an author declares is published as they wrote it.
+  list an author declares is published as they wrote it, so an adapter sends `names` with one whose values are no
+  identifiers.
 - **An operation says what it can be linked by, and the core writes the links.** `links` is no fact, because nothing
   competes for it. It says which record and column each path parameter is looked up by, which columns an answer sends
   as they are stored, and what an author linked. A part that cannot be read is left out whole, which costs a link and

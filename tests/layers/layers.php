@@ -76,6 +76,7 @@ return [
     'Docuccino\Core\Extensions\Schema\ComponentRegistry' => 'assemble',
     'Docuccino\Core\Extensions\Schema\ConfigurationDigest' => 'host',
     'Docuccino\Core\Extensions\Schema\DiscriminatedUnion' => 'shared',
+    'Docuccino\Core\Extensions\Schema\ClosedList' => 'assemble',
     'Docuccino\Core\Extensions\Schema\DocumentedDescriptions' => 'assemble',
     'Docuccino\Core\Extensions\Schema\DocumentedExamples' => 'assemble',
     'Docuccino\Core\Extensions\Schema\EnumComponent' => 'assemble',

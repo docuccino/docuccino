@@ -77,7 +77,7 @@
                 "name": { "type": "string", "pattern": "^[a-z][A-Za-z]*$" },
                 "type": {
                     "oneOf": [
-                        { "enum": ["string", "integer", "number", "boolean", "integer|string", "list<string>", "list<string|number>", "map<string>", "map<value>"] },
+                        { "enum": ["string", "integer", "number", "boolean", "integer|string", "list<string>", "list<string|number>", "list<scalar>", "map<string>", "map<value>"] },
                         { "const": "scalar", "description": "A string, a number or a boolean." },
                         { "const": "value", "description": "Anything JSON can hold." },
                         { "const": "type", "description": "A type of the language, unions and lists included." },
