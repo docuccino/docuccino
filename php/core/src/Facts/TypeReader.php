@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docuccino\Core\Facts;
 
+use Docuccino\Core\Draft\SchemaKeywords;
 use Docuccino\Core\Extensions\Context\RepresentationPolicy;
 use Docuccino\Core\Extensions\Schema\EnumDecoration;
 use Docuccino\Core\Support\Arr;
@@ -188,9 +189,9 @@ final class TypeReader
     {
         $each = static fn (mixed $inner): mixed => is_array($inner) ? self::named(Arr::stringKeyed($inner), $enumNaming) : $inner;
         foreach ($schema as $keyword => $inner) {
-            $schema[$keyword] = match ($keyword) {
-                'items', 'additionalProperties' => $each($inner),
-                'properties', 'anyOf', 'allOf' => is_array($inner) ? array_map($each, $inner) : $inner,
+            $schema[$keyword] = match (SchemaKeywords::positionOf($keyword)) {
+                SchemaKeywords::POSITION_SCHEMA => $each($inner),
+                SchemaKeywords::POSITION_SCHEMA_MAP, SchemaKeywords::POSITION_SCHEMA_LIST => is_array($inner) ? array_map($each, $inner) : $inner,
                 default => $inner,
             };
         }
