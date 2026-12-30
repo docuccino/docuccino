@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Docuccino\Core\Extensions\Validation;
 
 use Docuccino\Core\Diagnostics\Diagnostic;
+use Docuccino\Core\Diagnostics\Severity;
 use Docuccino\Core\Extensions\Context\RepresentationPolicy;
 
 /**
@@ -69,6 +70,37 @@ final class RequestSchemaBuilder
     public function hasFields(): bool
     {
         return $this->root->properties !== [] || $this->root->items !== null;
+    }
+
+    /**
+     * Take out of every node the keywords no schema may hold ({@see RefusedKeywords}), and say so. Run once every rule is
+     * applied, and before an example is judged by what they left.
+     *
+     * @return list<Diagnostic>
+     */
+    public function dropRefused(): array
+    {
+        return self::refused($this->root, '');
+    }
+
+    /**
+     * @return list<Diagnostic>
+     */
+    private static function refused(FieldNode $node, string $path): array
+    {
+        [$node->keywords, $dropped] = RefusedKeywords::without($node->keywords);
+        $diagnostics = $dropped === [] ? [] : [new Diagnostic(
+            severity: Severity::Warning,
+            code: 'validation.rules-contradict',
+            message: sprintf('The rules on field "%s" contradict each other or hold an impossible limit, so these keywords were left out of its schema: %s.', $path, implode(', ', $dropped)),
+            help: 'Check for a rule that rules another out, such as "accepted" beside "url", or for a limit that is negative, a fraction or the wrong way round.',
+        )];
+
+        foreach ($node->properties as $name => $child) {
+            $diagnostics = [...$diagnostics, ...self::refused($child, self::join($path, (string) $name))];
+        }
+
+        return $node->items === null ? $diagnostics : [...$diagnostics, ...self::refused($node->items, self::join($path, '*'))];
     }
 
     /**
