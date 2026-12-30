@@ -352,7 +352,17 @@
         },
         {
           "if": { "properties": { "fact": { "const": "body" } } },
-          "then": { "required": ["type", "mediaTypes"], "properties": { "type": { "$ref": "#/$defs/type" }, "mediaTypes": { "type": "array", "minItems": 1, "items": { "type": "string" } }, "presence": { "description": "Required when left out.", "enum": ["required", "optional"] } } }
+          "then": {
+            "required": ["mediaTypes"],
+            "oneOf": [{ "required": ["type"] }, { "required": ["schema"] }],
+            "properties": {
+              "affects": { "const": "body" },
+              "type": { "$ref": "#/$defs/type" },
+              "schema": { "description": "In place of `type`, as a named type has one: for a body with no type of its own, whose fields are written here.", "type": "object" },
+              "mediaTypes": { "description": "Every one of them may carry it.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+/[!#$%&'*+.^_`|~0-9A-Za-z-]+( *;[ -~]+)?$" } },
+              "presence": { "description": "Required when left out.", "enum": ["required", "optional"] }
+            }
+          }
         },
         {
           "if": { "properties": { "fact": { "enum": ["response", "error"] } } },

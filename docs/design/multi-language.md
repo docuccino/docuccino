@@ -98,8 +98,8 @@ and the three examples say the same.
 A type may arrive as a finished JSON Schema in `schema`. It is how PHP moves over one kind of type at a time, and
 a test counts what is left. A literal may leave out `identity`, because some shapes stand for no type.
 
-A `parameter` fact may do the same, with a `schema` in place of its `type`. PHP sends one only where no `type` would
-publish the same schema, such as an object with properties. A test counts these too. A `$ref` in one, like
+A `parameter` or a `body` fact may do the same, with a `schema` in place of its `type`. PHP sends one only where no
+`type` would publish the same schema, such as an object with properties. A test counts these too. A `$ref` in one, like
 a `ref`, names a key of `types`.
 
 ### Limits
@@ -135,8 +135,14 @@ A whole document nests at most 128 deep, and one that nested deeper could not be
   never works `presence` out from `default`. One fact of a parameter has to say it, and the others may leave it out.
   Where none does, a path parameter is reported and published as required, because a path always has all its
   parameters. Any other is published without it, which means optional.
-- **A body is required** unless it says `"presence": "optional"`. Several `body` facts combine by media type,
-  so JSON and multipart can differ.
+- **A body is required** unless it says `"presence": "optional"`. A `body` fact says all there is to say of the
+  body, so facts do not combine: the one that wins is published whole. `mediaTypes` lists each type that may carry
+  it. Two media types with bodies that differ cannot be said yet.
+- **An adapter says where input is read.** Laravel's rules check the body of a `POST` and the query of a `GET`, so the
+  same rules are one `body` fact there and a `parameter` for each field here. What a rule checks in a header is said
+  of that header.
+- **A field that turns on another is described in words**, such as "Required when `type` is `card`.", where no limit
+  says it. The words are part of the field's description.
 - **Several facts for one status are alternatives.** Bodies with the same status and media type become a
   union, in an order that does not depend on the bundle's. This holds within a layer; a higher layer still
   replaces a lower one.
