@@ -121,6 +121,7 @@ return [
     'Docuccino\Core\Pipeline\\' => 'host',
     'Docuccino\Core\Pipeline\Assembler' => 'assemble',
     'Docuccino\Core\Pipeline\AssemblyResult' => 'assemble',
+    'Docuccino\Core\Pipeline\DocumentCompiler' => 'assemble',
     'Docuccino\Core\Pipeline\GenerationResult' => 'assemble',
     'Docuccino\Core\Pipeline\IgnoredHeaderAudit' => 'shared',
     'Docuccino\Core\Pipeline\OperationFragment' => 'assemble',
