@@ -191,6 +191,8 @@ A whole document nests at most 128 deep, and one that nested deeper could not be
   competes for it. It says which record and column each path parameter is looked up by, which columns an answer sends
   as they are stored, and what an author linked. A part that cannot be read is left out whole, which costs a link and
   never makes a wrong one. Where a fact about an answer was not read, what its answers give is not used either.
+  The join needs nothing from the adapter: `compileBundle()` makes it over the finished document, before the lints. An
+  adapter that publishes older versions of an API runs it itself, after versioning, and says which members were renamed.
 - **Paths are relative to the project root.** The schema refuses a leading `/`. In the words of a diagnostic only the
   adapter can tell a path from a route, so it makes them relative before it sends them.
 - **An adapter reports what it found, and the core what it did.** What is wrong with `docuccino.yaml` or with the
