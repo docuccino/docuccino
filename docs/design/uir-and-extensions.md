@@ -2448,6 +2448,16 @@ applications, seven returns in controllers, resources and actions end in `get()`
 started from a model, since an API returns resources. That would be a mechanism sized to what could be
 true rather than to what was counted, so the either-shape stands for every collection.
 
+A Laravel paginator returned with no resource collection around it is sent as its own `toArray()`: `data`
+beside flat page members, not under `links` and `meta`. `PaginatorTypeToSchema` publishes that page wherever
+the type turns up, since unlike a resource collection's type a paginator's says which of the three it is; a
+type that two of them satisfy (`Contracts\Pagination\Paginator`, `AbstractPaginator`) is either page. `data` is a
+list there: a query's page is one, and only a string key type says otherwise. A page built by hand over a
+collection that kept its keys (`new LengthAwarePaginator($items->forPage($page, 15), …)`) is typed the same and
+is sent as an object from its second page, which the type cannot tell. Its component is a facet of the item
+apart from the enveloped page's (`Article#paginator` beside `ArticleResource#page`), because one item can be
+paged both ways. An application's paginator is that page only where no override sends it.
+
 The items are claimed only where the collection is sent as the array it holds. An override of `all()`,
 `jsonSerialize()`, `toJson()` or `getIterator()` sends what the override returns, so it is published as an
 unconstrained schema. For an Eloquent collection the class read is the one its items' model configures —

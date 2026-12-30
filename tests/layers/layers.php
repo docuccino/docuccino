@@ -265,6 +265,7 @@ return [
     'Docuccino\Laravel\Integrations\Support\PaginatedResponseBody' => 'split',
     'Docuccino\Laravel\Integrations\Support\PaginationEnvelope' => 'assemble',
     'Docuccino\Laravel\Integrations\Support\PaginationParts' => 'assemble',
+    'Docuccino\Laravel\Integrations\Support\PaginatorEnvelope' => 'assemble',
     'Docuccino\Laravel\Integrations\Support\PaginatorPageParameter' => 'assemble',
     'Docuccino\Laravel\Integrations\Support\RequestPageSizeKey' => 'assemble',
     'Docuccino\Laravel\Integrations\Support\SchemaShorthand' => 'assemble',

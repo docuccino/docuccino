@@ -274,9 +274,9 @@ parameter by hand, reach for [`#[QueryParameter]`](/laravel/reference/attributes
 
 ### Pagination
 
-An endpoint that returns a paginated resource collection documents the key that paginator actually
-reads — no annotation, no config. Docuccino follows the call chain to the paginating terminal, so the
-key comes from the call your controller makes:
+An endpoint that returns a paginated resource collection, or the paginator itself, documents the key
+that paginator actually reads — no annotation, no config. Docuccino follows the call chain to the
+paginating terminal, so the key comes from the call your controller makes:
 
 | Your call | Documented key |
 | --- | --- |
@@ -398,9 +398,9 @@ list endpoints included.
 
 Two things have to hold for the key above. What you page has to be a **query builder** — `paginate()`,
 `simplePaginate()` or `cursorPaginate()` on an Eloquent or base query builder, a relation, or a Spatie
-`QueryBuilder` — and the action has to answer with a plain `AnonymousResourceCollection`, which is the
-return type this parameter belongs to. Page a real query builder and return something else — the
-paginator itself, a Data collection — and no key is documented either. A JSON:API collection is the one
+`QueryBuilder` — and the action has to answer with a plain `AnonymousResourceCollection` or the paginator
+itself, alone or inside `response()->json()`. Page a real query builder and return something else, such as
+a Data collection, and no key is documented. A JSON:API collection is the one
 return type that misses this and is still covered: its keys come from the
 [json-api-paginate](/laravel/packages/json-api-paginate/) integration instead.
 
@@ -419,7 +419,7 @@ public function index(Request $request, CatalogQuery $catalog): PaginatedDataCol
 
 The **response** is fine here: a Spatie `PaginatedDataCollection` (or `CursorPaginatedDataCollection`)
 names its paginator in the return type, so its envelope comes from that type alone. That's a property of
-those types, not of paginators generally — a Laravel resource collection reads
+those types and of Laravel's own paginators — a Laravel resource collection reads
 `AnonymousResourceCollection` whether or not it was paginated, so its envelope comes from the same trace
 as the page key. It's the request half that's missing here, and no configuration recovers it: which keys
 that helper honors is a fact about its body, not its name. Declare them, once, where they belong:

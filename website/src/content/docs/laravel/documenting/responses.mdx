@@ -343,6 +343,60 @@ page for instead of sending them as `null`, so its links are their own component
 cursor page with no page on either side has no links left, which is sent as an empty list `[]`, so
 `AvailableCursorPaginationLinks` allows that too.
 
+#### Returning a paginator directly
+
+A paginator you return without a resource collection is documented as the page Laravel sends for it. The
+page members sit beside `data` rather than under `links` and `meta`:
+
+```php
+public function index()
+{
+    return Invoice::query()->paginate(15); // → { "$ref": "#/components/schemas/InvoicePaginator" }
+}
+```
+
+```json
+"InvoicePaginator": {
+  "description": "One page of results, with links to the pages around it and totals for the whole result set.",
+  "type": "object",
+  "properties": {
+    "current_page": { "type": "integer" },
+    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Invoice" } },
+    "first_page_url": { "type": "string" },
+    "from": { "type": ["integer", "null"] },
+    "last_page": { "type": "integer" },
+    "last_page_url": { "type": "string" },
+    "links": { "type": "array", "items": { "$ref": "#/components/schemas/PaginatorLink" } },
+    "next_page_url": { "type": ["string", "null"] },
+    "path": { "type": ["string", "null"] },
+    "per_page": { "type": "integer" },
+    "prev_page_url": { "type": ["string", "null"] },
+    "to": { "type": ["integer", "null"] },
+    "total": { "type": "integer" }
+  }
+}
+```
+
+Every member is `required`. `simplePaginate()` gives you `InvoiceSimplePaginator` and `cursorPaginate()` gives
+you `InvoiceCursorPaginator`, each with the members its own page has. The same page is documented when you pass
+the paginator to `response()->json()`, put it beside other keys, or map its items with `through()`, and the
+endpoint gets the `page` or `cursor` query parameter the paginator reads.
+
+If Docuccino can't tell what a paginator holds, `data` is a list of anything. Add
+`@return LengthAwarePaginator<int, Invoice>` to say what it is.
+
+`data` is documented as a list, which is what every page a query builds is. A page you build from a collection
+is only a list when its keys run from `0`. `forPage()` and `filter()` keep the original keys, and Laravel then
+sends `data` as an object. Call `->values()` to send the list:
+
+```php
+return new LengthAwarePaginator($invoices->forPage($page, 15)->values(), $invoices->count(), 15, $page);
+```
+
+A paginator class of your own that overrides
+`toArray()` sends something else, so its body is left open; declare it with
+[`#[Response]`](/laravel/reference/attributes/).
+
 ### Media types
 
 A response is `application/json` unless your code or the payload says otherwise. A `Content-Type` you
