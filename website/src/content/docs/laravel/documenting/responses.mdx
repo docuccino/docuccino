@@ -586,6 +586,13 @@ resource decides as it does for a bare return, so `(new InvoiceResource(Invoice:
 is still an [automatic `201`](#automatic-201-created). A collection works the same way:
 `InvoiceResource::collection($invoices->paginate())->response()` gets the pagination envelope.
 
+Passing the resource to `response()->json()` is different. Laravel then only encodes it, so the server sends no
+`data` wrapper, no `with()` members and no pagination envelope, and Docuccino documents the body that way:
+
+```php
+return response()->json(new InvoiceResource($invoice)); // → { "$ref": "#/components/schemas/InvoiceResource" }
+```
+
 A resource that overrides `toResponse()` has written its own response, and the router sends that override
 even when you return the resource bare. So Docuccino documents the body and status the override builds,
 not the resource's `toArray()` shape. Each `return` in the override is its own response. A guard that

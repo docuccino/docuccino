@@ -179,6 +179,7 @@ return [
     'Docuccino\Laravel\Exceptions\DeclaredErrorComponent' => 'split',
     'Docuccino\Laravel\Extensions\\' => 'assemble',
     'Docuccino\Laravel\Extensions\DeclaredErrorComponentsExtension' => 'split',
+    'Docuccino\Laravel\Extensions\EncodedPayloadTypeToSchema' => 'source',
     'Docuccino\Laravel\Extensions\EnumerableTypeToSchema' => 'source',
     'Docuccino\Laravel\Extensions\ErrorResponsesExtension' => 'split',
     'Docuccino\Laravel\Extensions\FileResponseVisitor' => 'source',
