@@ -386,21 +386,44 @@ the author wrote for a tool to read: PHP and Rust attributes, or in Go struct ta
 
 [`attributes/catalogue.yaml`](../../attributes/catalogue.yaml) is the one definition of the attributes. Every
 language's are made from it, with the same names, the same options in the same order, and the same facts. It gives
-a reason for each language that goes without one. The PHP classes are generated from it.
+a reason for each language that goes without one. The PHP classes and the Go package
+([`go/docs`](../../go/docs/README.md)) are generated from it.
 
 An attribute is typed code wherever the language allows it, so an editor completes it and a compiler checks it. Go has
 no attributes, so it gets a small package:
 
 ```go
-var _ = docs.Operation(Index,
-	docs.Summary("List posts"),
-	docs.QueryParameter[string]("sort", docs.Description("Newest first with -created_at.")),
-	docs.Response[[]Post](200),
-)
+func _() {
+	docs.Operation(Index,
+		docs.Summary("List posts"),
+		docs.QueryParameter[string]("sort", docs.Description("Newest first with -created_at.")),
+		docs.Response[[]Post](200),
+	)
+}
 ```
 
-A field takes a struct tag, the one place Go has for it, and prose may stand in a doc comment. There are no `//docuccino:` comments, because no
-editor completes one and no compiler refuses a mistake in it.
+A function named `_` is compiled and left out of the program, so the calls cost nothing. As `var _ = docs.Operation(…)`
+they would run when the program starts, and a handler that is a method of a nil pointer would stop it. The functions
+return nothing, so that form does not compile. `docs.Unstated` stands in the brackets where the author states no type.
+
+What is said of a field stands in its struct tag, the one place Go has for it, and prose may stand in a doc comment. There
+are no `//docuccino:` comments, because no editor completes one and no compiler refuses a mistake in it.
+
+**What the Go reader owes.** It reads the source and never runs it.
+
+- It reads calls that stand directly in a `func _()`. It reports one that stands anywhere else, such as in `init` or
+  in a `var`, and shows the way to write it. It also reports an attribute that stands there alone, such as
+  `docs.Summary("x")`, since it says of what only inside `docs.Operation`, `docs.Renderer` or `docs.Type`.
+- It reads literals, constants, and composite literals of them. It reports a variable, a call of another function and
+  options passed as a slice, and guesses none of them.
+- It reports what the compiler lets through: a handler that is not a function by its name, as in
+  `docs.Operation("text")`, a status outside 100 to 599, and a list whose values do not fit the type beside it.
+- It reads a tag as the [comment of the package](../../go/docs/docs.go) says, and reports every other. The cases in
+  [`tag_test.go`](../../go/docs/tag_test.go) are the reader's too.
+
+**Nothing in Go is published before the maintainer has chosen where it lives.** The module's path is in every import, so it
+cannot change afterwards. It is either `go/docs` in this repository, with tags such as `go/docs/v1.2.0`, or a repository
+of its own that is split off as those of the PHP packages are.
 
 **Constants are not a closed list.** Any value of a Go type can be sent, whatever constants it has, so they are
 published as an `enum` only where a rule enforces them. An attribute on one field or parameter may state a closed

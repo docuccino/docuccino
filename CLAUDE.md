@@ -62,6 +62,7 @@ php/core/               docuccino/core        — UIR model, canonicalizer, iden
 php/attributes/         docuccino/attributes  — dep-free PHP attributes only. GENERATED from
                                                      attributes/catalogue.yaml by
                                                      `composer sync-attributes`; never edit src/.
+go/docs/                the same attributes for Go, unpublished; attributes.go is generated too.
 php/inference-phpstan/  docuccino/inference-phpstan — PHPStan+Larastan engine behind
                                                      core's TypeEngine/TypeEngineBuilder contracts.
                                                      In-process, one container per build.

@@ -13,11 +13,9 @@ use Attribute;
  *
  * Repeat it to document several statuses.
  *
- * Which attribute names what: `ErrorComponent` names an error where the error is defined, `errorComponent`
- * here names one status of one operation, `SchemaName` names a type's schema, `schemaName` here names the
- * schema of the body this declares (the one name a union, or a body the application wraps, can be given,
- * since neither is a type to annotate), and `type` points at the type. Nothing below 400 shares an error
- * body, so an `errorComponent` there names nothing.
+ * `ErrorComponent` on the error itself names it wherever it is sent; an `errorComponent` here names it at one
+ * status of one operation, and nothing below 400. `SchemaName` on a type names its schema; a `schemaName` here
+ * names that of the body, for a union or a body the application wraps, where there is no type to write it on.
  *
  * On a webhook only `status`, `type`, `description` and `mediaType` are read; the others are ignored without a
  * report.

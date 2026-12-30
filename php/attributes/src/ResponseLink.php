@@ -21,9 +21,9 @@ final readonly class ResponseLink
 {
     /**
      * @param  string  $operation  The operation it leads to: an operation id, or `GET /api/things/{thing}`
-     * @param  array<string, mixed>  $parameters  The target's parameter, as `id` or `path.id` => a runtime expression such as `$response.body#/data/id`, or a literal
+     * @param  array<string, mixed>  $parameters  For each parameter of the target, as `id` or `path.id`, a runtime expression such as `$response.body#/data/id`, or a literal
      * @param  string  $name  The link's name, or empty for the target's operation id
-     * @param  int|null  $status  The response it sits on, or null for the first success response
+     * @param  int|null  $status  The response it sits on; not stated, the first success response
      * @param  string  $description  What following the link does, for the consumer
      */
     public function __construct(

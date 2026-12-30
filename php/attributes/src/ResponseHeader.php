@@ -22,7 +22,7 @@ final readonly class ResponseHeader
      * @param  string|null  $type  The type of its value
      * @param  string|null  $description  What it holds, for the consumer
      * @param  int  $status  The status it is sent with
-     * @param  bool|null  $required  Whether every response at that status has it; null says nothing
+     * @param  bool|null  $required  Whether every response at that status has it; not stated, what is known stays
      */
     public function __construct(
         public string $name,
