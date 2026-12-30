@@ -51,6 +51,24 @@ it('publishes a type under its own name, with the id its identity and view hash 
     ]);
 });
 
+it('reads a type that says where it is written', function (array $said) use ($bundle, $published): void {
+    $type = static fn (array $more): string => $bundle(['a' => ['name' => 'A', ...$said, ...$more]]);
+    $sent = $type(['source' => ['file' => 'app/a.go', 'line' => 3]]);
+
+    expect(FactsBundle::read($sent)->problems())->toBe([])->and($published($sent))->toBe($published($type([])));
+})->with([
+    'a literal' => [['schema' => ['type' => 'null']]],
+    'fields' => [['fields' => [['name' => 'a', 'type' => ['kind' => 'null'], 'presence' => 'required', 'source' => ['file' => 'app/a.go']]]]],
+    'cases' => [['cases' => [['name' => 'A', 'value' => 'a']]]],
+    'another type' => [['type' => ['kind' => 'null']]],
+]);
+
+it('keeps a type written nowhere in the project, and says so', function () use ($bundle, $published): void {
+    $sent = $bundle(['a' => ['name' => 'A', 'fields' => [], 'source' => ['file' => '/abs']]]);
+
+    expect(FactsBundle::read($sent)->problems())->toBe(['types.a.source.file is not a path inside the project.'])->and($published($sent)[0])->toBe(['A' => ['type' => 'object']]);
+});
+
 it('tells contested names apart by the segments an adapter sent, and never by its identity', function (string $one, string $other) use ($bundle, $published, $type): void {
     [$schemas] = $published($bundle([
         'a' => $type($one, ['namespace' => ['App', 'Models']]),

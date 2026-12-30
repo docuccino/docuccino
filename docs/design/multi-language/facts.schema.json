@@ -60,12 +60,13 @@
     "diagnostics": { "description": "What the adapter reports itself. What docuccino.yaml says wrong is the core's to report.", "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/diagnostic" } }
   },
   "$defs": {
+    "file": { "description": "Inside the project, whichever slash it is written with.", "type": "string", "pattern": "^(?![/\\\\]|[A-Za-z][A-Za-z0-9+.-]*:)(?!([^\\x00-\\x1f]*[/\\\\])?\\.\\.([/\\\\]|$))[^\\x00-\\x1f\\x7f-\\x9f]+$" },
     "source": {
       "type": "object",
       "required": ["file"],
       "additionalProperties": false,
       "properties": {
-        "file": { "description": "Inside the project, whichever slash it is written with.", "type": "string", "pattern": "^(?![/\\\\]|[A-Za-z][A-Za-z0-9+.-]*:)(?!([^\\x00-\\x1f]*[/\\\\])?\\.\\.([/\\\\]|$))[^\\x00-\\x1f\\x7f-\\x9f]+$" },
+        "file": { "$ref": "#/$defs/file" },
         "line": { "type": "integer", "minimum": 0 },
         "symbol": { "description": "Never starts with an absolute path, as one naming a closure by its file could.", "type": "string", "pattern": "^(?![/\\\\]|[A-Za-z]:[/\\\\])[^\\x00-\\x1f\\x7f-\\x9f]+$" }
       }
@@ -360,14 +361,14 @@
         "method": { "$ref": "#/$defs/method" },
         "path": { "description": "Written one way: no slash at the end, no empty, `.` or `..` segment, no query, and escaped only where it has to be, in upper case.", "type": "string", "pattern": "^(?!.*/\\.\\.?(/|$))(?!.*%(?:[0-9A-F]?[a-f]|2[DE]|3[0-9]|[46][1-9A-F]|[57][0-9A]|5F|7E))(/|(/[^/?#\\x00-\\x1f\\x7f]+)+)$" },
         "host": { "description": "Tells it apart from the same path on another host. It is published only as the `servers` of an `operation` fact.", "type": "string" },
-        "name": { "type": "string" },
+        "name": { "description": "What the application calls it, such as the name of a route. It is the operation id where no fact states one and `representation.operation_id` is `route-name`.", "$ref": "#/$defs/label" },
         "handler": { "type": "string" },
         "group": { "description": "What the default tag strategy works from, such as `Post` for a PostController.", "$ref": "#/$defs/label" },
         "security": { "description": "What the operation ends up asking for: what its facts come to, or the document's own security where they name none. Any one of these will do, and an empty list lets anybody in.", "$ref": "#/$defs/requirements" },
         "authorization": { "description": "What a caller must have been granted beyond that, once every fact is weighed. Empty where that is nothing.", "$ref": "#/$defs/grants" },
         "links": { "$ref": "#/$defs/links" },
         "source": { "$ref": "#/$defs/source" },
-        "dependencies": { "type": "array", "items": { "type": "string", "pattern": "^[^/]" } },
+        "dependencies": { "description": "The files that what is said here was read from. Nothing is made of them yet.", "type": "array", "items": { "$ref": "#/$defs/file" } },
         "facts": { "description": "An ordered log: every fact is applied, and each field goes to the highest rank, then to the first stated.", "type": "array", "items": { "$ref": "#/$defs/fact" } }
       }
     },

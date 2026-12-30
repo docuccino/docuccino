@@ -114,14 +114,8 @@ final class ValueReader
     public function source(mixed $value, string $at): ?Source
     {
         $source = $this->object($value, $at);
-        $file = $source === null ? null : $this->text($source, 'file', $at);
+        $file = $source === null ? null : $this->file($source['file'] ?? null, $at.'.file');
         if ($source === null || $file === null) {
-            return null;
-        }
-
-        if (preg_match(self::OUTSIDE_PROJECT, str_replace('\\', '/', $file)) !== 0) {
-            $this->report($at.'.file', 'is not a path inside the project');
-
             return null;
         }
 
@@ -146,6 +140,19 @@ final class ValueReader
         $this->reportUnread($source, ['file', 'line', 'symbol'], $at);
 
         return new Source($file, is_int($line) ? $line : null, $symbol);
+    }
+
+    /** A path inside the project. */
+    public function file(mixed $value, string $at): ?string
+    {
+        $file = $this->textAt($value, $at);
+        if ($file !== null && preg_match(self::OUTSIDE_PROJECT, str_replace('\\', '/', $file)) !== 0) {
+            $this->report($at, 'is not a path inside the project');
+
+            return null;
+        }
+
+        return $file;
     }
 
     /**

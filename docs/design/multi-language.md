@@ -177,6 +177,14 @@ has one.
   the attribute's are two facts. PHP's `tags` have been through `tags.map` already, because a mapper can be a
   class of the application's. An adapter that states no tags sends a `group`, such as `Post` for a
   `PostController`, which `tags.default_strategy` may use.
+- **An operation's `name` is its operation id where no fact states one**, at the lowest layer, unless
+  `representation.operation_id` asks for something else. It is published exactly as it was sent, so nothing another
+  operation is called can change it. Two operations of one name, as the `PUT` and the `PATCH` of one route may be, are
+  published with one id and a `route.duplicate-operation-id` warning, as they are for Laravel in PHP. OpenAPI wants an id
+  to be unique, so an adapter that can tell them apart states an `operationId` for each.
+- **`source` and `dependencies` change nothing that is published.** On a type or an operation, `source` is where it is
+  written, and `dependencies` lists the files that what is said was read from. The core accepts both and makes nothing
+  of them yet.
 - **`representation.filters` is the core's to follow**, and no adapter reads it. An adapter says what a request may
   send: `status`, with `"memberOf": "filter"`, its type and its `delimiter`. The core publishes that as
   `filter[status]`, or as a member of one `filter` object, where OpenAPI has no place for the `delimiter`.

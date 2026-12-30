@@ -25,6 +25,8 @@ use stdClass;
  * What cannot be read is left out and named in {@see problems()}, and reading never throws.
  * Its size is limited here, and what each type may spell by {@see TypeReader}.
  *
+ * @phpstan-type Entry array{facts: array<array-key, Fact>, unread: list<string>, group: string|null, name: string|null, links: OperationLinks|null}
+ *
  * @internal
  */
 final class FactsBundle
@@ -43,7 +45,7 @@ final class FactsBundle
      * it is in the bundle. `unread` is each status a fact that could not be read was about. Null for an operation
      * left out, which nothing brings back.
      *
-     * @var array<string, array<string, array<string, array{facts: array<array-key, Fact>, unread: list<string>, group: string|null, links: OperationLinks|null}|null>>>
+     * @var array<string, array<string, array<string, Entry|null>>>
      */
     private array $operations = [];
 
@@ -145,7 +147,7 @@ final class FactsBundle
     /**
      * Each operation {@see facts()} answers for, by method, path and host, whatever order they were sent in.
      *
-     * @return list<array{method: string, path: string, host: string|null, facts: list<Fact>}>
+     * @return list<array{method: string, path: string, host: string|null, name: string|null, facts: list<Fact>}>
      */
     public function operations(): array
     {
@@ -154,7 +156,7 @@ final class FactsBundle
             foreach ($paths as $path => $hosts) {
                 foreach ($hosts as $host => $operation) {
                     if ($operation !== null && str_starts_with($path, '/')) {
-                        $operations["{$method} {$path}\0{$host}"] = ['method' => $method, 'path' => $path, 'host' => $host === '' ? null : (string) $host, 'facts' => array_values($operation['facts'])];
+                        $operations["{$method} {$path}\0{$host}"] = ['method' => $method, 'path' => $path, 'host' => $host === '' ? null : (string) $host, 'name' => $operation['name'], 'facts' => array_values($operation['facts'])];
                     }
                 }
             }
@@ -433,7 +435,15 @@ final class FactsBundle
             return;
         }
 
-        $this->reader->reportUnread($operation, ['method', 'path', 'host', 'handler', 'group', 'security', 'authorization', 'links', 'facts'], $at);
+        $this->reader->reportUnread($operation, ['method', 'path', 'host', 'name', 'handler', 'group', 'security', 'authorization', 'links', 'source', 'dependencies', 'facts'], $at);
+
+        // Nothing is made of either yet.
+        if (array_key_exists('source', $operation)) {
+            $this->reader->source($operation['source'], $at.'.source');
+        }
+        if (array_key_exists('dependencies', $operation)) {
+            $this->reader->items($operation['dependencies'], $at.'.dependencies', $this->reader->file(...));
+        }
 
         $path = is_string($operation['path'] ?? null) ? self::canonical($operation['path']) : null;
         $host = is_string($operation['host'] ?? null) ? strtolower($operation['host']) : '';
@@ -447,7 +457,7 @@ final class FactsBundle
      *
      * @param  'operation'|'webhook'  $what
      * @param  array<array-key, mixed>  $sent
-     * @param  array{facts: array<array-key, Fact>, unread: list<string>, group: string|null, links: OperationLinks|null}|null  $read
+     * @param  Entry|null  $read
      */
     private function place(string $what, array $sent, ?string $path, string $host, ?array $read, string $at): void
     {
@@ -482,13 +492,13 @@ final class FactsBundle
 
         // One that cannot be told by its name may still be about the one its name would be without what is wrong with it.
         $meant = is_string($webhook['name'] ?? null) ? $name ?? trim((string) preg_replace('/[\x00-\x1F\x7F]/', '', $webhook['name'])) : null;
-        $read = $facts === null || $name === null || $method === null ? null : ['facts' => $facts, 'unread' => $unread, 'group' => null, 'links' => null];
+        $read = $facts === null || $name === null || $method === null ? null : ['facts' => $facts, 'unread' => $unread, 'group' => null, 'name' => null, 'links' => null];
         $this->place('webhook', $webhook, $meant === null ? null : self::WEBHOOK.$meant, '', $read, $at);
     }
 
     /**
      * @param  array<array-key, mixed>  $operation
-     * @return array{facts: array<array-key, Fact>, unread: list<string>, group: string|null, links: OperationLinks|null}|null
+     * @return Entry|null
      */
     private function entry(array $operation, ?string $path, string $at): ?array
     {
@@ -537,6 +547,7 @@ final class FactsBundle
         }
 
         return ['facts' => $this->withPathsRequired($facts, $at.'.facts'), 'unread' => $unread, 'group' => $this->reader->optionalText($operation, 'group', $at),
+            'name' => $this->reader->optionalText($operation, 'name', $at),
             'links' => array_key_exists('links', $operation) ? OperationLinksReader::read($operation['links'], $at.'.links', $this->reader) : null];
     }
 
