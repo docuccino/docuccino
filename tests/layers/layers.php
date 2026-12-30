@@ -278,7 +278,6 @@ return [
     'Docuccino\Laravel\Integrations\Validation\UnreadRuleNotices' => 'shared',
     'Docuccino\Laravel\Integrations\Validation\ValidationIntegration' => 'host',
     'Docuccino\Laravel\Links\\' => 'source',
-    'Docuccino\Laravel\Links\ResponseLinkAssembly' => 'assemble',
     'Docuccino\Laravel\Links\ResponseLinkFacts' => 'split',
     'Docuccino\Laravel\Pipeline\\' => 'source',
     'Docuccino\Laravel\Pipeline\DocumentBuilder' => 'split',

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Links;
+namespace Docuccino\Core\Links;
 
 use Docuccino\Core\Extensions\Context\DocumentContext;
 use Docuccino\Core\Extensions\Contracts\DocumentTransformer;
@@ -10,34 +10,25 @@ use Docuccino\Core\Extensions\Contracts\RouteNoteCollector;
 use Docuccino\Core\Extensions\Document\UirDocumentDraft;
 use Docuccino\Core\Extensions\Ordering\ExtensionOrder;
 use Docuccino\Core\Extensions\Ordering\Priorities;
-use Docuccino\Core\Links\BodyGive;
-use Docuccino\Core\Links\OperationLinks;
-use Docuccino\Core\Links\ResponseLinks;
-use Docuccino\Laravel\Versioning\ApiVersionTransformer;
-use Docuccino\Laravel\Versioning\RenameEdit;
-use Docuccino\Laravel\Versioning\SchemaFacet;
-use Docuccino\Laravel\Versioning\VersionChangeSource;
 
 /**
- * Turns what each operation recorded about its links ({@see ResponseLinkFacts}) into response `links`,
- * through core's {@see ResponseLinks}. The observation rides the fragment and the join does not, so a warm
- * build writes the links a cold one does.
+ * Joins what each operation recorded about its links ({@see OperationLinks}) into response `links`, through
+ * {@see ResponseLinks}. The notes ride the fragment and the join does not, so a warm build writes the links a cold
+ * one does.
  *
- * After API versioning, so a link never names an operation an older version does not serve, nor a member
- * it renamed: the join reads the document that will be emitted. The edge is explicit because both are
- * late, and a tie between them would otherwise go to the class name. A member a later version renamed is
- * no member to link on at all: the older document may give its name to another field, which the pointer
- * would then read as if it were the same one.
+ * It reads the document that will be emitted, so a transformer that takes operations or members away declares
+ * itself `before` this one. A member renamed by then ({@see RenamedMembers}) is no member to link on at all: the
+ * document may give its name to another field, which the pointer would read as if it were the same one.
  *
  * @internal
  */
-#[ExtensionOrder(priority: Priorities::LATE, after: [ApiVersionTransformer::class])]
+#[ExtensionOrder(priority: Priorities::LATE)]
 final class ResponseLinkAssembly implements DocumentTransformer, RouteNoteCollector
 {
     /** @var array<string, list<string>> signature → the facts its routes recorded */
     private array $recorded = [];
 
-    public function __construct(private readonly VersionChangeSource $changes) {}
+    public function __construct(private readonly ?RenamedMembers $renamed = null) {}
 
     public function channel(): string
     {
@@ -62,7 +53,7 @@ final class ResponseLinkAssembly implements DocumentTransformer, RouteNoteCollec
             return;
         }
 
-        $renamed = $this->renamed($context);
+        $renamed = $this->renamed?->of($context->config) ?? [];
         $facts = [];
         foreach ($this->recorded as $signature => $values) {
             $facts[$signature] = self::merged(array_map(OperationLinks::fromJson(...), $values), $renamed);
@@ -96,30 +87,5 @@ final class ResponseLinkAssembly implements DocumentTransformer, RouteNoteCollec
         }
 
         return new OperationLinks($takes, $gives, $declared, $unreadable);
-    }
-
-    /**
-     * Today's names of the response members a change after this document's version renames, by the class
-     * whose shape carries them — read from the changes {@see ApiVersionTransformer} applies.
-     *
-     * @return array<string, array<string, true>>
-     */
-    private function renamed(DocumentContext $context): array
-    {
-        $version = $context->config->declaresApiVersion() ? $context->config->apiVersion() : null;
-        if ($version === null) {
-            return [];
-        }
-
-        $renamed = [];
-        foreach ($this->changes->collect($context->config)->after($version) as $change) {
-            foreach ($change->verbs as $verb) {
-                if ($verb instanceof RenameEdit && $verb->facet() === SchemaFacet::Response) {
-                    $renamed[ltrim($verb->schema(), '\\')][$verb->retiredMember()] = true;
-                }
-            }
-        }
-
-        return $renamed;
     }
 }
