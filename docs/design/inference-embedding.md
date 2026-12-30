@@ -1370,6 +1370,9 @@ commented out, and commenting a template out does not edit anybody's file.
   call — the root `getFacadeRoot()` resolves in the booted app, as Larastan reads a facade, on a `TypeExpr`
   receiver — and the refiner's factory readers (`MadeResponseCall`, the status and body reads) take it too,
   so a facade call's status binds at a helper's call site as the factory's does.
+- `ValidatorMessageBagReturnTypeExtension` on the validator's contract: `getMessageBag()` is typed as the bag
+  `errors()` names, the framework's own, where the contract gives it only the bag's contract, whose readers are
+  bare arrays. The bag's contract is not stubbed: a stub would speak for an application's own bag too.
 - `Data::from/collect` precision; `Resource::collection` → `AnonymousResourceCollection<T>`
   (threading the inner resource type through anonymous collections needs a dedicated
   extension — flagged by Spike A as not-free; Phase 4).
