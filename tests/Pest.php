@@ -2183,7 +2183,8 @@ function stripDocuccinoRecursive(mixed $value): mixed
  * `app/` and one in a `Modules\…` root the application maps separately, which is where a modular
  * application writes most of its actions. A corpus of the first alone cannot see anything the second does
  * differently, and every throw-path defect found here has had a modular spelling. The third writes the
- * throws that assert what the application guarantees, every way one is written.
+ * throws that assert what the application guarantees, every way one is written, and the fourth the errors a
+ * renderer tells apart by class.
  *
  * Shared rather than file-local because two guards read it — what the document publishes for each action
  * ({@see UnplacedStatusReconciliationTest}) and what a narrowed descend scope stops reading of it — and a
@@ -2195,6 +2196,7 @@ function throwCorpusControllers(): array
 {
     return [
         'app/Http/Controllers/AssertionGuardController.php' => 'App\\Http\\Controllers\\AssertionGuardController',
+        'app/Http/Controllers/ThrownClassController.php' => 'App\\Http\\Controllers\\ThrownClassController',
         'app/Http/Controllers/ThrowsController.php' => 'App\\Http\\Controllers\\ThrowsController',
         'modules/Billing/LedgerThrowsController.php' => 'Modules\\Billing\\LedgerThrowsController',
     ];

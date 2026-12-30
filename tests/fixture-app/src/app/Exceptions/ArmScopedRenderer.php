@@ -7,6 +7,7 @@ namespace App\Exceptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -87,13 +88,115 @@ final class ArmScopedRenderer
         };
     }
 
-    /** The class `abort(404)` throws, which it declares only as an `HttpException`. */
+    /** The class `abort(404)` throws, below the classes it could be taken for. */
     public function missing(Throwable $e): JsonResponse
     {
         return match ($e::class) {
             NotFoundHttpException::class => response()->json(['missing' => true], 404),
             default => response()->json(['status' => 500], 500),
         };
+    }
+
+    /** Both answers at one status. */
+    public function missingAlike(Throwable $e): JsonResponse
+    {
+        return match ($e::class) {
+            NotFoundHttpException::class => response()->json(['missing' => true], 400),
+            default => response()->json(['refused' => true], 400),
+        };
+    }
+
+    /** An answer without a body at the status of one with a body, as in the one below. */
+    public function missingOrNothing(Throwable $e): Response
+    {
+        return match ($e::class) {
+            NotFoundHttpException::class => response()->json(['missing' => true], 404),
+            default => response()->noContent(404),
+        };
+    }
+
+    public function nothingOrRefused(Throwable $e): Response
+    {
+        return match ($e::class) {
+            NotFoundHttpException::class => response('', 404),
+            default => response()->json(['refused' => true], 404),
+        };
+    }
+
+    /** Two arms for a subclass, the first without a body. */
+    public function nothingOrMissing(Throwable $e): Response
+    {
+        return match ($e::class) {
+            ConflictHttpException::class => response()->noContent(404),
+            NotFoundHttpException::class => response()->json(['missing' => true], 404),
+            default => response()->json(['refused' => true], 404),
+        };
+    }
+
+    /** A default with two answers, as in the three below, which is not read as one. */
+    public function nothingOrEither(Throwable $e): Response
+    {
+        return match ($e::class) {
+            ConflictHttpException::class => response()->noContent(404),
+            default => request()->query('status') === '404' ? response()->json(['missing' => true], 404) : response()->json(['refused' => true], 404),
+        };
+    }
+
+    public function nothingOrMatched(Throwable $e): Response
+    {
+        return match ($e::class) {
+            ConflictHttpException::class => response()->noContent(404),
+            default => match (request()->query('status')) {
+                '404' => response()->json(['missing' => true], 404),
+                default => response()->json(['refused' => true], 404),
+            },
+        };
+    }
+
+    public function nothingOrMade(Throwable $e): Response
+    {
+        return match ($e::class) {
+            ConflictHttpException::class => response()->noContent(404),
+            default => $this->either(),
+        };
+    }
+
+    public function nothingOrHeld(Throwable $e): Response
+    {
+        $either = request()->query('status') === '404' ? response()->json(['missing' => true], 404) : response()->json(['refused' => true], 404);
+
+        return match ($e::class) {
+            ConflictHttpException::class => response()->noContent(404),
+            default => $either,
+        };
+    }
+
+    private function either(): JsonResponse
+    {
+        return request()->query('status') === '404' ? response()->json(['missing' => true], 404) : response()->json(['refused' => true], 404);
+    }
+
+    /** An answer for the subclass, and two for the rest, the first without a body. */
+    public function missingOrQuiet(Throwable $e): Response
+    {
+        if ($e instanceof NotFoundHttpException) {
+            return response()->json(['missing' => true], 404);
+        }
+        if (request()->has('quiet')) {
+            return response()->noContent(404);
+        }
+
+        return response()->json(['refused' => true], 404);
+    }
+
+    /** A body for every request but one. */
+    public function nothingToPost(Throwable $e): Response
+    {
+        if (request()->isMethod('POST')) {
+            return response()->noContent(404);
+        }
+
+        return response()->json(['refused' => true], 404);
     }
 
     /** An arm for a class whose parent says whether a conflict can be one. */
@@ -103,6 +206,23 @@ final class ArmScopedRenderer
             PortalRejectedException::class => response()->json(['portal' => true], 502),
             default => response()->json(['status' => 500], 500),
         };
+    }
+
+    public function missingTested(Throwable $e): JsonResponse
+    {
+        return match (true) {
+            $e instanceof NotFoundHttpException => response()->json(['missing' => true], 404),
+            default => response()->json(['status' => 500], 500),
+        };
+    }
+
+    public function missingFirst(Throwable $e): JsonResponse
+    {
+        if ($e instanceof NotFoundHttpException) {
+            return response()->json(['missing' => true], 404);
+        }
+
+        return response()->json(['status' => 500], 500);
     }
 
     /** The default first, as in the three below. */
