@@ -98,6 +98,9 @@ it('publishes both bodies of an action that wraps on one path only', function ()
 
 it('recovers the wrap an action writes from its source', function (string $method, array $expected): void {
     ensureFixtureAvailable(FixtureRunner::available());
+    if ($method === 'accepted' && ! str_contains((string) file_get_contents(FixtureRunner::path('vendor/spatie/laravel-data/src/Concerns/ResponsableData.php')), 'function withResponseStatus(')) {
+        test()->markTestSkipped('laravel-data has withResponseStatus() from 4.24.');
+    }
 
     $returns = ActionAnalysis::fromArray(FixtureRunner::analyzeMany(
         'app/Http/Controllers/WrittenWrapController.php',
@@ -116,6 +119,7 @@ it('recovers the wrap an action writes from its source', function (string $metho
     'a constant of another class' => ['namedKey', ['App\\Data\\AuthorData', 'author']],
     'the last call wins' => ['rewrapped', ['App\\Data\\AuthorData', 'author']],
     'a partial after it' => ['partial', ['App\\Data\\AuthorData', 'author']],
+    'a status after it' => ['accepted', ['App\\Data\\AuthorData', 'author']],
     'a collection' => ['collection', ['Spatie\\LaravelData\\DataCollection', 'authors']],
     // What cannot be told from the returned expression alone claims no envelope, never one of several.
     'one of two keys' => ['chosen', ['App\\Data\\AuthorData', 'unsaid']],

@@ -31,6 +31,11 @@ final class ReturnedWrap
     /** The concerns whose methods hand the same object back with its wrap as it was, so a call may follow it. */
     private const PASSED_THROUGH = ['Spatie\\LaravelData\\Support\\Partials\\ForwardsToPartialsDefinition', 'Spatie\\LaravelData\\Concerns\\AppendableData'];
 
+    /** The one method of {@see self::RESPONSABLE} that does, from laravel-data 4.24. */
+    private const STATUS = 'withResponseStatus';
+
+    private const RESPONSABLE = 'Spatie\\LaravelData\\Concerns\\ResponsableData';
+
     /**
      * `$type`, the type of the returned `$expr`, with the wrap its last wrapping call gives it. `$read` is
      * handed each file a class constant the key names is declared in ({@see ConstantSource}).
@@ -60,7 +65,8 @@ final class ReturnedWrap
                     : $type;
             }
 
-            if (array_filter(self::PASSED_THROUGH, static fn (string $concern): bool => VendorConcern::provides($class, $concern, $name)) === []) {
+            $concerns = $name === self::STATUS ? [self::RESPONSABLE] : self::PASSED_THROUGH;
+            if (array_filter($concerns, static fn (string $concern): bool => VendorConcern::provides($class, $concern, $name)) === []) {
                 return $type;
             }
         }
