@@ -66,7 +66,7 @@ it('lists every built-in extension that writes to the draft without a fact', fun
         ->and(count($writing))->toBeLessThanOrEqual(24)
         // A scan that stopped seeing either sort would pass the first line for an empty list.
         ->and(count($extensions))->toBeGreaterThan(30)
-        ->and($stating)->toContain('Docuccino\Laravel\Extensions\SecurityExtension', 'Docuccino\Laravel\Extensions\PathParametersExtension', 'Docuccino\Laravel\Extensions\AttributeParametersExtension', 'Docuccino\Laravel\Extensions\RequestHeadersExtension', 'Docuccino\Laravel\Integrations\ApiResources\PaginatedResourceParametersExtension', 'Docuccino\Core\Extensions\BuiltIn\AttributeOverridesExtension', 'Docuccino\Laravel\Extensions\SignedRouteParametersExtension', 'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension');
+        ->and($stating)->toContain('Docuccino\Laravel\Extensions\SecurityExtension', 'Docuccino\Laravel\Extensions\PathParametersExtension', 'Docuccino\Laravel\Extensions\AttributeParametersExtension', 'Docuccino\Laravel\Extensions\RequestHeadersExtension', 'Docuccino\Laravel\Integrations\ApiResources\PaginatedResourceParametersExtension', 'Docuccino\Core\Extensions\BuiltIn\AttributeOverridesExtension', 'Docuccino\Laravel\Extensions\SignedRouteParametersExtension', 'Docuccino\Laravel\Integrations\JsonApiPaginate\JsonApiPaginateParametersExtension', 'Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParametersExtension');
 });
 
 it('asks the draft only questions it has, none of which writes', function (): void {

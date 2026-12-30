@@ -18,6 +18,7 @@ use Docuccino\Core\Diagnostics\DiagnosticCollector;
 use Docuccino\Core\Diff\SchemaComparator;
 use Docuccino\Core\Document\BlankAsNull;
 use Docuccino\Core\Document\Operation;
+use Docuccino\Core\Document\Parameter;
 use Docuccino\Core\Document\UirDocument;
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Draft\SchemaDraft;
@@ -91,9 +92,12 @@ use Docuccino\Laravel\Integrations\Eloquent\ModelSchema;
 use Docuccino\Laravel\Integrations\InferredHandler\HandlerReflector;
 use Docuccino\Laravel\Integrations\InferredHandler\ReceivedException;
 use Docuccino\Laravel\Integrations\QueryBuilder\ListValueDescriber;
+use Docuccino\Laravel\Integrations\QueryBuilder\ListValueProse;
+use Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderConfig;
+use Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderFacts;
+use Docuccino\Laravel\Integrations\QueryBuilder\QueryBuilderParameters;
 use Docuccino\Laravel\Integrations\SpatieData\DataSchema;
 use Docuccino\Laravel\Integrations\SpatieData\WrapResolver;
-use Docuccino\Laravel\Integrations\Support\QueryParameterSpec;
 use Docuccino\Laravel\Integrations\Support\RuleParsing;
 use Docuccino\Laravel\Integrations\Validation\BlankString;
 use Docuccino\Laravel\Integrations\Validation\NotInElements;
@@ -897,19 +901,50 @@ function validationRulesContext(array $traces = [], array $declarations = [], st
 }
 
 /**
- * Index a list of {@see QueryParameterSpec} by parameter name.
+ * The query parameters a Query Builder's facts are published as, in the order they are met: each with its name, its
+ * schema without provenance, how it is sent, and the notes that hold under any description.
  *
- * @param  list<QueryParameterSpec>  $specs
- * @return array<string, QueryParameterSpec>
+ * @return list<object{name: string, schema: array<string, mixed>, description: ?string, style: ?string, explode: ?bool, example: mixed, notes: string}>
+ */
+function publishedQueryBuilder(QueryBuilderFacts $facts, RepresentationPolicy $policy = new RepresentationPolicy, QueryBuilderConfig $config = new QueryBuilderConfig, ?ListValueProse $describer = null): array
+{
+    $operation = new OperationDraft($policy);
+    $notes = [];
+    foreach ((new QueryBuilderParameters)->build($facts, Contribution::integration('query-builder'), $config, $describer) as $fact) {
+        $operation->state($fact);
+        $notes[$fact->parameterName()] = implode(' ', $fact->paraphrased);
+    }
+
+    $bare = static function (array $schema) use (&$bare): array {
+        unset($schema['x-docuccino']);
+
+        return array_map(static fn (mixed $value): mixed => is_array($value) ? $bare($value) : $value, $schema);
+    };
+
+    return array_map(static function (Parameter $parameter) use ($bare, $notes): object {
+        $published = $parameter->toArray();
+
+        return (object) [
+            'name' => $published['name'],
+            'schema' => $bare($published['schema'] ?? []),
+            'description' => $published['description'] ?? null,
+            'style' => $published['style'] ?? null,
+            'explode' => $published['explode'] ?? null,
+            'example' => $published['example'] ?? null,
+            'notes' => $notes[$published['name']] ?? '',
+        ];
+    }, $operation->freeze()->parameters);
+}
+
+/**
+ * Index a list of parameters by name.
+ *
+ * @param  list<object{name: string}>  $specs
+ * @return array<string, object>
  */
 function specsByName(array $specs): array
 {
-    $byName = [];
-    foreach ($specs as $spec) {
-        $byName[$spec->name] = $spec;
-    }
-
-    return $byName;
+    return array_column($specs, null, 'name');
 }
 
 /**
@@ -933,7 +968,7 @@ function almanacDescriber(): ListValueDescriber
  * @param  list<object>  $attributes
  * @return array<string, array<string, mixed>>
  */
-function attributeParameters(array $attributes, ?callable $seed = null): array
+function attributeParameters(array $attributes, ?callable $seed = null, RepresentationPolicy $representation = new RepresentationPolicy): array
 {
     $context = new RouteContext(
         route: new RouteDescriptor(['GET'], 'api/things/{thing}'),
@@ -949,7 +984,7 @@ function attributeParameters(array $attributes, ?callable $seed = null): array
         pathParameters: ['thing'],
     );
 
-    $operation = new OperationDraft;
+    $operation = new OperationDraft($representation);
     if ($seed !== null) {
         $seed($operation);
     }
@@ -970,16 +1005,15 @@ function attributeParameters(array $attributes, ?callable $seed = null): array
  */
 function deepObjectFilterContainer(OperationDraft $operation): void
 {
-    (new QueryParameterSpec(
-        name: 'filter',
-        schema: [
-            'type' => 'object',
-            'properties' => ['status' => ['type' => 'string'], 'since' => ['type' => 'string']],
-            'required' => ['status'],
-        ],
-        style: 'deepObject',
-        explode: true,
-    ))->applyTo($operation->parameter('query', 'filter'), Contribution::integration('query-builder'));
+    $by = Contribution::integration('query-builder');
+    $filter = $operation->parameter('query', 'filter');
+    $filter->set('style', 'deepObject', $by);
+    $filter->set('explode', true, $by);
+    $filter->schema()->set('type', 'object', $by);
+    $filter->schema()->set('required', ['status'], $by);
+    foreach (['status', 'since'] as $member) {
+        $filter->schema()->property($member)->set('type', 'string', $by);
+    }
 }
 
 /**

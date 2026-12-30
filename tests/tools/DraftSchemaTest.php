@@ -50,9 +50,6 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
     $grant = ['grant' => 'permission', 'match' => 'any', 'values' => ['edit', 'publish']];
     $authorization = ['fact' => 'authorization', 'affects' => 'security', 'requires' => [$grant]];
     $parameter = ['fact' => 'parameter', 'affects' => 'query', 'name' => 'page', 'type' => $string, 'presence' => 'optional'];
-    $list = ['fact' => 'query.list', 'name' => 'sort', 'delimiter' => ',', 'values' => ['title'], 'closed' => true];
-    $member = ['name' => 'tag', 'match' => 'exact', 'type' => $string];
-    $filters = ['fact' => 'query.filters', 'name' => 'filter', 'closed' => true, 'members' => [$member]];
     $body = ['fact' => 'body', 'type' => $string, 'mediaTypes' => ['application/json']];
     $header = ['fact' => 'response.header', 'status' => 429, 'name' => 'Retry-After', 'type' => $string, 'presence' => 'required'];
 
@@ -89,14 +86,24 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
         'a control character in a symbol' => [[...$parameter, 'source' => ['file' => 'a.php', 'symbol' => "a\0b"]], false],
         'another fact\'s member' => [[...$body, 'delimiter' => ','], false],
         'examples that are not a list' => [[...$parameter, 'examples' => 'one'], false],
-        'a described list' => [[...$list, 'description' => 'The order.'], true],
-        'filters that were all read, on a server that ignores others' => [[...$filters, 'rejectsUnknown' => false], true],
-        'a rejectsUnknown that is not a yes or no' => [[...$filters, 'rejectsUnknown' => 'sometimes'], false],
-        'refusing unlisted filters without having read them all' => [[...$filters, 'rejectsUnknown' => true, 'closed' => false], false],
-        'refusing unlisted filters, all of them read' => [[...$filters, 'rejectsUnknown' => true], true],
-        'a partly read list of filters' => [[...$filters, 'closed' => false], true],
-        'a filter repeated with brackets' => [[...$filters, 'members' => [[...$member, 'repeat' => 'brackets', 'default' => 'a', 'examples' => ['b'], 'description' => 'A tag.', 'deprecated' => false]]], true],
-        'a filter repeated some other way' => [[...$filters, 'members' => [[...$member, 'repeat' => 'commas']]], false],
+        'values sent as one' => [[...$parameter, 'type' => ['kind' => 'list', 'items' => $string, 'itemConstraints' => [['is' => 'oneOf', 'values' => ['title', '-title'], 'closed' => true]]], 'delimiter' => ','], true],
+        'values with nothing known to be between them' => [[...$parameter, 'delimiter' => ''], false],
+        'values sent as one in a header' => [[...$parameter, 'affects' => 'header', 'delimiter' => ','], false],
+        'one key of an object' => [[...$parameter, 'memberOf' => 'filter', 'default' => 1], true],
+        'a key of no object' => [[...$parameter, 'memberOf' => ''], false],
+        'one key of a cookie' => [[...$parameter, 'affects' => 'cookie', 'memberOf' => 'filter'], false],
+        'one key whose values are sent as one' => [[...$parameter, 'memberOf' => 'filter', 'delimiter' => ','], true],
+        'one key with an unchecked default' => [[...$parameter, 'memberOf' => 'filter', 'default' => 1, 'defaultUnchecked' => true], false],
+        'a key that may be left out' => [[...$parameter, 'memberOf' => 'filter', 'keyOptional' => true], true],
+        'a key that may be left out of nothing' => [[...$parameter, 'keyOptional' => true], false],
+        'a group' => [[...array_diff_key($parameter, ['type' => 1]), 'group' => true, 'description' => 'The filters.'], true],
+        'a group with a type of its own' => [[...$parameter, 'group' => true], false],
+        'a group that is a key itself' => [[...array_diff_key($parameter, ['type' => 1]), 'group' => true, 'memberOf' => 'filter'], false],
+        'a group of cookies' => [[...array_diff_key($parameter, ['type' => 1]), 'affects' => 'cookie', 'group' => true], false],
+        'values with a name and a description each' => [[...$parameter, 'constraints' => [['is' => 'oneOf', 'values' => [1, 2], 'closed' => true, 'names' => ['One', 'Two'], 'descriptions' => ['The first.', '']]]], true],
+        'a value with no name' => [[...$parameter, 'constraints' => [['is' => 'oneOf', 'values' => [1], 'closed' => true, 'names' => ['']]]], false],
+        'an empty format' => [[...$parameter, 'constraints' => [['is' => 'format', 'value' => '']]], true],
+        'a key with keys of its own' => [[...$parameter, 'memberOf' => 'filter', 'keys' => 'brackets'], false],
         'a body that may be left out' => [[...$body, 'presence' => 'optional'], true],
         'a body whose presence is unknown' => [[...$body, 'presence' => 'unknown'], false],
         'a default response' => [['fact' => 'error', 'affects' => 'response:default', 'status' => 'default'], true],
@@ -264,7 +271,7 @@ it('holds a fact to the rules the design states', function (array $fact, bool $a
     'a known fact' => [['fact' => 'openapi', 'affects' => 'operation', 'producer' => 'inference', 'layer' => 'inference', 'target' => '/x-a', 'value' => 1], true],
     'a fact nobody has defined yet' => [['fact' => 'acme.new', 'affects' => 'query', 'producer' => 'inference', 'layer' => 'inference'], false],
     'one that does not say what it affects' => [['fact' => 'openapi', 'producer' => 'inference', 'layer' => 'inference', 'target' => '/x-a', 'value' => 1], false],
-    'a known fact missing a member' => [['fact' => 'query.list', 'affects' => 'query', 'producer' => 'inference', 'layer' => 'inference', 'name' => 'sort'], false],
+    'a known fact missing a member' => [['fact' => 'parameter', 'affects' => 'query', 'producer' => 'inference', 'layer' => 'inference', 'type' => ['kind' => 'null']], false],
     'an absolute path' => [['fact' => 'openapi', 'affects' => 'operation', 'producer' => 'inference', 'layer' => 'inference', 'target' => '/x-a', 'value' => 1, 'source' => ['file' => '/home/app.go']], false],
 ]);
 
