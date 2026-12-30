@@ -6,6 +6,8 @@ namespace Docuccino\Laravel\Integrations\SpatieData;
 
 use Docuccino\Attributes\Hidden as DocuccinoHidden;
 use Docuccino\Attributes\HiddenFromRequest;
+use Docuccino\Core\Diagnostics\Diagnostic;
+use Docuccino\Core\Diagnostics\Severity;
 use Docuccino\Core\Extensions\Schema\EnumReflection;
 use Docuccino\Core\Extensions\Schema\SchemaIdentity;
 use Docuccino\Core\Inference\DType\ClassT;
@@ -663,47 +665,6 @@ final class DataClassReflector
     }
 
     /**
-     * Mapper FQCNs used on the class or its properties that aren't recognised built-ins. The caller
-     * turns these into a diagnostic, so an unknown mapper never silently mis-keys the schema.
-     *
-     * The class half reads the whole chain ({@see classChain()}), because that is the set
-     * {@see mappedName()} keys from: a mapper reported by neither is one that renames every key with
-     * nothing said about it. Under a global strategy for both directions the class half names nothing.
-     *
-     * @return list<string>
-     */
-    public function unrecognisedMappers(string $fqcn): array
-    {
-        $chain = self::classChain($fqcn);
-        if ($chain === []) {
-            return [];
-        }
-
-        $found = [];
-
-        $candidates = [];
-        foreach ($this->globalInputMapper !== null && $this->globalOutputMapper !== null ? [] : $chain as $class) {
-            $candidates = [...$candidates, ...$class->getAttributes()];
-        }
-        foreach ($chain[0]->getProperties() as $property) {
-            $candidates = [...$candidates, ...$property->getAttributes()];
-        }
-
-        foreach ($candidates as $attribute) {
-            if (! in_array($attribute->getName(), [self::MAP_NAME, self::MAP_INPUT_NAME, self::MAP_OUTPUT_NAME], true)) {
-                continue;
-            }
-            foreach ($attribute->getArguments() as $argument) {
-                if (is_string($argument) && ! isset(self::MAPPERS[$argument]) && class_exists($argument) && ! in_array($argument, $found, true)) {
-                    $found[] = $argument;
-                }
-            }
-        }
-
-        return $found;
-    }
-
-    /**
      * The rule string laravel-data writes for a validation attribute: the attribute's own `keyword()`, then
      * the `parameters()` it reports, as laravel-data's `RuleDenormalizer` joins them. An object attribute is the
      * rule string its own `getRule()` builds ({@see builtRule()}), and null where that is an object. Null too where
@@ -816,6 +777,17 @@ final class DataClassReflector
         return $names;
     }
 
+    /** What {@see unreadMapper()} found, reported where the names it leaves unmapped are recovered. */
+    public static function unreadMapperDiagnostic(string $fqcn, string $mapper, bool $input, ?string $routeSignature = null): Diagnostic
+    {
+        return new Diagnostic(
+            severity: Severity::Info,
+            code: 'spatie-data.unknown-mapper',
+            message: sprintf('Data class %s uses an unrecognised name mapper %s for its %s, so the names recovered for its properties are the properties\' own, unmapped.', $fqcn, $mapper, $input ? 'requests' : 'responses'),
+            routeSignature: $routeSignature,
+        );
+    }
+
     /** Output key, or the property's own name where nothing readable maps it ({@see mappedName()}). */
     public function outputName(string $fqcn, string $property): string
     {
@@ -836,6 +808,30 @@ final class DataClassReflector
      */
     public function mappedName(string $fqcn, string $property, bool $input): ?string
     {
+        return $this->naming($fqcn, $property, $input)['name'] ?? null;
+    }
+
+    /**
+     * The mapper that names a property in one direction where this cannot read it, so the name published is
+     * the property's own and not the one laravel-data uses. Null wherever {@see mappedName()} answers.
+     */
+    public function unreadMapper(string $fqcn, string $property, bool $input): ?string
+    {
+        $naming = $this->naming($fqcn, $property, $input);
+        if ($naming === null || $naming['name'] !== null) {
+            return null;
+        }
+
+        return is_object($naming['map']) ? $naming['map']::class : (is_string($naming['map']) ? $naming['map'] : null);
+    }
+
+    /**
+     * The map governing a property in one direction, and the name it gives.
+     *
+     * @return array{map: mixed, name: ?string}|null null where the property is not there
+     */
+    private function naming(string $fqcn, string $property, bool $input): ?array
+    {
         $reflection = $this->property($fqcn, $property);
         if ($reflection === null) {
             return null;
@@ -843,12 +839,12 @@ final class DataClassReflector
 
         $map = self::mapValue($reflection->getAttributes(), $input);
         if ($map !== null) {
-            return self::resolveMapped($map, $property, literal: true);
+            return ['map' => $map, 'name' => self::resolveMapped($map, $property, literal: true)];
         }
 
         $global = $input ? $this->globalInputMapper : $this->globalOutputMapper;
         if ($global !== null) {
-            return self::mapWithMapper($global, $property);
+            return ['map' => $global, 'name' => self::mapWithMapper($global, $property)];
         }
 
         $attributes = [];
@@ -857,7 +853,7 @@ final class DataClassReflector
         }
         $map = self::mapValue($attributes, $input);
 
-        return $map === null ? $property : self::resolveMapped($map, $property, literal: false);
+        return ['map' => $map, 'name' => $map === null ? $property : self::resolveMapped($map, $property, literal: false)];
     }
 
     /**
@@ -916,6 +912,11 @@ final class DataClassReflector
     {
         if (is_int($value)) {
             $value = (string) $value;
+        }
+
+        // laravel-data's own mappers take no arguments, so one written as an object is its class.
+        if (is_object($value)) {
+            return self::mapWithMapper($value::class, $property);
         }
 
         if (! is_string($value) || $value === '') {

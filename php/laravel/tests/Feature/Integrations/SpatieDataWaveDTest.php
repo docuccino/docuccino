@@ -20,6 +20,7 @@ use Docuccino\Laravel\Integrations\SpatieData\WrapResolver;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\AuthorData;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\CamelCasedData;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\CustomMappedData;
+use Docuccino\Laravel\Tests\Fixtures\SpatieData\DirectionallyMappedData;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\HelperContextProblemData;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\LiteralNamedData;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\NestedTransformDisabledData;
@@ -331,12 +332,53 @@ it('names a property as laravel-data does where the property, the application an
     'a property map over both' => [CamelCasedData::class, 'own_ref', StudlyCaseMapper::class, StudlyCaseMapper::class, 'ref', 'ref'],
     'a property map one way, the class the other' => [CamelCasedData::class, 'display_name', null, null, 'displayName', 'label'],
     'a property map one way, a global strategy the other' => [CamelCasedData::class, 'display_name', StudlyCaseMapper::class, StudlyCaseMapper::class, 'DisplayName', 'label'],
+    // A map for one direction beats a map for both, whichever is written first, on a property as on a class.
+    'a property map for both ways and one for each' => [DirectionallyMappedData::class, 'fleet_number', null, null, 'in', 'out'],
+    'a class map for both ways and one for each' => [DirectionallyMappedData::class, 'display_name', null, null, 'displayName', 'DisplayName'],
+    'laravel-data\'s mapper written as an object' => [DirectionallyMappedData::class, 'ownRef', null, null, 'own_ref', 'own_ref'],
     'a literal on the class, which names nothing' => [LiteralNamedData::class, 'fleet_number', null, null, 'fleet_number', 'fleet_number'],
 ]);
 
-it('says nothing about a class mapper the global strategies leave unused', function (): void {
-    $snake = SnakeCaseMapper::class;
+/*
+ * The diagnostic is owed exactly where the published name is not the one laravel-data uses, so each row is
+ * asked of laravel-data as well.
+ */
+it('reports a mapper exactly where the name it gives is not the one published', function (string $fqcn, string $property, ?string $global, bool $input, ?string $reported): void {
+    bootLaravelData(null);
+    config()->set('data.name_mapping_strategy', ['input' => $global, 'output' => $global]);
+    app()->forgetInstance(DataConfig::class);
 
-    expect((new DataClassReflector($snake, $snake))->unrecognisedMappers(CustomMappedData::class))->toBe([])
-        ->and((new DataClassReflector(null, $snake))->unrecognisedMappers(CustomMappedData::class))->toBe([ReversedNameMapper::class]);
+    $theirs = app(DataConfig::class)->getDataClass($fqcn)->properties[$property];
+    $sent = ($input ? $theirs->inputMappedName : $theirs->outputMappedName) ?? $property;
+    $reflector = app(DataClassReflector::class);
+    $published = $input ? $reflector->inputName($fqcn, $property) : $reflector->outputName($fqcn, $property);
+
+    expect($reflector->unreadMapper($fqcn, $property, $input))->toBe($reported)
+        ->and($published === (string) $sent)->toBe($reported === null);
+})->with([
+    'a literal that is also a class name' => [DirectionallyMappedData::class, 'opened_at', null, true, null],
+    'a literal on the class' => [LiteralNamedData::class, 'fleet_number', null, true, null],
+    'the application\'s mapper on the class' => [CustomMappedData::class, 'displayName', null, true, ReversedNameMapper::class],
+    'the application\'s mapper on the class, unused under a global strategy' => [CustomMappedData::class, 'displayName', SnakeCaseMapper::class, true, null],
+    'the application\'s mapper as the global strategy' => [LiteralNamedData::class, 'fleet_number', ReversedNameMapper::class, false, ReversedNameMapper::class],
+    'the application\'s mapper as an object, on the way in' => [DirectionallyMappedData::class, 'closed_at', null, true, ReversedNameMapper::class],
+    'and on the way out, where another map names it' => [DirectionallyMappedData::class, 'closed_at', null, false, null],
+]);
+
+it('reports an unread mapper once, on the side of the API that uses it', function (): void {
+    $metadata = [
+        CustomMappedData::class => new ClassMetadata(CustomMappedData::class, [new PropertyMetadata('displayName', ScalarT::string())]),
+        DirectionallyMappedData::class => new ClassMetadata(DirectionallyMappedData::class, [new PropertyMetadata('closed_at', ScalarT::string())]),
+    ];
+    $responses = static function (string $fqcn) use ($metadata): array {
+        $components = new ComponentRegistry;
+        (new SchemaConverter([new DataSchema, ...DefaultTypeMappers::all()], new StubTypeEngine(classes: $metadata), $components))->toSchema(new ClassT($fqcn));
+
+        return array_column(diagnosticsCoded($components->diagnostics(), 'spatie-data.unknown-mapper'), 'message');
+    };
+
+    expect($responses(CustomMappedData::class))->toHaveCount(1)
+        ->and($responses(CustomMappedData::class)[0])->toContain(ReversedNameMapper::class)->toContain('responses')
+        // Its mapper is for requests alone.
+        ->and($responses(DirectionallyMappedData::class))->toBe([]);
 });

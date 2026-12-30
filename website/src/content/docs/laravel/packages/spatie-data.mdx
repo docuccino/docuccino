@@ -784,7 +784,8 @@ all is documented as a bare `object`.
 
 One case is worth naming: a **custom name mapper** Docuccino doesn't recognize can't be applied
 without running it, so the names recovered for those keys are the properties' own and the build emits a
-`spatie-data.unknown-mapper` info diagnostic naming the class. Rename the keys with an explicit
+`spatie-data.unknown-mapper` info diagnostic naming the class, the mapper, and whether it's
+requests or responses that use it. Rename the keys with an explicit
 `#[MapName('…')]` if it matters.
 
 The other is the **request side of pagination**. A `PaginatedDataCollection` or
