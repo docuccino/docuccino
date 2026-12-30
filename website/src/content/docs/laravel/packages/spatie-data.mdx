@@ -307,9 +307,13 @@ and a removed response is breaking under every policy.
 | --- | --- |
 | Takes Spatie's concern, `POST` route | `201` |
 | Takes Spatie's concern, any other verb | `200` |
+| Takes Spatie's concern, returned with `->withResponseStatus(202)` (laravel-data 4.24) | `202`, on any verb |
 | Overrides `calculateResponseStatus()` | Whatever that returns — an override answering `200` on a `POST` documents `200` |
 | Overrides it with a decision on the route name | The one status that route takes — `201` on `invoices.store`, `200` on the endpoints the pattern doesn't name |
 | Satisfies the response contract by hand | `200`; there's no vendor default to inherit, and assuming one would invent a status |
+
+`withResponseStatus()` is read where it's called in the `return` itself with one constant status. A status set
+on a variable beforehand, or worked out from the request, is documented as if it weren't there.
 
 An override folds a single constant (`return 201;`, `Response::HTTP_CREATED`, an enum constant) and a
 conditional whose arms are *all* constants — `$recent ? 201 : 200` documents both statuses, each carrying
