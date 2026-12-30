@@ -16,6 +16,7 @@ use Docuccino\Core\Extensions\Contracts\OperationPhase;
 use Docuccino\Core\Extensions\Ordering\ExtensionOrder;
 use Docuccino\Core\Extensions\Ordering\Priorities;
 use Docuccino\Core\Extensions\Schema\ClosedList;
+use Docuccino\Core\Extensions\Schema\DeclarationFiles;
 use Docuccino\Core\Extensions\Schema\EnumReflection;
 use Docuccino\Core\Extensions\Schema\ListValueNames;
 use Docuccino\Core\Extensions\Validation\ResponseDraftApplier;
@@ -56,6 +57,8 @@ final class QueryBuilderParametersExtension implements OperationExtension
         private readonly ?Closure $isVendorFile = null,
         private readonly TypeStringParser $types = new TypeStringParser,
     ) {}
+
+    private const OPERATOR_FILTER = 'Spatie\\QueryBuilder\\Filters\\FiltersOperator';
 
     private const INVALID_QUERY = 'Spatie\\QueryBuilder\\Exceptions\\InvalidQuery';
 
@@ -275,14 +278,31 @@ final class QueryBuilderParametersExtension implements OperationExtension
         if ($column->isEnum() && $column->enum !== null) {
             $schema = $context->converter()->convert(new EnumT($column->enum, EnumReflection::names($column->enum)));
 
-            return $filter->withColumn($schema, enumTyped: $asArray);
+            return self::typed($filter, $schema, enumTyped: $asArray);
         }
 
         if ($column->isScalar() && $column->scalarSchema !== null) {
-            return $filter->withColumn($column->scalarSchema, enumTyped: false);
+            return self::typed($filter, $column->scalarSchema, enumTyped: false);
         }
 
         return $filter;
+    }
+
+    /**
+     * The filter typed as its column, or as one of the values it ignores. One of those it could not read may
+     * be anything, so nothing is claimed then.
+     *
+     * @param  array<string, mixed>  $schema
+     */
+    private static function typed(QbEntry $filter, array $schema, bool $enumTyped): QbEntry
+    {
+        if ($filter->ignored === null) {
+            return $filter;
+        }
+
+        $ignored = $filter->ignoredValues();
+
+        return $filter->withColumn($ignored === [] ? $schema : ['anyOf' => [$schema, ['type' => 'string', 'enum' => $ignored]]], enumTyped: $enumTyped);
     }
 
     /**
@@ -307,6 +327,11 @@ final class QueryBuilderParametersExtension implements OperationExtension
         // A literal column in the body is the ground truth when there is one — a filter is free to
         // ignore the $property it was handed.
         $column = $facts->column ?? $filter->column();
+
+        // The package's operator filter may read an operator out of the value, and only its constructor knows.
+        if ($facts->column === null && DeclarationFiles::isA($filter->filterClass, self::OPERATOR_FILTER)) {
+            return $filter;
+        }
 
         return $this->applyColumn($filter, $this->columns->resolve($model, $column), $context, asArray: false);
     }
