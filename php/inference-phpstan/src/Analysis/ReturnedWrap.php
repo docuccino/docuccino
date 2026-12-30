@@ -8,6 +8,7 @@ use Docuccino\Core\Inference\DType\ClassT;
 use Docuccino\Core\Inference\DType\LiteralT;
 use Docuccino\Core\Inference\DType\NullT;
 use Docuccino\Inference\PhpStan\Extensions\VendorConcern;
+use Docuccino\Inference\PhpStan\Throwing\ConstantSource;
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
 
@@ -30,8 +31,13 @@ final class ReturnedWrap
     /** The concerns whose methods hand the same object back with its wrap as it was, so a call may follow it. */
     private const PASSED_THROUGH = ['Spatie\\LaravelData\\Support\\Partials\\ForwardsToPartialsDefinition', 'Spatie\\LaravelData\\Concerns\\AppendableData'];
 
-    /** `$type`, the type of the returned `$expr`, with the wrap its last wrapping call gives it. */
-    public static function onto(ClassT $type, Node\Expr $expr, Scope $scope): ClassT
+    /**
+     * `$type`, the type of the returned `$expr`, with the wrap its last wrapping call gives it. `$read` is
+     * handed each file a class constant the key names is declared in ({@see ConstantSource}).
+     *
+     * @param  callable(string): void  $read
+     */
+    public static function onto(ClassT $type, Node\Expr $expr, Scope $scope, callable $read): ClassT
     {
         for ($call = $expr; $call instanceof Node\Expr\MethodCall; $call = $call->var) {
             $method = $call->name instanceof Node\Identifier && ! $call->isFirstClassCallable()
@@ -44,6 +50,9 @@ final class ReturnedWrap
             $class = $method->getDeclaringClass()->getNativeReflection();
             $name = $method->getName();
             if (in_array($name, ['wrap', 'withoutWrapping'], true)) {
+                foreach ($call->getArgs() as $argument) {
+                    array_map($read, ConstantSource::files($argument->value, $scope->getClassReflection()?->getName()));
+                }
                 $key = $name === 'wrap' ? self::key($call, $scope) : new NullT;
 
                 return $key !== null && VendorConcern::provides($class, self::WRAPPABLE, $name)

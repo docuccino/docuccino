@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Data\AuthorData;
+use App\Support\EnvelopeKeys;
 use Illuminate\Http\Request;
 use Spatie\LaravelData\DataCollection;
 
@@ -19,6 +20,11 @@ final class WrittenWrapController extends Controller
     public function keyed(): AuthorData
     {
         return AuthorData::from(['name' => 'a', 'email' => 'a@example.com'])->wrap('author');
+    }
+
+    public function namedKey(): AuthorData
+    {
+        return AuthorData::from(['name' => 'a', 'email' => 'a@example.com'])->wrap(EnvelopeKeys::AUTHOR);
     }
 
     public function rewrapped(): AuthorData

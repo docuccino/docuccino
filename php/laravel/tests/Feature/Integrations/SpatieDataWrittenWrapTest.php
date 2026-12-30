@@ -113,6 +113,7 @@ it('recovers the wrap an action writes from its source', function (string $metho
 })->with([
     'withoutWrapping()' => ['bare', ['App\\Data\\AuthorData', 'none']],
     'wrap()' => ['keyed', ['App\\Data\\AuthorData', 'author']],
+    'a constant of another class' => ['namedKey', ['App\\Data\\AuthorData', 'author']],
     'the last call wins' => ['rewrapped', ['App\\Data\\AuthorData', 'author']],
     'a partial after it' => ['partial', ['App\\Data\\AuthorData', 'author']],
     'a collection' => ['collection', ['Spatie\\LaravelData\\DataCollection', 'authors']],
@@ -122,3 +123,16 @@ it('recovers the wrap an action writes from its source', function (string $metho
     'assigned on two paths and returned' => ['assigned', ['App\\Data\\AuthorData', 'unsaid']],
     'a key only a request decides' => ['computed', ['App\\Data\\AuthorData', 'unsaid']],
 ])->group('fixture');
+
+it('rebuilds the action when the constant its key is written in changes', function (): void {
+    ensureFixtureAvailable(FixtureRunner::available());
+
+    // The key is published from a file the action only names, so a warm build must not outlive an edit there.
+    $dependencies = ActionAnalysis::fromArray(FixtureRunner::analyzeMany(
+        'app/Http/Controllers/WrittenWrapController.php',
+        'App\\Http\\Controllers\\WrittenWrapController',
+        ['namedKey'],
+    )['namedKey'])->dependencyFiles;
+
+    expect(fragmentAcrossDependencyEdit($dependencies, 'app/Support/EnvelopeKeys.php'))->toBe(['warm' => true, 'staleAfterEdit' => true]);
+})->group('fixture');
