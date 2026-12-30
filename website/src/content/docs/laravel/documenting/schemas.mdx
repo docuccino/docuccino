@@ -12,8 +12,9 @@ enum is defined exactly once no matter how many operations use it.
 ## API Resources
 
 Docuccino documents any `JsonResource` from the shape of its `toArray()` method. Conditional fields —
-`whenLoaded`, `when`, `whenNotNull` — become **optional** properties, so clients know they may be
-absent. A resource returned as `Resource::collection(...)` is documented as an array of that schema.
+`whenLoaded`, `whenCounted`, `when` and the rest of Laravel's conditional helpers — become **optional**
+properties, so clients know they may be absent. A resource returned as `Resource::collection(...)` is
+documented as an array of that schema.
 
 <Tabs>
 	<TabItem label="Your code">
@@ -25,7 +26,7 @@ absent. A resource returned as `Resource::collection(...)` is documented as an a
 	        'id' => $this->id,
 	        'total' => $this->total,
 	        'status' => $this->status,
-	        'customer' => $this->whenLoaded('customer', fn () => new CustomerResource($this->customer)), // optional
+	        'customer' => new CustomerResource($this->whenLoaded('customer')), // optional
 	    ];
 	}
 	```
@@ -38,7 +39,7 @@ absent. A resource returned as `Resource::collection(...)` is documented as an a
 	    "id":       { "type": "integer" },
 	    "total":    { "type": "number" },
 	    "status":   { "$ref": "#/components/schemas/InvoiceStatus" },
-	    "customer": { "$ref": "#/components/schemas/CustomerResource" }
+	    "customer": { "anyOf": [{ "$ref": "#/components/schemas/CustomerResource" }, { "type": "null" }] }
 	  },
 	  "required": ["id", "total", "status"]
 	}
@@ -46,11 +47,11 @@ absent. A resource returned as `Resource::collection(...)` is documented as an a
 	</TabItem>
 </Tabs>
 
-The conditional `customer` isn't in `required` — `whenLoaded` made it optional — and it stays a plain
-`$ref`: an unloaded relation is simply omitted from the response, never sent as `null`. Give `whenLoaded`
-its second closure argument (as above) so the optionality is recovered — passing a bare
-`$this->whenLoaded('customer')` straight into a resource constructor hides the conditional, and the
-property comes out required. `status` is a `$ref` to the shared `InvoiceStatus` enum component (see
+The conditional `customer` isn't in `required`: Laravel leaves the key out while the relation isn't
+loaded, whether you wrap `whenLoaded()` in a resource, collect it with `CustomerResource::collection()`,
+or build the resource in its second closure argument. It may be `null` because a `belongsTo` relation can
+be loaded and still have no model. A helper given a default is always sent, so its property stays
+required. `status` is a `$ref` to the shared `InvoiceStatus` enum component (see
 [Enums](#enums)) — each enum is hoisted once and referenced everywhere it appears.
 
 **Merged values.** `merge()`, `mergeWhen()` and `mergeUnless()` splice their array's keys into the

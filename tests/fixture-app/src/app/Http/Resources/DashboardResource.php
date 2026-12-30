@@ -9,9 +9,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * A resource using the `merge`/`mergeWhen` family idiomatically (Wave C item 5). With the merge stub
- * the real engine types the values as `MergeValue<array{…}>`, so `ToArrayObject` splices their keys
- * into the parent: the unconditional `merge` keys are required, the `mergeWhen` keys optional.
+ * A resource using the `merge`/`mergeWhen` family idiomatically: the real engine types the values as
+ * `MergeValue<array{…}>`, so `ToArrayObject` splices their keys into the parent: the unconditional `merge`
+ * keys are required, the `mergeWhen` keys optional.
  *
  * @mixin User
  */
