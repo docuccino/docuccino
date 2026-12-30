@@ -2,27 +2,22 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes\Versioning;
 
 use Attribute;
 
 /**
- * Narrows an API version change to the operations it names. Written beside the change's
- * `#[ApiVersionChange]` rather than as an argument of every verb, so scope is declared once however
- * many fields the change renames, and a verb added later inherits scoping without re-implementing it.
+ * Narrow a version change to the operations it names.
  *
- * Absent, a change applies wherever the schema it names appears — the common case, because a shape
- * that changed changed wherever it is published. Present, only the operations matched by the
- * selectors: an operation signature (`GET /api/user`), an `operationId`, or either with `*` standing
- * for any run of characters (`GET /api/users/*`). Repeat the attribute to name more than one.
- *
- * @see ApiVersionChange
+ * Without it a change applies wherever the schema it names is published.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
 final readonly class AppliesTo
 {
     /**
-     * @param  string  $operation  an operation signature, an operationId, or either with `*` wildcards
+     * @param  string  $operation  `GET /api/users/*`, an operation id, or either with `*` for any characters
      */
     public function __construct(
         public string $operation,

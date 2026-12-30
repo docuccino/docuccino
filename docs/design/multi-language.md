@@ -379,8 +379,31 @@ What it costs:
   change.
 
 The seven layer names stay. `docblock` means the language's doc comments, and `attribute` means whatever
-the author wrote for a tool to read: PHP and Rust attributes, or Go struct tags and `//docuccino:`
-directives.
+the author wrote for a tool to read: PHP and Rust attributes, or in Go struct tags and calls of a small package.
+
+### What an author writes
+
+[`attributes/catalogue.yaml`](../../attributes/catalogue.yaml) is the one definition of the attributes. Every
+language's are made from it, with the same names, the same options in the same order, and the same facts. It gives
+a reason for each language that goes without one. The PHP classes are generated from it.
+
+An attribute is typed code wherever the language allows it, so an editor completes it and a compiler checks it. Go has
+no attributes, so it gets a small package:
+
+```go
+var _ = docs.Operation(Index,
+	docs.Summary("List posts"),
+	docs.QueryParameter[string]("sort", docs.Description("Newest first with -created_at.")),
+	docs.Response[[]Post](200),
+)
+```
+
+A field takes a struct tag, the one place Go has for it, and prose may stand in a doc comment. There are no `//docuccino:` comments, because no
+editor completes one and no compiler refuses a mistake in it.
+
+**Constants are not a closed list.** Any value of a Go type can be sent, whatever constants it has, so they are
+published as an `enum` only where a rule enforces them. An attribute on one field or parameter may state a closed
+list, because its author then vouches for it. No setting does so for all of them.
 
 ## 6. Extending the core
 

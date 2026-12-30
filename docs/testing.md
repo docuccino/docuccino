@@ -187,7 +187,7 @@ held is free again once the processes it left behind have ended.
   (below), and is a `SKIP` without it.
 - A test part in which nothing passed is a failure, whatever its exit code.
 - It refuses to run with `DOCUCCINO_UPDATE_GOLDEN` set, which would rewrite the goldens instead of checking them.
-- `static` is PHPStan, Pint, the schema copies and `composer validate` for every package.
+- `static` is PHPStan, Pint, the schema copies, the generated attributes and `composer validate` for every package.
 
 ## Comparing speed and output with another checkout
 

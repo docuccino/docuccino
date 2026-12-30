@@ -2,33 +2,29 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes;
 
 use Attribute;
 
 /**
- * Declares a link from this operation's response to another operation — an OpenAPI response link: the
- * operation a client can call next, and what to pass it from this exchange. Repeatable; usable on actions
- * and closure routes.
+ * Link a response to the operation a client can call next.
  *
- * Links the code proves — an id a response gives back taken by the routes that bind its model — are
- * written without one. This is for the rest: a body no model shapes, a value a route takes under a name
- * of its own.
+ * Links the code proves, such as an id in a response that another route looks its record up by, need no
+ * declaration. This is for the rest: a body no model shapes, a value a route takes under a name of its own.
  *
- * `operation` names the target the way the document does: its operationId, or `GET /api/things/{thing}`.
- * `parameters` maps each of the target's parameters to a runtime expression (`$response.body#/data/id`,
- * `$request.path.order`) or a literal; a parameter may be qualified by its location (`path.id`). A target,
- * status, parameter or response member the document does not have is reported rather than linked.
+ * A target, status, parameter or response member the document does not have is reported and not linked.
  */
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION | Attribute::IS_REPEATABLE)]
 final readonly class ResponseLink
 {
     /**
-     * @param  string  $operation  the operation the link leads to: an operationId, or `METHOD /path`
-     * @param  array<string, mixed>  $parameters  the target's parameter name => a runtime expression or a literal
-     * @param  string  $name  the link's name in the response's `links`, or empty for the target's operationId
-     * @param  int|null  $status  the response it sits on, or null for the operation's first success response
-     * @param  string  $description  what following the link does, for the consumer
+     * @param  string  $operation  The operation it leads to: an operation id, or `GET /api/things/{thing}`
+     * @param  array<string, mixed>  $parameters  The target's parameter, as `id` or `path.id` => a runtime expression such as `$response.body#/data/id`, or a literal
+     * @param  string  $name  The link's name, or empty for the target's operation id
+     * @param  int|null  $status  The response it sits on, or null for the first success response
+     * @param  string  $description  What following the link does, for the consumer
      */
     public function __construct(
         public string $operation,

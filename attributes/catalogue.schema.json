@@ -1,0 +1,99 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:docuccino:attributes",
+    "title": "The attributes an author can write, for every language",
+    "type": "object",
+    "minProperties": 1,
+    "propertyNames": { "pattern": "^[A-Z][A-Za-z]+$" },
+    "additionalProperties": { "$ref": "#/$defs/attribute" },
+    "$defs": {
+        "line": { "type": "string", "pattern": "^\\S.*\\S$", "not": { "pattern": "\\*/" } },
+        "prose": { "description": "Published as it is wrapped here.", "type": "string", "pattern": "\\S", "not": { "pattern": "\\*/" } },
+        "attribute": {
+            "type": "object",
+            "required": ["description", "places"],
+            "oneOf": [{ "required": ["facts"] }, { "required": ["effect"] }],
+            "additionalProperties": false,
+            "properties": {
+                "package": { "description": "The sub-package it is in, or the main one where left out.", "enum": ["Versioning"] },
+                "description": { "description": "What it does, in one line. The reference page lists it by this.", "$ref": "#/$defs/line", "pattern": "\\.$" },
+                "details": { "description": "The rest of its documentation, true in every language.", "$ref": "#/$defs/prose" },
+                "php": { "description": "What is true in PHP only.", "$ref": "#/$defs/prose" },
+                "places": {
+                    "description": "Where it may be written.",
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                        "oneOf": [
+                            { "const": "operation", "description": "The function that answers a request." },
+                            { "const": "group", "description": "What holds several operations, for all of them: a controller in PHP." },
+                            { "const": "webhook", "description": "A type the application sends to somebody else." },
+                            { "const": "type", "description": "A type a request or a response is made of." },
+                            { "const": "field", "description": "A field of such a type." },
+                            { "const": "case", "description": "One value of an enum." },
+                            { "const": "error", "description": "A type that stands for an error: an exception in PHP." },
+                            { "const": "renderer", "description": "A function that turns an error into a response." },
+                            { "const": "rule", "description": "A custom validation rule." },
+                            { "const": "filter", "description": "A custom filter of a Query Builder." },
+                            { "const": "change", "description": "A type that stands for one change of an API version." }
+                        ]
+                    }
+                },
+                "unread": {
+                    "description": "Places nothing reads it in. PHP allows them until its next major version, and no other language does.",
+                    "$ref": "#/$defs/attribute/properties/places"
+                },
+                "repeats": { "description": "Whether one place may have several.", "const": true },
+                "facts": {
+                    "description": "What it states: a fact or another part of the bundle, and the member (docs/design/multi-language/facts.schema.json).",
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": { "type": "string", "pattern": "^[a-z][A-Za-z]*(\\.[a-z][A-Za-z]*)+$" }
+                },
+                "effect": { "description": "What it does where it states nothing.", "$ref": "#/$defs/line" },
+                "not": {
+                    "description": "The languages without it, each with the reason.",
+                    "type": "object",
+                    "minProperties": 1,
+                    "propertyNames": { "enum": ["go", "rust"] },
+                    "additionalProperties": { "$ref": "#/$defs/line" }
+                },
+                "options": {
+                    "description": "In the order they are written.",
+                    "type": "array",
+                    "minItems": 1,
+                    "items": { "$ref": "#/$defs/option" }
+                }
+            }
+        },
+        "option": {
+            "type": "object",
+            "required": ["name", "type", "description"],
+            "additionalProperties": false,
+            "not": { "required": ["default", "rest"] },
+            "properties": {
+                "name": { "type": "string", "pattern": "^[a-z][A-Za-z]*$" },
+                "type": {
+                    "oneOf": [
+                        { "enum": ["string", "integer", "number", "boolean", "integer|string", "list<string>", "list<string|number>", "map<string>", "map<value>"] },
+                        { "const": "scalar", "description": "A string, a number or a boolean." },
+                        { "const": "value", "description": "Anything JSON can hold." },
+                        { "const": "type", "description": "A type of the language, unions and lists included." },
+                        { "const": "class", "description": "One named type of the application." }
+                    ]
+                },
+                "default": {
+                    "description": "What it is where it is not written. Null says nothing. An option without one has to be written. A list or a map can only be empty.",
+                    "maxItems": 0,
+                    "maxProperties": 0
+                },
+                "assumed": { "description": "What null is read as, where every reader takes the same.", "type": "string" },
+                "unread": { "description": "Whether nothing reads it. PHP has it until its next major version, and no other language does.", "const": true },
+                "rest": { "description": "Whether it takes any number of values. Only the last option can.", "const": true },
+                "description": { "$ref": "#/$defs/line" }
+            }
+        }
+    }
+}

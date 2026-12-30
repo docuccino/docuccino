@@ -2,23 +2,32 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes;
 
 use Attribute;
 
 /**
- * Documents a custom validation-rule class once, on the class itself: every field validated by an
- * instance of it picks these up. The attribute is the contract — any class can carry it, whether or
- * not it implements Laravel's `ValidationRule`. Each field maps onto the rule vocabulary
- * (`type` → a type rule, `enum` → `in:…`, `min`/`max` → the size rules, …).
+ * Document what a custom validation rule accepts.
+ *
+ * Written once, on the rule itself: every field validated by it picks this up. Without options it says that
+ * the rule has nothing a schema can state.
+ *
+ * Any class can carry it, whether or not it implements Laravel's `ValidationRule`.
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 final readonly class RuleSchema
 {
     /**
-     * @param  ?string  $type  a JSON Schema type name (`string`, `integer`, `number`, `boolean`,
-     *                         `array`), or any type rule name (`email`, `uuid`, …)
-     * @param  ?list<string|int|float>  $enum  the allowed values
+     * @param  string|null  $type  A JSON Schema type name, or a type rule's name such as `email`
+     * @param  string|null  $format  The JSON Schema format
+     * @param  string|null  $pattern  A regular expression the value matches
+     * @param  list<string|int|float>|null  $enum  The allowed values
+     * @param  int|float|null  $min  The least value, length or number of items
+     * @param  int|float|null  $max  The greatest value, length or number of items
+     * @param  string|null  $description  What the rule asks for, for the consumer
+     * @param  string|int|float|bool|null  $example  A value the rule accepts
      */
     public function __construct(
         public ?string $type = null,

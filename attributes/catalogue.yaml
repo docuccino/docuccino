@@ -1,0 +1,587 @@
+# What an author can write to document an API, for every language. The PHP classes in php/attributes/src
+# are generated from it: `composer sync-attributes`. What each member means is in catalogue.schema.json.
+#
+# One attribute names another in backticks, without the syntax of a language. The order of the options is
+# the order they are written in, so a new one goes last.
+
+Response:
+  description: Declare or refine a response for a status.
+  details: |
+    Repeat it to document several statuses.
+
+    Which attribute names what: `ErrorComponent` names an error where the error is defined, `errorComponent`
+    here names one status of one operation, `SchemaName` names a type's schema, `schemaName` here names the
+    schema of the body this declares (the one name a union, or a body the application wraps, can be given,
+    since neither is a type to annotate), and `type` points at the type. Nothing below 400 shares an error
+    body, so an `errorComponent` there names nothing.
+
+    On a webhook only `status`, `type`, `description` and `mediaType` are read; the others are ignored without a
+    report.
+  places: [operation, group, webhook]
+  repeats: true
+  facts:
+    - response.status
+    - response.type
+    - response.description
+    - response.mediaType
+    - error.component
+    - type.component
+    - type.description
+  options:
+    - { name: status, type: integer, default: 200, description: "The HTTP status" }
+    - { name: type, type: type, default: null, description: "The type of the body" }
+    - { name: description, type: string, default: null, description: "What the response means, for the consumer" }
+    # Null and not the media type itself, so a reader can tell one the author named from one nobody mentioned.
+    - { name: mediaType, type: string, default: null, assumed: application/json, description: "The media type of the body" }
+    - { name: errorComponent, type: string, default: null, description: "The shared component an error at this status is published under" }
+    - { name: schemaName, type: string, default: null, description: "The name of the body's schema" }
+    - { name: schemaDescription, type: string, default: null, description: "What the schema `schemaName` names is; every declaration naming one schema must agree" }
+
+ResponseHeader:
+  description: Document a response header on a status.
+  details: |
+    `name` and `status` say which header this is. The other options say what it looks like, and one that is not
+    written leaves what is already known of the header as it is.
+  places: [operation, group]
+  repeats: true
+  facts: [response.status, response.headers]
+  options:
+    - { name: name, type: string, description: "The header's name" }
+    - { name: type, type: type, default: null, description: "The type of its value" }
+    - { name: description, type: string, default: null, description: "What it holds, for the consumer" }
+    - { name: status, type: integer, default: 200, description: "The status it is sent with" }
+    - { name: required, type: boolean, default: null, description: "Whether every response at that status has it; null says nothing" }
+
+ResponseLink:
+  description: Link a response to the operation a client can call next.
+  details: |
+    Links the code proves, such as an id in a response that another route looks its record up by, need no
+    declaration. This is for the rest: a body no model shapes, a value a route takes under a name of its own.
+
+    A target, status, parameter or response member the document does not have is reported and not linked.
+  # Not on a group: it would claim the same next call for every operation in it.
+  places: [operation]
+  repeats: true
+  facts: [links.declared]
+  options:
+    - { name: operation, type: string, description: "The operation it leads to: an operation id, or `GET /api/things/{thing}`" }
+    - { name: parameters, type: "map<value>", default: {}, description: "The target's parameter, as `id` or `path.id` => a runtime expression such as `$response.body#/data/id`, or a literal" }
+    - { name: name, type: string, default: "", description: "The link's name, or empty for the target's operation id" }
+    - { name: status, type: integer, default: null, description: "The response it sits on, or null for the first success response" }
+    - { name: description, type: string, default: "", description: "What following the link does, for the consumer" }
+
+QueryParameter:
+  description: Add or patch a query parameter.
+  details: |
+    `name` may be left out only on a filter class, whose parameter is named where the filter is registered.
+    On an operation a declaration without one is reported and not applied.
+
+    On a filter class only the first declaration is read. Its `name`, its `required` and a `default` that is not a
+    string, a number or a boolean are ignored without a report, and what the registration says of the description
+    or the default wins.
+  places: [operation, group, filter]
+  repeats: true
+  facts:
+    - parameter.name
+    - parameter.type
+    - parameter.description
+    - parameter.constraints
+    - parameter.presence
+    - parameter.default
+    - parameter.examples
+  options:
+    - { name: name, type: string, default: null, description: "The parameter's name, as the request spells it; required on an operation" }
+    - { name: type, type: type, default: null, description: "The type of its value" }
+    - { name: description, type: string, default: null, description: "What it does, for the consumer" }
+    - { name: format, type: string, default: null, description: "The JSON Schema format, such as `date-time`" }
+    # Three-valued, here and on its siblings, so a declaration written to document a type never makes optional
+    # what the server was proved to insist on.
+    - { name: required, type: boolean, default: null, description: "Whether the server insists on it; null says nothing" }
+    - { name: default, type: value, default: null, description: "What the server uses where it is not sent" }
+    - { name: example, type: value, default: null, description: "An example value" }
+
+PathParameter:
+  description: Refine a path parameter (type, format, example).
+  details: |
+    A path parameter is always required, and one the path does not have is reported and not published.
+  places: [operation, group]
+  repeats: true
+  facts: [parameter.name, parameter.type, parameter.description, parameter.constraints, parameter.examples]
+  options:
+    - { name: name, type: string, description: "The parameter's name in the path" }
+    - { name: type, type: type, default: null, description: "The type of its value" }
+    - { name: description, type: string, default: null, description: "What it identifies, for the consumer" }
+    - { name: format, type: string, default: null, description: "The JSON Schema format, such as `uuid`" }
+    - { name: example, type: value, default: null, description: "An example value" }
+
+HeaderParameter:
+  description: Add or patch a request header parameter.
+  places: [operation, group]
+  repeats: true
+  facts: &parameterWithoutDefault
+    - parameter.name
+    - parameter.type
+    - parameter.description
+    - parameter.constraints
+    - parameter.presence
+    - parameter.examples
+  options:
+    - { name: name, type: string, description: "The header's name" }
+    - { name: type, type: type, default: null, description: "The type of its value" }
+    - { name: description, type: string, default: null, description: "What it does, for the consumer" }
+    - { name: format, type: string, default: null, description: "The JSON Schema format, such as `uuid`" }
+    - { name: required, type: boolean, default: null, description: "Whether the server insists on it; null says nothing" }
+    - { name: example, type: value, default: null, description: "An example value" }
+
+CookieParameter:
+  description: Add or patch a cookie parameter.
+  places: [operation, group]
+  repeats: true
+  facts: *parameterWithoutDefault
+  options:
+    - { name: name, type: string, description: "The cookie's name" }
+    - { name: type, type: type, default: null, description: "The type of its value" }
+    - { name: description, type: string, default: null, description: "What it does, for the consumer" }
+    - { name: format, type: string, default: null, description: "The JSON Schema format, such as `uuid`" }
+    - { name: required, type: boolean, default: null, description: "Whether the server insists on it; null says nothing" }
+    - { name: example, type: value, default: null, description: "An example value" }
+
+BodyParameter:
+  description: Add or patch one property of the request body.
+  details: |
+    On an operation it patches that operation's body. On a request type it patches the type, for every
+    operation that takes it.
+  places: [operation, group, type]
+  repeats: true
+  facts: [body.schema, field.name, field.type, field.description, field.constraints, field.presence, field.examples]
+  options:
+    - { name: name, type: string, description: "The property's name; `meta.source` and `lines.*.quantity` reach inside" }
+    - { name: type, type: type, default: null, description: "The type of its value" }
+    - { name: description, type: string, default: null, description: "What it holds, for the consumer" }
+    - { name: format, type: string, default: null, description: "The JSON Schema format, such as `date`" }
+    - { name: required, type: boolean, default: null, description: "Whether the server insists on it; null says nothing" }
+    - { name: example, type: value, default: null, description: "An example value" }
+
+RuleSchema:
+  description: Document what a custom validation rule accepts.
+  details: |
+    Written once, on the rule itself: every field validated by it picks this up. Without options it says that
+    the rule has nothing a schema can state.
+  php: |
+    Any class can carry it, whether or not it implements Laravel's `ValidationRule`.
+  places: [rule]
+  facts: [field.type, field.constraints, field.description, field.examples]
+  options:
+    - { name: type, type: string, default: null, description: "A JSON Schema type name, or a type rule's name such as `email`" }
+    - { name: format, type: string, default: null, description: "The JSON Schema format" }
+    - { name: pattern, type: string, default: null, description: "A regular expression the value matches" }
+    - { name: enum, type: "list<string|number>", default: null, description: "The allowed values" }
+    - { name: min, type: number, default: null, description: "The least value, length or number of items" }
+    - { name: max, type: number, default: null, description: "The greatest value, length or number of items" }
+    - { name: description, type: string, default: null, description: "What the rule asks for, for the consumer" }
+    - { name: example, type: scalar, default: null, description: "A value the rule accepts" }
+
+Hidden:
+  description: Remove properties from a type's schema, or from a Data class's output only.
+  details: |
+    On a field it removes that field. On a type it removes the fields it names.
+
+    Only a Data class still takes the field in a request. Any other type loses it there too.
+  places: [type, field]
+  effect: The field is left out of the type; of a Data class, only as a response has it.
+  options:
+    - { name: properties, type: string, rest: true, description: "The fields to remove; only on a type" }
+
+HiddenFromRequest:
+  description: Remove a property of a Data class from the request body only.
+  details: |
+    For a field a client should not send, such as one the server fills in. On a field of any other type it has no
+    effect.
+  # Apart from Hidden on purpose: a field hidden from output and still accepted is a real shape, and the one the
+  # data-leakage lint is there to show.
+  places: [field]
+  effect: The field is left out of the Data class as a request takes it.
+
+ExcludeFromDocs:
+  description: Drop an operation from the docs.
+  places: [operation, group, webhook]
+  effect: The operation is left out of every document.
+
+Internal:
+  description: "Flag an operation `x-internal: true`."
+  details: |
+    The operation stays in the document.
+  php: |
+    On a property it has no effect.
+  places: [operation, group, webhook]
+  unread: [field]
+  facts: [operation.internal]
+
+InDocs:
+  description: Restrict a route to named output documents.
+  places: [operation, group, webhook]
+  effect: The operation is left out of every document it does not name.
+  options:
+    - { name: documents, type: string, rest: true, description: "The keys of the documents it belongs to" }
+
+IgnoreParam:
+  description: Drop an inferred parameter by name.
+  places: [operation, group]
+  repeats: true
+  effect: The parameter is left out, whatever stated it.
+  options:
+    - { name: name, type: string, description: "The parameter's name, as the request spells it" }
+    - { name: in, type: string, default: null, description: "`query`, `path`, `header` or `cookie`, or null for wherever it appears" }
+
+IgnoreResponse:
+  description: Drop an inferred response by status.
+  places: [operation, group]
+  repeats: true
+  effect: The response is left out, whatever stated it.
+  options:
+    - { name: status, type: integer, description: "The HTTP status" }
+
+Summary:
+  description: Set the one-line `summary` an API consumer reads.
+  details: |
+    The comment above the code is then free to talk to whoever maintains it.
+  # No `file`, as Description has: a summary is one line.
+  places: [operation, group]
+  facts: [operation.summary]
+  options:
+    - { name: text, type: string, description: "The summary" }
+
+Description:
+  description: Set the `description`, inline or from a Markdown file.
+  details: |
+    It takes exactly one of `text` and `file`; both, or neither, is reported and says nothing. An operation may
+    have one that describes it and one with `request`, which describes how to fill in its body.
+  places: [operation, group, type, field, error]
+  repeats: true
+  facts: [operation.description, operation.requestDescription, type.description, field.description, error.componentDescription]
+  options:
+    - { name: text, type: string, default: null, description: "The description itself" }
+    - { name: file, type: string, default: null, description: "A Markdown file under the application root; only on an operation" }
+    - { name: request, type: boolean, default: false, description: "Describe the request body and not the operation; only on an operation" }
+
+Group:
+  description: Assign an operation to an OAS tag.
+  details: |
+    Repeat it to place an operation under several tags.
+  places: [operation, group, webhook]
+  repeats: true
+  facts: [operation.tags]
+  options:
+    - { name: name, type: string, description: "The tag's name" }
+    - { name: description, type: string, default: null, unread: true, description: "Not published: a tag is described under `tags.definitions` in `docuccino.yaml`" }
+
+OperationId:
+  description: Override the `operationId`.
+  places: [operation]
+  facts: [operation.operationId]
+  options:
+    - { name: id, type: string, description: "The operation id" }
+
+DeprecatedOperation:
+  description: Mark an operation deprecated.
+  places: [operation, group, webhook]
+  facts: [operation.deprecated, operation.description]
+  options:
+    - { name: reason, type: string, default: null, description: "Why, and what to use instead; added to the description" }
+
+Unauthenticated:
+  description: Clear the inferred security requirement.
+  places: [operation, group]
+  facts: [security.anyOf]
+
+Security:
+  description: Declare a security requirement (repeatable OR-list).
+  details: |
+    For a requirement the middleware does not show, such as a check in the operation's own code. Each one is an
+    alternative, and any of them is enough. All the scopes of one are needed.
+  places: [operation, group]
+  repeats: true
+  facts: [security.anyOf]
+  options:
+    - { name: scheme, type: string, description: "The security scheme's name, from `security.schemes` in `docuccino.yaml` or an integration" }
+    - { name: scopes, type: "list<string>", default: [], description: "The scopes needed, all of them" }
+
+OptionallyAuthenticated:
+  description: Allow anonymous **or** authenticated access.
+  details: |
+    For an operation that works without credentials and recognises them when they are sent. What is inferred, or
+    declared with `Security`, stays as the alternative.
+  places: [operation, group]
+  facts: [security.anyOf]
+
+Abilities:
+  description: Declare required token abilities.
+  details: |
+    All of them are needed. For a check in the operation's own code and not in middleware. A bearer token has no
+    scopes in OpenAPI, so they are published as `x-abilities` and a line of the description.
+  places: [operation, group]
+  facts: [authorization.requires, authorization.note]
+  options:
+    - { name: abilities, type: string, rest: true, description: "The abilities the token must have" }
+
+SchemaId:
+  description: Pin a type's stable diff identity.
+  details: |
+    Renaming the type then does not read as a new schema.
+  places: [type]
+  facts: [type.identity]
+  options:
+    - { name: id, type: string, description: "The identity" }
+
+SchemaName:
+  description: Set a type's component display name.
+  details: |
+    Its identity, which `SchemaId` pins, is another matter.
+  places: [type]
+  facts: [type.component]
+  options:
+    - { name: name, type: string, description: "The component's name" }
+
+ErrorComponent:
+  description: Name the shared component an error publishes under, on the error itself or on the function that renders it.
+  details: |
+    A client then catches a `ResourceMissing` and not an `Error404`. On the error it names what that error stands
+    for. On a function that renders errors it names the body that function answers with, which is the only way to
+    tell apart several bodies rendered from one error.
+  php: |
+    Both are inherited, and the nearest declaration wins: the nearest class up the hierarchy, and the outermost
+    method on the render path.
+  places: [error, renderer]
+  facts: [error.component]
+  options:
+    - { name: name, type: string, description: "The component's name" }
+
+Example:
+  description: Pin example payloads — one, or several named ones — on a response, the request body or a parameter.
+  details: |
+    The value comes from exactly one of `value`, `file` and `externalValue`. At most one of `status`, `request`
+    and `parameter` says what it illustrates; without one it is the success response. A field takes only `value`.
+  # PHP's PARAMETER target is left out on purpose. Attributes of a promoted property are read off the property.
+  places: [operation, field]
+  repeats: true
+  facts: [response.examples.example, response.examples.examples, parameter.examples, field.examples]
+  options:
+    - { name: value, type: value, default: null, description: "The example itself" }
+    - { name: name, type: string, default: null, description: "Its name, where there are several" }
+    - { name: summary, type: string, default: null, description: "One line about a named example" }
+    - { name: externalValue, type: string, default: null, description: "A URL the example is served from" }
+    - { name: description, type: string, default: null, description: "More about a named example" }
+    - { name: file, type: string, default: null, description: "A JSON or YAML file under the application root" }
+    - { name: status, type: "integer|string", default: null, description: "The response it illustrates" }
+    - { name: mediaType, type: string, default: null, description: "The media type it illustrates, or null for the first" }
+    - { name: parameter, type: string, default: null, description: "The parameter it illustrates" }
+    - { name: request, type: boolean, default: false, description: "Whether it illustrates the request body" }
+
+CaseDescription:
+  description: Describe an enum case (`x-enumDescriptions`).
+  places: [case]
+  facts: [type.cases]
+  not:
+    go: A constant takes no tag, and its doc comment says the same.
+  options:
+    - { name: description, type: string, description: "What the case means, for the consumer" }
+
+Mock:
+  description: Hint how a mock server should fake a property.
+  details: |
+    The hint is published as `x-docuccino.mock` and evaluated by nobody here. On a field it applies to that field.
+    On a type it needs `property`, for a member with no field of its own to write it on.
+  places: [type, field]
+  repeats: true
+  effect: The hint is published on the field's schema. No fact carries it yet.
+  options:
+    - { name: faker, type: string, default: null, description: "The expression a mock server evaluates" }
+    - { name: seedGroup, type: string, default: null, description: "A name shared by properties whose mock values should correlate" }
+    - { name: property, type: string, default: null, description: "The published property it applies to; required on a type" }
+
+Webhook:
+  description: Publish a class as a webhook your API delivers.
+  details: |
+    The type it is on is the payload, unless `payload` names another. `Group`, `Response`, `DeprecatedOperation`,
+    `Internal`, `InDocs` and `ExcludeFromDocs` can stand beside it.
+  places: [webhook]
+  facts: [webhook.name, webhook.method, body.type, body.mediaTypes]
+  options:
+    - { name: name, type: string, description: "The key it is published under" }
+    - { name: method, type: string, default: post, description: "The HTTP method the receiving endpoint implements" }
+    - { name: payload, type: type, default: null, description: "The type of the body, or null for the type it is on" }
+    - { name: mediaType, type: string, default: application/json, description: "The media type the body is delivered as" }
+
+WorkflowStep:
+  description: Make this operation a step of a named workflow, published as Arazzo.
+  details: |
+    The workflow needs declaring nowhere else: it is put together from the steps, and `workflows` in
+    `docuccino.yaml` only adds to one.
+
+    `parameters`, `body` and `outputs` take Arazzo's runtime expressions, such as `$inputs.x`,
+    `$steps.<id>.outputs.<name>` and `$response.body#/pointer`, so a step can use what an earlier one returned.
+  places: [operation, group]
+  repeats: true
+  facts:
+    - workflowStep.workflow
+    - workflowStep.order
+    - workflowStep.id
+    - workflowStep.description
+    - workflowStep.parameters
+    - workflowStep.body
+    - workflowStep.contentType
+    - workflowStep.outputs
+  options:
+    - { name: workflow, type: string, description: "The workflow it is a step of" }
+    # Stated and not taken from the order of the routes, which an unrelated route can change.
+    - { name: order, type: integer, description: "Where the step runs, low to high" }
+    - { name: id, type: string, default: "", description: "What later steps call this one, or empty to make one from the operation id" }
+    - { name: description, type: string, default: "", description: "What the step does, for the consumer" }
+    - { name: parameters, type: "map<value>", default: {}, description: "Parameter, as the operation names it => a literal or a runtime expression" }
+    - { name: body, type: "map<value>", default: {}, description: "The request payload, its members literals or runtime expressions" }
+    - { name: contentType, type: string, default: application/json, description: "The media type the body is sent as" }
+    - { name: outputs, type: "map<string>", default: {}, description: "Name => the runtime expression that reads it" }
+
+# The code is always the newest version, so each of these is applied in reverse to make an older version's
+# document. Their options are never null: a declaration has to be readable without running the application.
+
+ApiVersionChange:
+  package: Versioning
+  description: Register one API version change, and the sentence consumers read about it.
+  details: |
+    It stands with the attributes that say what changed. They describe what the API did before `since`, never
+    anything the code still does.
+  places: [change]
+  effect: &older The documents of older versions are made from the finished one, after the facts.
+  options:
+    - { name: since, type: string, description: "The API version the change shipped in, such as `2026-09-01`" }
+    - { name: description, type: string, description: "One sentence, for the consumer who has to migrate" }
+
+RenamedResponseField:
+  package: Versioning
+  description: Declare a response field that older versions publish under another name.
+  places: [change]
+  repeats: true
+  effect: *older
+  options:
+    - { name: schema, type: class, description: "The type that makes the response" }
+    - { name: from, type: string, description: "The field's name before the change" }
+    - { name: to, type: string, description: "The field's name in the code today" }
+
+RenamedRequestField:
+  package: Versioning
+  description: Declare a request field that older versions accept under another name.
+  places: [change]
+  repeats: true
+  effect: *older
+  options:
+    - { name: schema, type: class, description: "The type the request body is read from" }
+    - { name: from, type: string, description: "The field's name before the change" }
+    - { name: to, type: string, description: "The field's name in the code today" }
+
+RenamedParameter:
+  package: Versioning
+  description: Declare a query, header or cookie parameter that older versions call something else.
+  details: |
+    A path parameter is refused: a client sends the path and never the parameter's name.
+  places: [change]
+  repeats: true
+  effect: *older
+  options:
+    - { name: in, type: string, description: "Where it travels: `query`, `header` or `cookie`" }
+    - { name: from, type: string, description: "The parameter's name before the change" }
+    - { name: to, type: string, description: "The parameter's name in the code today" }
+
+MadeResponseFieldRequired:
+  package: Versioning
+  description: Declare a response field that older versions did not promise to send.
+  places: [change]
+  repeats: true
+  effect: *older
+  options:
+    - { name: schema, type: class, description: "The type that makes the response" }
+    - { name: field, type: string, description: "The field's name in the code today" }
+
+MadeResponseFieldOptional:
+  package: Versioning
+  description: Declare a response field that older versions always sent.
+  details: |
+    The older document is only true if the application still puts the field back for a caller of that version,
+    which a contract test with the version pinned can show.
+  places: [change]
+  repeats: true
+  effect: *older
+  options:
+    - { name: schema, type: class, description: "The type that makes the response" }
+    - { name: field, type: string, description: "The field's name in the code today" }
+
+MadeRequestFieldOptional:
+  package: Versioning
+  description: Declare a request field that older versions demanded.
+  places: [change]
+  repeats: true
+  effect: *older
+  options:
+    - { name: schema, type: class, description: "The type the request body is read from" }
+    - { name: field, type: string, description: "The field's name in the code today" }
+
+RemovedResponseField:
+  package: Versioning
+  description: Declare a response field older versions published that your code no longer has.
+  details: |
+    `type` is a type this document publishes for a response, or one of OpenAPI's type names, with `[]` for a list
+    of them and `?` for one that may be null. Anything else is reported, and the field is published without a type.
+  places: [change]
+  repeats: true
+  effect: *older
+  options:
+    - { name: schema, type: class, description: "The type that makes the response" }
+    - { name: field, type: string, description: "The field's name before the change" }
+    - { name: type, type: string, default: "", description: "The type of its value, or empty where nobody knows" }
+    # Two-valued: the field is not in the code, so nothing else can have found whether it was required.
+    - { name: required, type: boolean, default: false, description: "Whether older versions always sent it" }
+    - { name: description, type: string, default: "", description: "What the field held, for the consumer" }
+
+AddedEnumValue:
+  package: Versioning
+  description: Declare a value this version added to a published enum, which older versions never sent or accepted.
+  places: [change]
+  repeats: true
+  effect: *older
+  options:
+    - { name: enum, type: class, description: "The enum" }
+    - { name: value, type: "integer|string", description: "The value, exactly as it is sent" }
+
+RemovedEnumValue:
+  package: Versioning
+  description: Declare a value older versions published that your enum no longer has.
+  places: [change]
+  repeats: true
+  effect: *older
+  options:
+    - { name: enum, type: class, description: "The enum" }
+    - { name: value, type: "integer|string", description: "The value, exactly as it was sent" }
+    - { name: name, type: string, default: "", description: "The name older clients know it by, or empty to make one from the value" }
+    - { name: description, type: string, default: "", description: "What the value meant, for the consumer" }
+
+AddedOperation:
+  package: Versioning
+  description: Declare an operation this version added, which older versions did not serve.
+  # There is no opposite: an operation put back would need its parameters, bodies, responses and security
+  # declared, and one without responses is not vague but broken.
+  places: [change]
+  repeats: true
+  effect: *older
+  options:
+    - { name: operation, type: string, description: "`POST /api/invoices`, an operation id, or either with `*` for any characters" }
+
+AppliesTo:
+  package: Versioning
+  description: Narrow a version change to the operations it names.
+  details: |
+    Without it a change applies wherever the schema it names is published.
+  places: [change]
+  repeats: true
+  effect: *older
+  options:
+    - { name: operation, type: string, description: "`GET /api/users/*`, an operation id, or either with `*` for any characters" }

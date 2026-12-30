@@ -2,19 +2,26 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes;
 
 use Attribute;
 
 /**
- * Documents a cookie parameter (patching or adding one). Repeatable; usable on controllers,
- * actions and closure routes.
- *
- * `$required` is three-valued — see {@see QueryParameter}.
+ * Add or patch a cookie parameter.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION | Attribute::IS_REPEATABLE)]
 final readonly class CookieParameter
 {
+    /**
+     * @param  string  $name  The cookie's name
+     * @param  string|null  $type  The type of its value
+     * @param  string|null  $description  What it does, for the consumer
+     * @param  string|null  $format  The JSON Schema format, such as `uuid`
+     * @param  bool|null  $required  Whether the server insists on it; null says nothing
+     * @param  mixed  $example  An example value
+     */
     public function __construct(
         public string $name,
         public ?string $type = null,

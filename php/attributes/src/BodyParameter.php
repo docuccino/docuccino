@@ -2,21 +2,29 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes;
 
 use Attribute;
 
 /**
- * Patches (or adds) a single property of an inferred request body. Repeatable; usable on
- * controllers, actions and closure routes.
+ * Add or patch one property of the request body.
  *
- * `$required` is three-valued on purpose: `null` — the default — says nothing, so a declaration written
- * to document a TYPE never de-requires a field the validation rules proved the server insists on, while
- * a written `true` or `false` is a statement the declaration's own layer makes about it.
+ * On an operation it patches that operation's body. On a request type it patches the type, for every
+ * operation that takes it.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION | Attribute::IS_REPEATABLE)]
 final readonly class BodyParameter
 {
+    /**
+     * @param  string  $name  The property's name; `meta.source` and `lines.*.quantity` reach inside
+     * @param  string|null  $type  The type of its value
+     * @param  string|null  $description  What it holds, for the consumer
+     * @param  string|null  $format  The JSON Schema format, such as `date`
+     * @param  bool|null  $required  Whether the server insists on it; null says nothing
+     * @param  mixed  $example  An example value
+     */
     public function __construct(
         public string $name,
         public ?string $type = null,

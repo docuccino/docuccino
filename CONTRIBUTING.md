@@ -116,7 +116,10 @@ What lives where:
 
 - `php/core` — `docuccino/core`, framework-agnostic UIR model, canonicalizer, identity,
   validator, emitters, semantic diff, extension contracts.
-- `php/attributes` — `docuccino/attributes`, dependency-free attribute classes.
+- `attributes/` — `catalogue.yaml`, the one definition of the attributes for every language, and the schema
+  that says what its members mean.
+- `php/attributes` — `docuccino/attributes`, dependency-free attribute classes. They are **generated**: edit
+  the catalogue and run `composer sync-attributes`, then update the website's attributes reference.
 - `php/inference-phpstan` — `docuccino/inference-phpstan`, PHPStan/Larastan inference behind
   core's `TypeEngine`.
 - `php/laravel` — `docuccino/laravel`, the Laravel adapter (provider, config, commands, viewer,

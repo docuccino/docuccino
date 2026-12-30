@@ -2,15 +2,17 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes;
 
 use Attribute;
 
 /**
- * Marks an operation as usable anonymously or authenticated. Security becomes an OR-list starting
- * with the empty requirement `{}`, followed by whatever was inferred from middleware or declared via
- * `#[Security]` — OAS's `security: [{}, …]` idiom for an endpoint that works without credentials but
- * recognises them when present.
+ * Allow anonymous **or** authenticated access.
+ *
+ * For an operation that works without credentials and recognises them when they are sent. What is inferred, or
+ * declared with `Security`, stays as the alternative.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION)]
 final readonly class OptionallyAuthenticated {}

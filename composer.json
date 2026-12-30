@@ -120,6 +120,8 @@
         "lint": "pint --test --parallel",
         "fix": "pint --parallel",
         "sync-schema": "@php tools/sync-schema.php",
-        "sync-schema:check": "@php tools/sync-schema.php --check"
+        "sync-schema:check": "@php tools/sync-schema.php --check",
+        "sync-attributes": "@php tools/sync-attributes.php",
+        "sync-attributes:check": "@php tools/sync-attributes.php --check"
     }
 }
