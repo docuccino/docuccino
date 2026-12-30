@@ -66,7 +66,8 @@ reaches your callbacks as a `NotFoundHttpException`, an authorization denial as 
 expired CSRF token as an `HttpException` carrying `419`. So `->render(fn (NotFoundHttpException $e) => …)`
 is the callback that shapes a missing model's 404; one typed `ModelNotFoundException` never runs.
 
-An action may also return a response at a status it throws. `findOrFail()` beside
+Two exceptions sent at one status with different bodies are both documented there, as an `anyOf`. An
+action may also return a response at a status it throws. `findOrFail()` beside
 `return response()->json(['gone' => true], 404)` can answer with either body, so the `404` documents both
 as an `anyOf`. The error's component name, `#[ErrorComponent]` included, goes with its own half of the `anyOf`. When
 one body covers everything the other can be, such as `response()->json($mixed, 404)`, only the wider one is documented.
