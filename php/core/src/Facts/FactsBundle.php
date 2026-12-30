@@ -280,7 +280,9 @@ final class FactsBundle
             $claim = $id ?? "\0".$type->component."\0".Json::stable($type->schema);
             $slot = $held[$claim] ?? null;
             if ($slot === null) {
-                $slot = $components->declareSchema((string) $key, $type->component, $type->schema, $id, $type->namespace);
+                $slot = $components->declareSchema((string) $key, $type->component, $type->schema, $id, $type->namespace, $type->arguments === [] ? null : [
+                    'of' => $type->of(), 'counted' => $type->counted, 'longer' => $type->longer,
+                ]);
                 $held[$claim] = $slot;
                 $filed[$slot] = $type;
             }

@@ -163,12 +163,18 @@
         }
       ]
     },
-    "example.com/helpdesk/tickets.TicketPage": {
-      "identity": "go:example.com/helpdesk/tickets.TicketPage",
-      "name": "TicketPage",
+    "example.com/helpdesk/page.Page[example.com/helpdesk/tickets.Ticket]": {
+      "identity": "go:example.com/helpdesk/page.Page",
+      "name": "Page",
       "namespace": [
         "Helpdesk",
-        "Tickets"
+        "Page"
+      ],
+      "arguments": [
+        {
+          "kind": "ref",
+          "type": "example.com/helpdesk/tickets.Ticket"
+        }
       ],
       "fields": [
         {
@@ -393,7 +399,7 @@
           "mediaType": "application/json",
           "type": {
             "kind": "ref",
-            "type": "example.com/helpdesk/tickets.TicketPage"
+            "type": "example.com/helpdesk/page.Page[example.com/helpdesk/tickets.Ticket]"
           },
           "description": "One page of tickets."
         },

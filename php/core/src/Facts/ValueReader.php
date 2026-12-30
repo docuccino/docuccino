@@ -50,6 +50,8 @@ final class ValueReader
 
     private int $harmless = 0;
 
+    private int $limits = 0;
+
     /**
      * What was left out and where, each safe to print.
      *
@@ -380,6 +382,19 @@ final class ValueReader
         }
 
         return $all;
+    }
+
+    /** Reports a limit on a value that cannot be read, which {@see unreadLimits()} counts. */
+    public function reportLimit(string $at, string $problem): void
+    {
+        $this->limits++;
+        $this->report($at, $problem);
+    }
+
+    /** How many limits could not be read. What has one takes less than is known of it. */
+    public function unreadLimits(): int
+    {
+        return $this->limits;
     }
 
     public function report(string $at, string $problem): void
