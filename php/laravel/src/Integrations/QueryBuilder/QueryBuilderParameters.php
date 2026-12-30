@@ -730,8 +730,10 @@ final class QueryBuilderParameters
     private static function fieldParts(string $name): array
     {
         $sep = strrpos($name, '.');
+        // `_` is what Spatie calls the group of a bare field.
+        $type = $sep === false || substr($name, 0, $sep) === '_' ? '' : substr($name, 0, $sep);
 
-        return $sep === false ? ['', $name] : [substr($name, 0, $sep), substr($name, $sep + 1)];
+        return [$type, $sep === false ? $name : substr($name, $sep + 1)];
     }
 
     /**

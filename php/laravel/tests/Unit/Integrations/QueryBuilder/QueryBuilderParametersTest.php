@@ -602,6 +602,20 @@ it('expresses each sparse-fieldset group as a comma-serialised enum of its colum
         ->and($byName['fields[author]']->schema['items']['enum'])->toBe(['name']);
 });
 
+it('publishes a field of the group Spatie calls `_` beside the bare ones, which are of that group', function (): void {
+    $facts = factsWith(function (QueryBuilderFacts $f): void {
+        $f->fields = [new QbEntry('id', 'field'), new QbEntry('_.name', 'field')];
+    });
+
+    $bracketed = publishedQueryBuilder($facts, bracketedPolicy());
+    $object = publishedQueryBuilder($facts, deepObjectPolicy());
+
+    expect(array_column($bracketed, 'name'))->toBe(['fields'])
+        ->and($bracketed[0]->schema['items']['enum'])->toBe(['id', 'name'])
+        ->and(array_keys($object[0]->schema['properties']))->toBe(['_'])
+        ->and($object[0]->schema['properties']['_']['items']['enum'])->toBe(['id', 'name']);
+});
+
 it('groups a bare field under the unbracketed fields name and describes it from its @property prose', function (): void {
     $facts = factsWith(function (QueryBuilderFacts $f): void {
         $f->fields = [new QbEntry('title', 'field'), new QbEntry('issued_at', 'field')];

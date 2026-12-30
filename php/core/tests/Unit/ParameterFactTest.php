@@ -210,3 +210,13 @@ it('names the values of a closed list as the document is set to', function (stri
         'as an author wrote it' => ['names', $list, true, []],
     ];
 });
+
+it('keeps everything it says when it is given another schema', function (): void {
+    $fact = new ParameterFact('query', 'status', ['type' => 'string'], true, Contribution::integration('links'), 'Why', ['Note'], 'open', 'uuid', 'closed', ['min'], true, ['key' => 'slug'], true, true, 'filter', true, true);
+    foreach ((new ReflectionMethod(ParameterFact::class, '__construct'))->getParameters() as $parameter) {
+        // One left at its default here would be lost without this noticing.
+        expect($fact->{$parameter->getName()})->not->toBe($parameter->isDefaultValueAvailable() ? $parameter->getDefaultValue() : null, $parameter->getName());
+    }
+
+    expect(get_object_vars($fact->withSchema(['type' => 'integer'])))->toBe([...get_object_vars($fact), 'schema' => ['type' => 'integer']]);
+});
