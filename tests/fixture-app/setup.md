@@ -540,6 +540,8 @@ in the file being walked, and an array return is no type the trace follows:
   with and without a `Content-Type` header, and a view handed to the helper; and content of no one kind —
   what the cache holds, text or an array, a file's bytes or `false` — handed to the helper, `new Response`
   and Symfony's own response, with and without a header.
+- `app/Http/Controllers/PlainContentController.php` — plain responses whose content is set once they are made, and
+  ones handed JSON text, encoded there or not, with a JSON header stated, set later or not at all.
 - `app/Http/Controllers/RealTimeFacadeController.php` — responses made through a real-time facade of the
   response factory (`Facades\Illuminate\Contracts\Routing\ResponseFactory`), imported and written out in
   full, beside an action that uses no facade at all. Laravel writes a real-time facade into `storage/` the
