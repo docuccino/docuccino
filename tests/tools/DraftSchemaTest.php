@@ -460,6 +460,18 @@ it('holds a literal type, and what every type may spell, to the rules the design
     'fields that stand for no type' => [function (stdClass $t): void {
         unset($t->identity, $t->namespace, $t->schema);
         $t->fields = [];
+    }, true],
+    'a type that does not say what it is' => [function (stdClass $t): void {
+        unset($t->schema);
+    }, false],
+    'cases' => [function (stdClass $t): void {
+        unset($t->schema);
+        $t->description = 'Where a page is.';
+        $t->cases = [(object) ['name' => 'Draft', 'value' => 'draft', 'description' => 'Not visible yet.'], (object) ['name' => 'Live', 'value' => 'live']];
+    }, true],
+    'a case with no name' => [function (stdClass $t): void {
+        unset($t->schema);
+        $t->cases = [(object) ['value' => 'draft']];
     }, false],
     'a literal and fields' => [function (stdClass $t): void {
         $t->fields = [];

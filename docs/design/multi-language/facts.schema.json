@@ -207,14 +207,14 @@
       ]
     },
     "typeDeclaration": {
+      "description": "One named type, said in one of four ways: `fields`, `cases`, `type` or `schema`. The schema it is published as nests at most 64 deep, which JSON Schema cannot say.",
       "type": "object",
       "required": ["name"],
-      "anyOf": [{ "required": ["identity", "namespace"] }, { "required": ["schema"] }],
       "dependentRequired": { "identity": ["namespace"], "namespace": ["identity"], "view": ["identity"], "arguments": ["identity"] },
       "not": { "required": ["component", "arguments"] },
       "additionalProperties": false,
       "properties": {
-        "identity": { "description": "Opaque to the core: hashed, never parsed. `#` is refused because it starts the view. Left out only by a literal `schema` that stands for no type of the application, which is then told apart by its name and content.", "$ref": "#/$defs/spelling", "not": { "pattern": "#" } },
+        "identity": { "description": "Opaque to the core: hashed, never parsed. `#` is refused because it starts the view. Left out only by a shape that stands for no type of the application, such as the links of a page, which is then told apart by its name and content.", "$ref": "#/$defs/spelling", "not": { "pattern": "#" } },
         "name": { "description": "The type's own short name, never an instance's.", "$ref": "#/$defs/spelling", "pattern": "^[^\\s\\[\\]<>(),]+$" },
         "namespace": { "description": "Outermost first, already split, so the core never learns a language's separator. Each segment is a word cased as it should read inside a component name: `GoLaravelCom`, not `go.laravel.com`. The core joins them as they are and never recases one. PHP sends its own segments unchanged. Together they have at most 512 characters, which JSON Schema cannot say.", "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/spelling" } },
         "arguments": {
