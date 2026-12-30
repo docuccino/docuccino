@@ -992,6 +992,9 @@ public function legacyIndex(): AnonymousResourceCollection { /* … */ }
 
 Targets `CLASS | METHOD | FUNCTION`. Marker. Clears any inferred security requirement.
 
+The declaration nearest the action decides who may call it. On a controller, `#[Unauthenticated]` covers
+every action except one with its own `#[Security]`, `#[OptionallyAuthenticated]` or `#[Abilities]`.
+
 ```php
 #[Unauthenticated]
 public function health(): JsonResponse { /* … */ }
@@ -1016,7 +1019,7 @@ public function __construct(
 
 Declares an explicit security requirement referencing a registered scheme by name. Repeat it to model
 an **OR-list** — any one alternative satisfies the operation; several scopes in one attribute are an
-all-of within that scheme.
+all-of within that scheme. An action's own `#[Security]` replaces its controller's instead of adding to it.
 
 ```php
 // Either an OAuth2 token with `reports.read`, or an API key:

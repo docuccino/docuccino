@@ -261,7 +261,7 @@ function attribute_reader_surfaces(string $source): array
  */
 function attribute_reader_bag_reads(string $source, array $names): array
 {
-    preg_match_all('/attributes(?:\(\))?\s*->\s*(?:all|first|has)\(\s*(\w+)\s*::\s*class\s*\)/', $source, $matches);
+    preg_match_all('/attributes(?:\(\))?\s*->\s*(?:all|first|nearest|has)\(\s*(\w+)\s*::\s*class\s*\)/', $source, $matches);
 
     $out = [];
     foreach ($matches[1] as $symbol) {
