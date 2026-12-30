@@ -45,6 +45,7 @@ it('reads back what it wrote, and publishes the same', function (array $schema, 
 })->with([
     'a type of the application' => [['$ref' => '#/components/schemas/Post'], true, ['type' => ['kind' => 'ref', 'type' => 'Post']]],
     'a body that may be left out' => [['type' => 'string'], false, ['type' => ['kind' => 'scalar', 'scalar' => 'string']]],
+    'limits on a body that is one value, which have no place beside its type' => [['type' => 'string', 'enum' => ['a', 'b'], 'maxLength' => 9], true, ['schema' => ['type' => 'string', 'enum' => ['a', 'b'], 'maxLength' => 9]]],
     'fields written out' => [
         ['type' => 'object', 'properties' => ['title' => ['type' => 'string', 'maxLength' => 9]], 'required' => ['title']], true,
         ['schema' => ['type' => 'object', 'properties' => (object) ['title' => ['type' => 'string', 'maxLength' => 9]], 'required' => ['title']]],

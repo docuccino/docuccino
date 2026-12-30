@@ -52,7 +52,7 @@ final readonly class BodyFact implements TypedFact
         return [
             ...FactReader::envelope(self::KIND, 'body', $this->by),
             // The notes of a field are sent as the description they are published as.
-            ...array_diff_key(FactType::toArray(SchemaNotes::rendered($this->schema)), ['constraints' => true]),
+            ...FactType::whole(SchemaNotes::rendered($this->schema)),
             'mediaTypes' => $this->mediaTypes,
             ...($this->required ? [] : ['presence' => 'optional']),
         ];
