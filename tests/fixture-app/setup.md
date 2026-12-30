@@ -576,6 +576,8 @@ in the file being walked, and an array return is no type the trace follows:
   and `jsonSerialize()` declared `mixed` and `array`; and ones that build on the framework's or a parent's,
   adding keys to it, or editing it in the ways a translation package and a document database do. The Laravel adapter's
   `WrittenModelBodyTest` also sends each of them.
+- `app/Exceptions/ArmScopedRenderer.php` — renderers whose `match` arms call what their own condition says the
+  exception has: `match (true)` over `instanceof` tests, and `match` on its class.
 - `app/Models/Product.php` — an idiomatic Eloquent model declaring NO public column properties
   (magic attributes) and documenting its columns the ide-helper way, via class-level
   `@property`/`@property-read` docblock tags (`id: int`, `sku: string`, `description: ?string`,
