@@ -76,8 +76,15 @@ final readonly class ValidationField
         $this->node->reference = $reference;
     }
 
+    /** A limit no schema may hold is left out, and reported. */
     public function set(string $keyword, mixed $value): void
     {
+        if ((is_int($value) || is_float($value)) && self::isImpossible($keyword, $value)) {
+            $this->builder->leaveOut($this->path, $keyword);
+
+            return;
+        }
+
         $this->node->keywords[$keyword] = $value;
     }
 
@@ -106,6 +113,15 @@ final readonly class ValidationField
     public function replaceNotes(string $sentence): void
     {
         $this->node->keywords = SchemaNotes::onto(SchemaNotes::without($this->node->keywords), [$sentence]);
+    }
+
+    private static function isImpossible(string $keyword, int|float $value): bool
+    {
+        return ! is_finite($value) || match ($keyword) {
+            'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties' => $value < 0 || floor($value) != $value,
+            'multipleOf' => $value <= 0,
+            default => false,
+        };
     }
 
     public function get(string $keyword): mixed

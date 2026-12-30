@@ -24,6 +24,9 @@ final class RequestSchemaBuilder
 
     private bool $multipart = false;
 
+    /** @var array<string, array<string, true>> the keywords left out of each field, by its path */
+    private array $impossible = [];
+
     public function __construct()
     {
         $this->root = new FieldNode;
@@ -72,35 +75,21 @@ final class RequestSchemaBuilder
         return $this->root->properties !== [] || $this->root->items !== null;
     }
 
-    /**
-     * Take out of every node the keywords no schema may hold ({@see RefusedKeywords}), and say so. Run once every rule is
-     * applied, and before an example is judged by what they left.
-     *
-     * @return list<Diagnostic>
-     */
-    public function dropRefused(): array
+    /** Note that a field was given a limit no schema may hold, and goes without. */
+    public function leaveOut(string $path, string $keyword): void
     {
-        return self::refused($this->root, '');
+        $this->impossible[$path][$keyword] = true;
     }
 
-    /**
-     * @return list<Diagnostic>
-     */
-    private static function refused(FieldNode $node, string $path): array
+    /** @return list<Diagnostic> */
+    public function impossibleLimits(): array
     {
-        [$node->keywords, $dropped] = RefusedKeywords::without($node->keywords);
-        $diagnostics = $dropped === [] ? [] : [new Diagnostic(
+        return array_map(static fn (string|int $path, array $keywords): Diagnostic => new Diagnostic(
             severity: Severity::Warning,
-            code: 'validation.rules-contradict',
-            message: sprintf('The rules on field "%s" contradict each other or hold an impossible limit, so these keywords were left out of its schema: %s.', $path, implode(', ', $dropped)),
-            help: 'Check for a rule that rules another out, such as "accepted" beside "url", or for a limit that is negative, a fraction or the wrong way round.',
-        )];
-
-        foreach ($node->properties as $name => $child) {
-            $diagnostics = [...$diagnostics, ...self::refused($child, self::join($path, (string) $name))];
-        }
-
-        return $node->items === null ? $diagnostics : [...$diagnostics, ...self::refused($node->items, self::join($path, '*'))];
+            code: 'validation.impossible-limit',
+            message: sprintf('A rule on field "%s" sets a limit that no schema can hold, so it was left out: %s.', $path, implode(', ', array_keys($keywords))),
+            help: 'Correct the limit: a length or a count is a whole number from 0, a multiple_of is above 0, and neither can be too large for JSON.',
+        ), array_keys($this->impossible), $this->impossible);
     }
 
     /**
