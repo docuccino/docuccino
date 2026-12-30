@@ -50,7 +50,7 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
     $grant = ['grant' => 'permission', 'match' => 'any', 'values' => ['edit', 'publish']];
     $authorization = ['fact' => 'authorization', 'affects' => 'security', 'requires' => [$grant]];
     $parameter = ['fact' => 'parameter', 'affects' => 'query', 'name' => 'page', 'type' => $string, 'presence' => 'optional'];
-    $body = ['fact' => 'body', 'type' => $string, 'mediaTypes' => ['application/json']];
+    $body = ['fact' => 'body', 'affects' => 'body', 'type' => $string, 'mediaTypes' => ['application/json']];
     $header = ['fact' => 'response.header', 'status' => 429, 'name' => 'Retry-After', 'type' => $string, 'presence' => 'required'];
 
     return [
@@ -105,6 +105,13 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
         'an empty format' => [[...$parameter, 'constraints' => [['is' => 'format', 'value' => '']]], true],
         'a key with keys of its own' => [[...$parameter, 'memberOf' => 'filter', 'keys' => 'brackets'], false],
         'a body that may be left out' => [[...$body, 'presence' => 'optional'], true],
+        'a body that says it is about something else' => [[...$body, 'affects' => 'query'], false],
+        'a body written out' => [[...array_diff_key($body, ['type' => true]), 'schema' => ['type' => 'object', 'properties' => ['a' => ['type' => 'string']]]], true],
+        'a body written out beside its type' => [[...$body, 'schema' => ['type' => 'string']], false],
+        'a body of no type' => [array_diff_key($body, ['type' => true]), false],
+        'a body sent as nothing' => [[...$body, 'mediaTypes' => []], false],
+        'a body sent as something that is no media type' => [[...$body, 'mediaTypes' => ['json']], false],
+        'a body whose media type has a parameter' => [[...$body, 'mediaTypes' => ['application/json; charset=utf-8']], true],
         'a body whose presence is unknown' => [[...$body, 'presence' => 'unknown'], false],
         'a default response' => [['fact' => 'error', 'affects' => 'response:default', 'status' => 'default'], true],
         'a range of statuses' => [['fact' => 'error', 'affects' => 'response:5XX', 'status' => '5XX'], true],
