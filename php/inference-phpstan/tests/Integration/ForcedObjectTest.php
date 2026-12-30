@@ -32,6 +32,12 @@ it('publishes a body as its encoding options send it', function (): void {
             ],
             'required' => ['ids', 'rows', 'total'],
         ],
+        'listsInLists' => [
+            'type' => 'object',
+            'properties' => ['0' => ['type' => 'object', 'properties' => ['0' => $names], 'required' => ['0']], '1' => ['type' => 'object']],
+            'required' => ['0', '1'],
+        ],
+        'chunked' => ['type' => 'object', 'additionalProperties' => $names],
         'named' => $names,
         'facade' => $names,
         'constructed' => $names,

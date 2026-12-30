@@ -42,13 +42,13 @@ final class EncodedData
                 return $traverse($type);
             }
             if ($constant === []) {
-                return new ArrayType(new StringType, $traverse($type->getIterableValueType()));
+                return new ArrayType(new StringType, self::forced($type->getIterableValueType()));
             }
 
             $keys = array_map(static fn (Type $key): int|string => $key->getValue(), $constant[0]->getKeyTypes());
 
             return new ObjectShapeType(
-                array_combine($keys, array_map($traverse, $constant[0]->getValueTypes())),
+                array_combine($keys, array_map(self::forced(...), $constant[0]->getValueTypes())),
                 array_values(array_map(static fn (int $index): int|string => $keys[$index], $constant[0]->getOptionalKeys())),
             );
         });

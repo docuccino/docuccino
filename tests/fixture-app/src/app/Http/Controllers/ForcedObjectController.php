@@ -36,6 +36,16 @@ final class ForcedObjectController extends Controller
         return response()->json(['ids' => [], 'rows' => [['names' => $this->names()]], 'total' => 1], 202, [], JSON_PRETTY_PRINT | JSON_FORCE_OBJECT);
     }
 
+    public function listsInLists(): JsonResponse
+    {
+        return response()->json([[$this->names()], []], 202, [], JSON_FORCE_OBJECT);
+    }
+
+    public function chunked(): JsonResponse
+    {
+        return response()->json(array_chunk($this->names(), 2), 202, [], JSON_FORCE_OBJECT);
+    }
+
     public function named(): JsonResponse
     {
         return response()->json(data: $this->names(), options: JSON_FORCE_OBJECT);
