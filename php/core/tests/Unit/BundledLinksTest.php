@@ -57,6 +57,9 @@ it('leaves out a part it cannot read whole, and keeps the operation and the part
     'no column' => ['takes', ['resource' => 'Post'], $take],
     'a pointer that is none' => ['gives', [...$give, 'pointer' => 'data.id'], $give],
     'a pointer that ends its line' => ['gives', [...$give, 'pointer' => "/data\n"], $give],
+    'a status that is none' => ['gives', [...$give, 'status' => 'abc'], $give],
+    'a record whose name ends its line' => ['gives', [...$give, 'resource' => "Post\n"], $give],
+    'a name of nothing' => ['declared', [...$declared, 'name' => ''], $declared],
     'a status that is no text' => ['gives', [...$give, 'status' => 200], $give],
     'a link to nothing' => ['declared', array_diff_key($declared, ['operation' => true]), $declared],
     'a layer an adapter may not claim' => ['declared', [...$declared, 'layer' => 'config'], $declared],
@@ -72,9 +75,18 @@ it('reports links of another shape, and keeps the operation', function (mixed $s
 })->with([
     'no object' => ['none', 'operations[0].links is not an object.'],
     'takes in a list' => [['takes' => [1]], 'operations[0].links.takes is not an object.'],
+    'a give that is no object' => [['gives' => [1]], 'operations[0].links.gives.0 is not an object.'],
     'gives in no list' => [['gives' => 'id'], 'operations[0].links.gives is not a list.'],
     'a member nobody defined' => [['wants' => []], 'operations[0].links has a `wants`, which is not read.'],
 ]);
+
+it('lists so many problems and counts the rest', function () use ($read): void {
+    $problems = $read(['gives' => array_fill(0, 200_000, 1)])->problems();
+
+    expect($problems)->toHaveCount(1_001)
+        ->and($problems[999])->toBe('operations[0].links.gives.999 is not an object.')
+        ->and($problems[1_000])->toBe('bundle has 199000 more problems, which are not listed.');
+});
 
 it('does not trust what an operation gives where an answer of it was not read', function () use ($read, $links, $take, $give): void {
     $lost = ['fact' => 'response', 'affects' => 'response:200', 'producer' => 'nobody', 'layer' => 'inference', 'status' => 200];

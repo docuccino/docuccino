@@ -384,19 +384,29 @@ final class FactsBundle
 
         $this->reader->reportUnread($operation, ['method', 'path', 'host', 'handler', 'group', 'security', 'authorization', 'links', 'facts'], $at);
 
-        // Where the entry belongs, as near as can be told. One that is not written as it should be may be about an
-        // operation that is, and restrict it, so neither is published.
-        $method = is_string($operation['method'] ?? null) ? strtoupper(trim($operation['method'])) : '';
         $path = is_string($operation['path'] ?? null) ? self::canonical($operation['path']) : null;
         $host = is_string($operation['host'] ?? null) ? strtolower($operation['host']) : '';
 
-        $read = $this->entry($operation, $path, $at);
+        $this->place('operation', $operation, $path, $host, $this->entry($operation, $path, $at), $at);
+    }
+
+    /**
+     * Files an entry where it belongs, as near as can be told. One that is not written as it should be may be about an
+     * operation or a webhook that is, and restrict it, so neither is published.
+     *
+     * @param  'operation'|'webhook'  $what
+     * @param  array<array-key, mixed>  $sent
+     * @param  array{facts: array<array-key, Fact>, unread: list<string>, group: string|null, links: OperationLinks|null}|null  $read
+     */
+    private function place(string $what, array $sent, ?string $path, string $host, ?array $read, string $at): void
+    {
+        $method = is_string($sent['method'] ?? null) ? strtoupper(trim($sent['method'])) : '';
         if ($path === null || ! in_array($method, self::METHODS, true)) {
             return;
         }
 
         if (array_key_exists($host, $this->operations[$method][$path] ?? [])) {
-            $this->reader->report($at, 'is a second entry for one operation, so the operation is left out');
+            $this->reader->report($at, "is a second entry for one {$what}, so the {$what} is left out");
             $read = null;
         }
 
@@ -414,18 +424,15 @@ final class FactsBundle
         $name = $this->reader->spelling($webhook['name'] ?? null, $at.'.name');
         $method = $this->reader->oneOf($webhook, 'method', self::METHODS, $at);
         $unread = [];
-        $facts = $this->operationFacts($webhook['facts'] ?? null, $at.'.facts', $unread);
-        if ($name === null || $method === null) {
-            return;
+        $facts = $this->operationFacts($webhook['facts'] ?? null, $at.'.facts', $unread, isCalled: false);
+        if ($name !== null && $method !== null) {
+            $this->webhooks[] = [$method, $name];
         }
 
-        if (array_key_exists(self::WEBHOOK.$name, $this->operations[$method] ?? [])) {
-            $this->reader->report($at, 'is a second entry for one webhook, so the webhook is left out');
-            $facts = null;
-        }
-
-        $this->webhooks[] = [$method, $name];
-        $this->operations[$method][self::WEBHOOK.$name][''] = $facts === null ? null : ['facts' => $facts, 'unread' => $unread, 'group' => null, 'links' => null];
+        // One that cannot be told by its name may still be about the one its name would be without what is wrong with it.
+        $meant = is_string($webhook['name'] ?? null) ? $name ?? trim((string) preg_replace('/[\x00-\x1F\x7F]/', '', $webhook['name'])) : null;
+        $read = $facts === null || $name === null || $method === null ? null : ['facts' => $facts, 'unread' => $unread, 'group' => null, 'links' => null];
+        $this->place('webhook', $webhook, $meant === null ? null : self::WEBHOOK.$meant, '', $read, $at);
     }
 
     /**
@@ -539,9 +546,10 @@ final class FactsBundle
 
     /**
      * @param  list<string>  $unread  filled with the status each response fact that is left out was about
+     * @param  bool  $isCalled  whether the application answers it, as it does no webhook
      * @return array<string, Fact>|null
      */
-    private function operationFacts(mixed $value, string $at, array &$unread): ?array
+    private function operationFacts(mixed $value, string $at, array &$unread, bool $isCalled = true): ?array
     {
         if (! is_array($value) || ! array_is_list($value)) {
             $this->reader->report($at, 'is not a list, so its operation is left out');
@@ -556,6 +564,10 @@ final class FactsBundle
             $shared = $fact instanceof ResponseFact && $fact->reference !== null ? substr($fact->reference, strlen(ResponseFact::SHARED)) : null;
             if ($shared !== null && ! isset($this->responses[$shared])) {
                 $this->reader->report("{$at}[{$index}].sharedResponse", "names `{$shared}`, which is no response that was read");
+                $fact = null;
+            }
+            if (! $isCalled && ($fact instanceof SecurityFact || $fact instanceof AuthorizationFact || ($fact instanceof ParameterFact && $fact->in === 'path'))) {
+                $this->reader->report("{$at}[{$index}]", 'is about who calls it or the path it is at, and a webhook has neither');
                 $fact = null;
             }
             if ($fact !== null) {

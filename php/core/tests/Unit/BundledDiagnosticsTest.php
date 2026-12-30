@@ -40,6 +40,7 @@ it('leaves out a diagnostic that says too little, and keeps the one beside it', 
     'another severity' => [['severity' => 'fatal'], 'diagnostics[0].severity is not one this reads, which is error or warning or info or hint.'],
     'an empty code' => [['code' => ''], 'diagnostics[0].code is not text of 1 to 512 characters, none of them a control character.'],
     'a message of nothing' => [['message' => " \n"], 'diagnostics[0].message is not text of 1 to 65536 characters.'],
+    'a message of a space that does not break' => [['message' => "\u{A0}"], 'diagnostics[0].message is not text of 1 to 65536 characters.'],
     'a message too long' => [['message' => str_repeat('é', 65_537)], 'diagnostics[0].message is not text of 1 to 65536 characters.'],
 ]);
 

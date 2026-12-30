@@ -522,14 +522,14 @@ it('writes a declared link with where it was declared', function (): void {
 it('reports a declared link the document cannot honour, and leaves it out', function (): void {
     $routes = function (Router $router): void {
         ($this->routes)($router);
-        foreach (['unknownOperation', 'unknownStatus', 'undeclaredParameter', 'undocumentedPointer', 'unreadable', 'honoured'] as $action) {
+        foreach (['unknownOperation', 'unknownStatus', 'undeclaredParameter', 'undocumentedPointer', 'unreadable', 'nowhere', 'honoured'] as $action) {
             $router->post('api/misdeclared/'.$action, [MisdeclaredLinkController::class, $action]);
         }
     };
     $engine = function (): TypeEngine {
         $parcel = new ActionAnalysis(returns: [new ReturnSite(new ArrayShapeT([new ArrayShapeField('parcel', ScalarT::int())]), new SourceLocation(''))]);
         $more = [];
-        foreach (['unknownOperation', 'unknownStatus', 'undeclaredParameter', 'undocumentedPointer', 'unreadable', 'honoured'] as $action) {
+        foreach (['unknownOperation', 'unknownStatus', 'undeclaredParameter', 'undocumentedPointer', 'unreadable', 'nowhere', 'honoured'] as $action) {
             $more[MisdeclaredLinkController::class.'::'.$action] = $parcel;
         }
 
@@ -558,7 +558,7 @@ it('reports a declared link the document cannot honour, and leaves it out', func
         'POST /api/misdeclared/unreadable' => 'response-link.unreadable',
     ]);
 
-    foreach (['unknownOperation', 'unknownStatus', 'undeclaredParameter', 'undocumentedPointer', 'unreadable'] as $action) {
+    foreach (['unknownOperation', 'unknownStatus', 'undeclaredParameter', 'undocumentedPointer', 'unreadable', 'nowhere'] as $action) {
         expect($paths['/api/misdeclared/'.$action]['post']['responses']['200'])->not->toHaveKey('links');
     }
 

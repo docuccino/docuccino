@@ -246,6 +246,15 @@ it('holds the rest of a bundle to the rules the design states', function (Closur
     'a webhook with no name' => [function (stdClass $b): void {
         $b->webhooks = [(object) ['method' => 'POST', 'facts' => []]];
     }, false],
+    'a webhook that says who may call it' => [function (stdClass $b): void {
+        $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'facts' => [(object) ['fact' => 'security', 'affects' => 'security', 'producer' => 'attribute', 'layer' => 'attribute', 'anyOf' => []]]]];
+    }, false],
+    'a webhook with a parameter in a path' => [function (stdClass $b): void {
+        $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'facts' => [(object) ['fact' => 'parameter', 'affects' => 'path', 'producer' => 'attribute', 'layer' => 'attribute', 'name' => 'id']]]];
+    }, false],
+    'a webhook with a header' => [function (stdClass $b): void {
+        $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'facts' => [(object) ['fact' => 'parameter', 'affects' => 'header', 'producer' => 'attribute', 'layer' => 'attribute', 'name' => 'X-Id']]]];
+    }, true],
     'a webhook at a path' => [function (stdClass $b): void {
         $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'path' => '/posts', 'facts' => []]];
     }, false],

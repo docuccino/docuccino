@@ -239,7 +239,8 @@ operation and leaves it out of the document wherever it cannot be sure who may c
   meant, here `GET /posts`, is left out with it.
 
 A webhook is left out for a fact that may have restricted it, `internal` included, and for a second entry with its
-name and method. It says no `security` of its own, because nobody calls it.
+name and method, however that one spells them. Nobody calls it and it is at no path, so a `security` or `authorization`
+fact leaves it out too, and a path parameter is reported and ignored.
 
 An operation the bundle does not have is left out too, as is a route that fails to build.
 

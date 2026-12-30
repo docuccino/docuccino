@@ -69,7 +69,7 @@ final class DiagnosticReader
 
     private static function words(mixed $value, string $at, ValueReader $reader): ?string
     {
-        if (is_string($value) && trim($value) !== '' && mb_strlen($value, 'UTF-8') <= self::MAX_TEXT) {
+        if (is_string($value) && preg_match('/(*UCP)[^\s\x{FEFF}]/u', $value) === 1 && mb_strlen($value, 'UTF-8') <= self::MAX_TEXT) {
             return $value;
         }
 

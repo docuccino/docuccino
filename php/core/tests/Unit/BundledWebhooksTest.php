@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use Docuccino\Core\Facts\AuthorizationFact;
 use Docuccino\Core\Facts\BodyFact;
 use Docuccino\Core\Facts\Fact;
 use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Core\Facts\OperationFact;
+use Docuccino\Core\Facts\ParameterFact;
 use Docuccino\Core\Facts\ResponseFact;
+use Docuccino\Core\Facts\SecurityFact;
 use Docuccino\Core\Patch\Contribution;
 
 /*
@@ -68,6 +71,31 @@ it('leaves out both of two webhooks with one name and method', function () use (
     expect($bundle->webhooks())->toBe([])
         ->and($bundle->problems())->toBe(['webhooks[1] is a second entry for one webhook, so the webhook is left out.']);
 });
+
+it('leaves out a webhook that an entry written another way may restrict', function (array $twin) use ($read, $by): void {
+    $entries = [
+        ['name' => 't', 'method' => 'POST', 'facts' => []],
+        [...['name' => 't', 'method' => 'POST', 'facts' => [(new OperationFact($by, internal: true))->toArray()]], ...$twin],
+    ];
+
+    expect($read($entries)->webhooks())->toBe([])
+        ->and($read(array_reverse($entries))->webhooks())->toBe([]);
+})->with([
+    'a method in lower case' => [['method' => 'post']],
+    'a method with a space' => [['method' => ' POST']],
+    'a name that ends its line' => [['name' => "t\n"]],
+]);
+
+it('takes no word on who calls a webhook or on a path it does not have', function (Fact $fact, array $left) use ($read): void {
+    $bundle = $read([['name' => 'a', 'method' => 'POST', 'facts' => [$fact->toArray()]]]);
+
+    expect($bundle->webhooks())->toBe($left)
+        ->and($bundle->problems())->toContain('webhooks[0].facts[0] is about who calls it or the path it is at, and a webhook has neither.');
+})->with([
+    'who may call it' => [new SecurityFact([['key' => []]], $by), []],
+    'what a caller was granted' => [new AuthorizationFact([['grant' => 'permission', 'match' => 'any', 'values' => ['posts.edit'], 'realm' => null]], $by), []],
+    'a parameter in its path' => [new ParameterFact('path', 'id', ['type' => 'string'], null, $by), [['name' => 'a', 'method' => 'POST', 'facts' => []]]],
+]);
 
 it('accepts anything where what a webhook sends is of a type that was not read', function () use ($read, $by): void {
     $sent = new BodyFact(['$ref' => '#/components/schemas/Gone'], ['application/json'], true, $by);

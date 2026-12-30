@@ -78,7 +78,7 @@
       "properties": {
         "name": { "description": "What a receiver subscribes to, such as `invoice.paid`.", "$ref": "#/$defs/spelling" },
         "method": { "$ref": "#/$defs/method" },
-        "facts": { "description": "As an operation has them: the `body` is what the application sends, and a `response` what it expects back.", "type": "array", "items": { "$ref": "#/$defs/fact" } }
+        "facts": { "description": "As an operation has them: the `body` is what the application sends, and a `response` what it expects back. None says who may call it or what is in its path.", "type": "array", "items": { "$ref": "#/$defs/fact", "not": { "anyOf": [{ "properties": { "fact": { "enum": ["security", "authorization"] } } }, { "properties": { "fact": { "const": "parameter" }, "affects": { "const": "path" } } }] } } }
       }
     },
     "links": {
@@ -122,9 +122,9 @@
             "properties": {
               "operation": { "description": "An operation id, or `GET /posts/{post}`.", "$ref": "#/$defs/label" },
               "parameters": { "description": "What each parameter is filled with, as OpenAPI writes it.", "type": ["object", "array"] },
-              "name": { "type": "string" },
-              "status": { "description": "The first success where it is left out.", "type": "string" },
-              "description": { "type": "string" },
+              "name": { "type": "string", "minLength": 1 },
+              "status": { "description": "The first success where it is left out.", "type": "string", "minLength": 1 },
+              "description": { "type": "string", "minLength": 1 },
               "layer": { "$ref": "#/$defs/layer" },
               "source": { "$ref": "#/$defs/source" }
             }

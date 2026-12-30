@@ -20,6 +20,9 @@ use Docuccino\Core\Support\Json;
  */
 final class OperationLinksReader
 {
+    /** The members that name something, so none may hold a control character. */
+    private const array LABELS = ['resource' => true, 'key' => true, 'scopedTo' => true, 'operation' => true];
+
     public static function read(mixed $value, string $at, ValueReader $reader): ?OperationLinks
     {
         $sent = $reader->object($value, $at);
@@ -34,10 +37,18 @@ final class OperationLinksReader
 
         return new OperationLinks(
             self::parts($takes, $at.'.takes', $reader, BindingTake::fromArray(...)),
-            array_values(self::parts($gives, $at.'.gives', $reader, static fn (array $give): ?BodyGive => preg_match('#\A(/[^/\x00-\x1F]*)+\z#', is_string($give['pointer'] ?? null) ? $give['pointer'] : '') === 1 ? BodyGive::fromArray($give) : null)),
+            array_values(self::parts($gives, $at.'.gives', $reader, self::give(...))),
             array_values(self::parts($declared, $at.'.declared', $reader, static fn (array $link): ?DeclaredLink => self::declared($link, $at.'.declared', $reader))),
             array_key_exists('unreadable', $sent) ? $reader->items($sent['unreadable'], $at.'.unreadable', $reader->spelling(...)) ?? [] : [],
         );
+    }
+
+    /** @param  array<string, mixed>  $give */
+    private static function give(array $give): ?BodyGive
+    {
+        $read = BodyGive::fromArray($give);
+
+        return $read !== null && preg_match('/\A2\d\d\z/', $read->status) === 1 && preg_match('#\A(/[^/\x00-\x1F]*)+\z#', $read->pointer) === 1 ? $read : null;
     }
 
     /** @param  array<string, mixed>  $link */
@@ -61,8 +72,14 @@ final class OperationLinksReader
     {
         $parts = [];
         foreach ($sent as $key => $value) {
-            $value = Arr::stringKeyed($reader->object($value, "{$at}.{$key}") ?? []);
-            $part = $read($value);
+            $value = $reader->object($value, "{$at}.{$key}");
+            if ($value === null) {
+                continue;
+            }
+
+            $value = Arr::stringKeyed($value);
+            $named = array_filter(array_intersect_key($value, self::LABELS), static fn (mixed $label): bool => ! is_string($label) || preg_match(ValueReader::TEXT, $label) !== 1);
+            $part = $named === [] ? $read($value) : null;
             // Anything it holds otherwise than it was sent was not understood.
             if ($part === null || Json::stable($value + $part->toArray()) !== Json::stable($part->toArray())) {
                 $reader->report("{$at}.{$key}", 'is not something a link can be made of, so it is left out');
