@@ -2417,8 +2417,13 @@ that *may* be strings, so an `array<array-key, V>` may well arrive as a JSON obj
 
 So this is one place the project accepts a precise claim over a vague one, against its usual bias, and
 the reason is that the vague answer here is not cheap: it is paid on almost every array-typed property in
-the document. A `MapT` whose key type is itself int-capable is the recorded escape hatch if that ever
-needs revisiting — the ambiguity survives in the DType, it is only the schema mapper that resolves it.
+the document.
+
+None of the three holds for an array of `mixed` whose key may be an int or something else: a bare `array` as the
+analyser reads it, `mixed[]`, `array<array-key, ?mixed>`, `array<mixed, mixed>`. It is not a spelling of a list of anything, and
+`$request->all()` is an object on nearly every request. It is a `MapT` whose key is int-capable, and the
+schema mapper publishes that as `type: [array, object]` with no claim about the items.
+`array<int, mixed>` is still a list.
 
 A Laravel collection (`Illuminate\Support\Enumerable`) is the one type that reads its key the other way.
 It is sent as `json_encode` of the array it holds, keys included, and none of the three reasons above

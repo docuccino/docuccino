@@ -716,8 +716,8 @@ ConstantArrayType → ArrayShapeT (optional keys honored, isList from the access
 `0..n` key sequence, which is what makes a docblock tuple an array too);
 Constant scalars → LiteralT; UnionType → flatten + canonical sort; IntersectionType →
 strip accessory types, collapse single survivor; ArrayType → ListT or MapT on its KEY, since
-`isList()` is only MAYBE for `array<int, V>` — an int-capable key is a JSON array, the rule core's
-`ArrayKey` owns and BOTH paths call (uir-and-extensions.md §8); GenericObjectType/ObjectType →
+`isList()` is only MAYBE for `array<int, V>` — an int-capable key is a JSON array, except in an array of `mixed` whose key may be a string
+too, which is either; the rule core's `ArrayKey` owns and BOTH paths call (uir-and-extensions.md §8); GenericObjectType/ObjectType →
 ClassT/EnumT via ClassReflection (source location = provenance); TemplateType → its bound,
 else UnknownT; MixedType/unknown/budget-exhausted (depth 12) → UnknownT(reason).
 Translation is EAGER at query time (the result must be serializable); class expansion
