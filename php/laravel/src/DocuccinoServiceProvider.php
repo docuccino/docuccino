@@ -98,6 +98,7 @@ use Docuccino\Laravel\Support\GateDenial;
 use Docuccino\Laravel\Support\GatePoliciesDigestContributor;
 use Docuccino\Laravel\Support\LeakageDigestContributor;
 use Docuccino\Laravel\Support\MiddlewareClasses;
+use Docuccino\Laravel\Support\OwnMiddleware;
 use Docuccino\Laravel\Support\RouteAuthentication;
 use Docuccino\Laravel\Support\SubclassAnswers;
 use Docuccino\Laravel\Versioning\RenamedResponseMembers;
@@ -184,6 +185,8 @@ final class DocuccinoServiceProvider extends PackageServiceProvider
         // The alias map the middleware readers resolve an entry's class through, read once per build
         // after the resolver has filled the router.
         $this->app->scoped(MiddlewareClasses::class);
+        // Bound, or the container hands an extension its default of none.
+        $this->app->scoped(OwnMiddleware::class);
 
         // Which middleware authenticates is the framework's answer plus each auth package's, and the
         // package's is its integration's to give: read per document, so a disabled one contributes none.

@@ -35,6 +35,7 @@ function environmentDigestGating(): array
         // application that installed none of the integrations still owes its fragments the key.
         'Docuccino\Laravel\Integrations\Support\AuthConfigDigestContributor' => null,
         'Docuccino\Laravel\Support\GatePoliciesDigestContributor' => null,
+        'Docuccino\Laravel\Support\GlobalMiddlewareDigestContributor' => null,
         'Docuccino\Laravel\Support\LeakageDigestContributor' => null,
         // Registered render callbacks are read off the booted exception handler, which every
         // application has — so the inferred-handler chain is not toggled either.
@@ -139,7 +140,7 @@ it('names every environment-digest contributor the adapter declares, and none it
 
     // The plausible minimum beside the real assertion: a scan whose pattern stopped matching would
     // otherwise agree with an empty table forever.
-    expect($declared)->toHaveCount(13)
+    expect($declared)->toHaveCount(14)
         ->and($tabled)->toBe($declared);
 });
 

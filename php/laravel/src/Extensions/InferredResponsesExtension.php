@@ -36,6 +36,7 @@ use Docuccino\Core\Support\ReasonPhrase;
 use Docuccino\Laravel\Support\BinaryRepresentation;
 use Docuccino\Laravel\Support\FrameworkClasses;
 use Docuccino\Laravel\Support\IgnoredResponses;
+use Docuccino\Laravel\Support\OwnMiddleware;
 
 /**
  * Infers the success response(s) from the action's return paths (design §5): each return type is
@@ -96,6 +97,9 @@ final class InferredResponsesExtension implements OperationExtension
         OperationDraft::UNREAD_STATUS => 'Any status',
     ];
 
+    /** @param  ?OwnMiddleware  $middleware  whose refusals answer beside the action; null where only {@see document()} is asked */
+    public function __construct(private readonly ?OwnMiddleware $middleware = null) {}
+
     public function phase(): OperationPhase
     {
         return OperationPhase::Responses;
@@ -105,7 +109,10 @@ final class InferredResponsesExtension implements OperationExtension
     {
         [$analysis, $producer] = $this->responseAnalysis($context);
 
-        $this->document($operation, $context, $analysis->returns, $producer, $context->actionLabel());
+        $refusals = $context->document->errorResponses === 'none' ? [] : $this->middleware?->refusals($context) ?? [];
+
+        // In one go, so what a middleware and the action send at one status is published as either.
+        $this->document($operation, $context, [...$analysis->returns, ...$refusals], $producer, $context->actionLabel());
     }
 
     /**

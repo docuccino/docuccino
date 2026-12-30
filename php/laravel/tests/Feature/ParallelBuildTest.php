@@ -11,6 +11,7 @@ use Docuccino\Core\Pipeline\GenerationResult;
 use Docuccino\Laravel\Commands\MemoryLimitOption;
 use Docuccino\Laravel\Engine\EnginePackage;
 use Docuccino\Laravel\Engine\LazyTypeEngine;
+use Docuccino\Laravel\Tests\Fixtures\Middleware\RequireTenant;
 use Docuccino\Laravel\Tests\Fixtures\TagNames\Api\ReportController;
 use Docuccino\Laravel\Tests\Support\BundledBuild;
 use Docuccino\Laravel\Tests\Support\WorkbenchEngine;
@@ -99,8 +100,9 @@ it('builds with three workers the document one process builds, with the cache of
     $parallel = buildOutcome(buildWith(3, $engine, $forked));
 
     expect($forked)->toBe(2)
-        // The workers answered every operation: nothing was left for this process to ask the engine about.
-        ->and($engine->asked)->toBe(0)
+        // The workers answered every operation: this process asked only about the one middleware of the
+        // workbench's own, before it forked.
+        ->and($engine->asked)->toBe(1)
         ->and($parallel)->toBe($serial);
 });
 
@@ -122,11 +124,58 @@ it('builds with three workers the document one process builds, into the configur
     expect($forked)->toBe(2)
         // Every operation came back out of the store the workers wrote: had they written anywhere else, this
         // process would have built them all again and the document would still have come out the same.
-        ->and($engine->asked)->toBe(0)
+        ->and($engine->asked)->toBe(1)
         ->and($parallel)->toBe($serial)
         ->and(glob($this->scratch.'/fragments/*.json'))->not->toBeEmpty()
         ->and($again)->toBe(1)
         ->and($warm)->toBe($serial);
+});
+
+it('reads the application\'s own middleware once, before it forks', function (): void {
+    foreach (app('router')->getRoutes()->getRoutes() as $route) {
+        $route->middleware(RequireTenant::class);
+    }
+    $serial = buildOutcome(buildWith(1, WorkbenchEngine::make()));
+
+    $engine = countingEngine(WorkbenchEngine::make());
+    $parallel = buildOutcome(buildWith(3, $engine));
+
+    // This one on every route, and the one the workbench has already.
+    expect($engine->asked)->toBe(2)
+        ->and($parallel)->toBe($serial);
+});
+
+it('leaves a middleware PHP cannot load to the build of the route it is on', function (): void {
+    $broken = static function (string $class): void {
+        if ($class === 'App\\Http\\Middleware\\ZzBroken') {
+            throw new Error('ZzBroken extends a class that is not installed.');
+        }
+    };
+    spl_autoload_register($broken, prepend: true);
+
+    try {
+        app('router')->get('api/zz-broken', static fn (): array => [])->middleware('App\\Http\\Middleware\\ZzBroken');
+        $serial = buildOutcome(buildWith(1, WorkbenchEngine::make()));
+        $forked = 0;
+        $parallel = buildOutcome(buildWith(3, WorkbenchEngine::make(), $forked));
+    } finally {
+        spl_autoload_unregister($broken);
+    }
+
+    expect($forked)->toBe(2)
+        ->and($parallel)->toBe($serial)
+        ->and(json_encode($serial[1]))->toContain('ZzBroken extends a class that is not installed.');
+});
+
+it('asks about no middleware where the document leaves error responses out', function (): void {
+    setBuild('documents.default.error_responses', 'none');
+
+    $engine = countingEngine(WorkbenchEngine::make());
+    $forked = 0;
+    buildWith(3, $engine, $forked);
+
+    expect($forked)->toBe(2)
+        ->and($engine->asked)->toBe(0);
 });
 
 it('keeps the facts of every operation, whichever process built it', function (): void {
@@ -244,7 +293,7 @@ it('builds the serial artifact as a console build, through the product\'s own wi
 
     $parallel = exportedAsConsoleBuild($out);
 
-    expect($engine->asked)->toBe(0)
+    expect($engine->asked)->toBe(1)
         ->and(DB::connection()->getRawPdo())->toBeNull()
         ->and($parallel)->toBe($serial);
 });
