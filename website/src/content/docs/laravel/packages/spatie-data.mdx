@@ -441,6 +441,18 @@ return — a computed wrap key falls back to the global one and is reported, sin
 the override returns and never consults the global. Only the **response root** is wrapped: a nested
 Data property stays an unwrapped, shared `$ref`.
 
+A wrap written on the object you return beats both, as it does in Spatie, on a collection as well
+as a single object:
+
+```php
+return InvoiceData::from($invoice)->withoutWrapping(); // → { "$ref": "#/components/schemas/InvoiceData" }
+
+return InvoiceData::from($invoice)->wrap('invoice');   // → { "invoice": { "$ref": "…" } }
+```
+
+The call has to be written in the `return` itself. On a variable returned later, in one branch of a
+ternary, or with a key that isn't a constant, it isn't read and the class's own wrapping is documented.
+
 #### Classes that unwrap themselves
 
 A class that strips the envelope on its own way out is documented **unwrapped**, whatever
