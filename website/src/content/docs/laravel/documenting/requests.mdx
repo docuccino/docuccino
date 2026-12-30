@@ -1110,7 +1110,7 @@ runs, so it's required on every request.
 | Rule ahead of `required` | Documented as |
 | --- | --- |
 | `exclude_unless:field,value` | Optional, "Required when `field` is `value`." |
-| `exclude_if:field,value` | Optional, "Required unless `field` is `value`." |
+| `exclude_if:field,value` | Optional, "Required unless `field` is `value`. Ignored when `field` is `value`." |
 | `exclude_without:a,b` | Optional, "Required when `a`, `b` are all present." |
 | `exclude` | Optional, and unconstrained: none of the rules after it ever run. |
 | `exclude_with:field`, `Rule::excludeIf(…)`, `Rule::excludeUnless(…)`, or two exclude rules | Optional, with no note: no single "Required when" sentence says exactly when Laravel requires it. |

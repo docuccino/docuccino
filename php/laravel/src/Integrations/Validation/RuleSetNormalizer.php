@@ -319,7 +319,8 @@ final class RuleSetNormalizer
 
     /**
      * The conditional `$presence` rule true exactly while the field is kept, or null when no single rule
-     * says it.
+     * says it. Where that is `required_unless`, it also carries what an `exclude_if` does that the rule by
+     * itself does not: the field is ignored on the requests that match.
      *
      * @param  non-empty-list<ValidationRule>  $gates
      * @param  'required'|'present'|'prohibited'  $presence
@@ -337,7 +338,11 @@ final class RuleSetNormalizer
             return null;
         }
 
-        return ValidationRule::of($name, $gate->parameters);
+        return ValidationRule::of($name, $gate->parameters, $name !== 'required_unless' ? null : sprintf(
+            'Ignored when %s is %s.',
+            $gate->parameters[0],
+            implode(' or ', array_slice($gate->parameters, 1)),
+        ));
     }
 
     /**
