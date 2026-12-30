@@ -392,9 +392,9 @@ would sit too close to the figure for an ordinary change to survive it (see `lar
 
 | Package             | Measured   | Floor | Why                                              |
 |---------------------|------------|-------|--------------------------------------------------|
-| `core`              | **98.04%** | 97    | fully in-process-measurable; 1.04pp above it, ~228 statements |
+| `core`              | **98.07%** | 97    | fully in-process-measurable; 1.07pp above it, ~234 statements |
 | `laravel`           | **97.41%** | 97    | ratcheted 95 → 96 → 97, the last once the figure cleared 97.20%, see below; 0.41pp above it, ~75 statements |
-| `inference-phpstan` | **59.33%** | 58    | real path is subprocess-only → `fixture`-proven; ratcheted 49 → 51 → 53 → 54 → 55 → 56 → 58; 1.33pp, ~78 statements |
+| `inference-phpstan` | **58.79%** | 58    | real path is subprocess-only → `fixture`-proven; ratcheted 49 → 51 → 53 → 54 → 55 → 56 → 58; 0.79pp, ~48 statements |
 | `attributes`        | —          | —     | dep-free attribute classes, not in `<source>`    |
 | Overall             | 92.78%     | —     | informational only; no longer a gate (statement sum of the rows above) |
 
