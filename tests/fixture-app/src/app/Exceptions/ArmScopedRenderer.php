@@ -96,6 +96,15 @@ final class ArmScopedRenderer
         };
     }
 
+    /** An arm for a class whose parent says whether a conflict can be one. */
+    public function namedElsewhere(Throwable $e): JsonResponse
+    {
+        return match ($e::class) {
+            PortalRejectedException::class => response()->json(['portal' => true], 502),
+            default => response()->json(['status' => 500], 500),
+        };
+    }
+
     /** The default first, as in the three below. */
     public function defaultFirst(Throwable $e): JsonResponse
     {

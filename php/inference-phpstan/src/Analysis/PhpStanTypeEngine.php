@@ -914,6 +914,9 @@ final class PhpStanTypeEngine implements TypeEngine
             $rebound = self::rebound($arm->body, $subject, $body);
             if ($onClass && ! $rebound && $arm->conds !== null) {
                 $named = array_map(static fn (Node\Expr $cond): array => $scope->getType($cond)->getConstantScalarValues(), $arm->conds);
+                foreach (array_filter(array_merge(...$named), is_string(...)) as $class) {
+                    array_map($this->refiner()->touchProject(...), DeclarationFiles::of($class));
+                }
                 if (in_array([$narrowTo], $named, true)) {
                     $guard = [[$narrowTo]];
                 } elseif (! in_array([], $named, true) && array_filter(array_merge(...$named), static fn (mixed $class): bool => $class === $narrowTo || is_string($class) && is_subclass_of($class, $narrowTo)) === []) {

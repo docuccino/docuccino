@@ -105,6 +105,15 @@ it('leaves the exception to the framework where the arm naming it does', functio
         ->and($returns[0]->type)->toEqual(new NullT);
 })->group('fixture');
 
+it('depends on what the class an arm names extends, though the arm is passed over', function (): void {
+    ensureFixtureAvailable(FixtureRunner::available());
+
+    // Made to extend a conflict, it could be what was thrown, and a kept answer would be stale.
+    $files = ActionAnalysis::fromArray(FixtureRunner::analyzeCallable('app/Exceptions/ArmScopedRenderer.php', ArmScopedRenderer::class, 'namedElsewhere', param: 'e', narrowType: ConflictHttpException::class))->dependencyFiles;
+
+    expect(array_map(basename(...), $files))->toContain('PortalRejectedException.php', 'PortalException.php');
+})->group('fixture');
+
 it('reads every return of a renderer that binds its exception to another', function (): void {
     ensureFixtureAvailable(FixtureRunner::available());
 
