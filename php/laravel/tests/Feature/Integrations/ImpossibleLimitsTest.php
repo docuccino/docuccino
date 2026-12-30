@@ -46,7 +46,8 @@ beforeEach(function (): void {
 it('leaves out a limit no schema can hold, and says so once for the field', function (string $rules, array $limits, string $named): void {
     [$schema, $diagnostics] = ($this->publish)($rules);
 
-    expect(array_diff_key((array) $schema, ['type' => 1, 'example' => 1]))->toBe($limits)
+    // An example is in here too where there is one: `string|max:2.5` with "example" is a value Laravel refuses.
+    expect(array_diff_key((array) $schema, ['type' => 1]))->toBe($limits)
         ->and(array_map(static fn (Diagnostic $d): array => [$d->severity->value, $d->code, $d->message], $diagnostics))->toBe([[
             'warning', 'validation.impossible-limit', "A rule on field \"f\" sets a limit that no schema can hold, so it was left out: {$named}.",
         ]]);

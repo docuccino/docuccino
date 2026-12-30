@@ -76,11 +76,12 @@ final readonly class ValidationField
         $this->node->reference = $reference;
     }
 
-    /** A limit no schema may hold is left out, and reported. */
+    /** A limit no schema may hold is left out and reported, with no example, which it might refuse. */
     public function set(string $keyword, mixed $value): void
     {
         if ((is_int($value) || is_float($value)) && self::isImpossible($keyword, $value)) {
             $this->builder->leaveOut($this->path, $keyword);
+            $this->proposeExample(null);
 
             return;
         }
