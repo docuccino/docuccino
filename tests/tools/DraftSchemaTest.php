@@ -227,6 +227,49 @@ it('holds the rest of a bundle to the rules the design states', function (Closur
         $type->fields[1]->examples = ['Hello'];
         $type->fields[1]->deprecated = true;
     }, true],
+    'an operation that says what it can be linked by' => [function (stdClass $b): void {
+        $b->operations[0]->links = (object) [
+            'takes' => (object) ['post' => (object) ['resource' => 'Post', 'key' => 'id', 'scopedTo' => 'user']],
+            'gives' => [(object) ['status' => '200', 'resource' => 'Post', 'key' => 'id', 'pointer' => '/data/id']],
+            'declared' => [(object) ['operation' => 'GET /posts', 'parameters' => (object) ['page' => 1]]],
+        ];
+    }, true],
+    'a pointer that is none' => [function (stdClass $b): void {
+        $b->operations[0]->links = (object) ['gives' => [(object) ['status' => '200', 'resource' => 'Post', 'key' => 'id', 'pointer' => 'id']]];
+    }, false],
+    'a parameter looked up by nothing' => [function (stdClass $b): void {
+        $b->operations[0]->links = (object) ['takes' => (object) ['post' => (object) ['resource' => 'Post']]];
+    }, false],
+    'a webhook with nothing said of it' => [function (stdClass $b): void {
+        $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'facts' => []]];
+    }, true],
+    'a webhook with no name' => [function (stdClass $b): void {
+        $b->webhooks = [(object) ['method' => 'POST', 'facts' => []]];
+    }, false],
+    'a webhook that says who may call it' => [function (stdClass $b): void {
+        $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'facts' => [(object) ['fact' => 'security', 'affects' => 'security', 'producer' => 'attribute', 'layer' => 'attribute', 'anyOf' => []]]]];
+    }, false],
+    'a webhook with a parameter in a path' => [function (stdClass $b): void {
+        $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'facts' => [(object) ['fact' => 'parameter', 'affects' => 'path', 'producer' => 'attribute', 'layer' => 'attribute', 'name' => 'id']]]];
+    }, false],
+    'a webhook with a header' => [function (stdClass $b): void {
+        $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'facts' => [(object) ['fact' => 'parameter', 'affects' => 'header', 'producer' => 'attribute', 'layer' => 'attribute', 'name' => 'X-Id']]]];
+    }, true],
+    'a webhook at a path' => [function (stdClass $b): void {
+        $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'path' => '/posts', 'facts' => []]];
+    }, false],
+    'a diagnostic that says everything' => [function (stdClass $b): void {
+        $b->diagnostics = [(object) ['severity' => 'warning', 'code' => 'route.unread', 'message' => 'Not read.', 'source' => (object) ['file' => 'src/A.php', 'line' => 3], 'routeSignature' => 'GET /posts', 'help' => "One.\nTwo."]];
+    }, true],
+    'a diagnostic with a severity nobody defined' => [function (stdClass $b): void {
+        $b->diagnostics = [(object) ['severity' => 'fatal', 'code' => 'route.unread', 'message' => 'Not read.']];
+    }, false],
+    'a diagnostic found outside the project' => [function (stdClass $b): void {
+        $b->diagnostics = [(object) ['severity' => 'hint', 'code' => 'route.unread', 'message' => 'Not read.', 'source' => (object) ['file' => '/srv/app/A.php']]];
+    }, false],
+    'a diagnostic with a message too long' => [function (stdClass $b): void {
+        $b->diagnostics = [(object) ['severity' => 'info', 'code' => 'route.unread', 'message' => str_repeat('a', 65_537)]];
+    }, false],
 ]);
 
 it('asks of a security scheme what OpenAPI asks', function (array $scheme, bool $accepted, string $name = 'main'): void {

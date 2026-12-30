@@ -345,6 +345,8 @@ it('names the construction sites whose code is not written beside it', function 
         'Extensions/BuiltIn/AttributeExamplesExtension.php',
         'Extensions/BuiltIn/AttributeOverridesExtension.php',
         'Extensions/ErrorResponsesExtension.php',
+        // Whatever code the adapter that wrote a bundle gave it.
+        'Facts/DiagnosticReader.php',
         'Integrations/FormRequest/UnrecoveredRules.php',
         'Pipeline/DocumentGenerator.php',
         'Support/MachineDependentValue.php',
