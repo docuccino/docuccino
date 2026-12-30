@@ -58,6 +58,7 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Node\ClosureReturnStatementsNode;
 use PHPStan\Node\InArrowFunctionNode;
 use PHPStan\Node\MethodReturnStatementsNode;
+use PHPStan\Type\NeverType;
 use PHPStan\Type\ObjectType;
 use Throwable;
 
@@ -302,18 +303,66 @@ final class PhpStanTypeEngine implements TypeEngine
         };
         foreach ($body->returns as $return) {
             $location = new SourceLocation($file, $return['at']->getStartLine());
-            $scope = $this->fileAnalyzer->stableScope($return['scope']);
-            if ($return['expr'] !== null && Unreached::alwaysThrows($return['expr'], $scope, $read)) {
-                continue;
-            }
-            // One return statement can be several responses: an application's `toResponse()` answering a
-            // guard arm beside the framework's rendering ({@see ResponseShapeRefiner::refineArms()}).
-            foreach ($this->siteShapes($return['expr'], $scope) as $shape) {
-                $returns[] = new ReturnSite($shape['type'], $location, $shape['component']);
+            foreach ($this->answers($return['expr'], $this->fileAnalyzer->stableScope($return['scope']), $file) as [$expr, $scope]) {
+                if ($expr !== null && Unreached::alwaysThrows($expr, $scope, $read)) {
+                    continue;
+                }
+                // One return statement can be several responses: an application's `toResponse()` answering a
+                // guard arm beside the framework's rendering ({@see ResponseShapeRefiner::refineArms()}).
+                foreach ($this->siteShapes($expr, $scope) as $shape) {
+                    $returns[] = new ReturnSite($shape['type'], $location, $shape['component']);
+                }
             }
         }
 
         return ['returns' => $returns, 'files' => $files];
+    }
+
+    /**
+     * A returned `match` or ternary as what each arm answers, where one of them is a response: the type all arms
+     * share says neither the status nor the body of any. Between other values it stays the one value it is.
+     *
+     * @return list<array{Node\Expr|null, Scope}>
+     */
+    private function answers(?Node\Expr $expr, Scope $scope, string $file): array
+    {
+        $arms = $expr === null ? [] : $this->arms($expr, $scope, $file);
+        foreach ($arms as [$arm, $armScope]) {
+            foreach (count($arms) > 1 ? $armScope->getType($arm)->getObjectClassNames() : [] as $class) {
+                if ($this->refiner()->responseRoot($class) !== null) {
+                    // One that aborts answers with nothing.
+                    return array_values(array_filter($arms, static fn (array $of): bool => ! $of[1]->getType($of[0]) instanceof NeverType));
+                }
+            }
+        }
+
+        return [[$expr, $scope]];
+    }
+
+    /**
+     * {@see branches()}, through each arm of a `match` too.
+     *
+     * @return non-empty-list<array{Node\Expr, Scope}>
+     */
+    private function arms(Node\Expr $expr, Scope $scope, string $file): array
+    {
+        $arms = [];
+        foreach ($expr instanceof Node\Expr\Match_ ? $expr->arms : [] as $arm) {
+            array_push($arms, ...$this->arms($arm->body, $scope, $file));
+        }
+        if ($arms !== []) {
+            return $arms;
+        }
+
+        $branches = $this->branches($expr, $scope, $file);
+        if (count($branches) === 1) {
+            return [[$expr, $scope]];
+        }
+        foreach ($branches as [$branch, $branchScope]) {
+            array_push($arms, ...$this->arms($branch, $branchScope, $file));
+        }
+
+        return $arms === [] ? [[$expr, $scope]] : $arms;
     }
 
     /**
