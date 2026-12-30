@@ -62,7 +62,7 @@ final readonly class ResponseFact implements TypedFact
     {
         $schemas = $this->schema === null ? [] : ['' => $this->schema];
         foreach ($this->headers ?? [] as $name => $header) {
-            // One described by a media type has its schema further in, and is one part all the same.
+            // A header that names its `schema` keeps it there. Otherwise the header is the schema.
             $header = is_array($header) ? $header : [];
             $schemas[self::HEADER.$name] = Arr::stringKeyed(is_array($header['schema'] ?? null) ? $header['schema'] : $header);
         }

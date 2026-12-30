@@ -173,7 +173,7 @@ final class ResponseFactReader
                 continue;
             }
 
-            if (preg_match('/\A[!#$%&\'*+.^_`|~0-9A-Za-z-]+\z/', $name) !== 1 || isset($headers[$name])) {
+            if (! ParameterFact::canBeNamed('header', $name) || isset($headers[$name])) {
                 $reader->report($where.'.name', 'is not the name of a header, or is a second one');
 
                 continue;
