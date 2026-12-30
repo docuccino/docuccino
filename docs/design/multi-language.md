@@ -76,8 +76,8 @@ Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
 Document settings stay in `docuccino.yaml`, which the core reads directly. A bundle holds one document's operations,
 because what is found of one depends on those settings.
 
-Two things an adapter knows have no place here yet: the application's own URL, which is the server where
-`docuccino.yaml` names none, and the steps an operation takes in a workflow.
+One thing an adapter knows has no place here yet: the application's own URL, which is the server where
+`docuccino.yaml` names none.
 
 ### Facts
 
@@ -142,7 +142,7 @@ object has, and a limit on the values of a map.
 ### Limits
 
 A bundle comes from another program, so the core reports what goes past one of these. A type past its own is left
-out, no type is read past their number, and nothing at all past the size:
+out, no type is read past their number and no workflow step past theirs, and nothing at all past the size:
 
 | | At most | Largest seen in PHP |
 |---|---|---|
@@ -152,6 +152,7 @@ out, no type is read past their number, and nothing at all past the size:
 | Segments of a `namespace` | 32 | 10 |
 | Characters of a whole `namespace` | 512 | 78 |
 | Characters of a key, `identity`, `name`, `view`, `component` or segment | 512 | 78 |
+| Workflow steps of one operation | 1,000 | 1 in our tests |
 | Diagnostics | 10,000 | 14 in our tests |
 | Characters of a diagnostic's `message` or `help` | 65,536 | 382 in our tests |
 
@@ -224,6 +225,13 @@ has one.
   never makes a wrong one. Where a fact about an answer was not read, what its answers give is not used either.
   The join needs nothing from the adapter: `compileBundle()` makes it over the finished document, before the lints. An
   adapter that publishes older versions of an API runs it itself, after versioning, and says which members were renamed.
+- **An operation says which step of a workflow it is, and the core puts the workflow together.** `workflowSteps` is no
+  fact either, for the same reason. Each names its `workflow` and its `order` in it, and may have an `id`, a
+  `description`, the `parameters` and the `body` it is called with, a `contentType`, and `outputs` for later steps to
+  read. The core sorts the steps, finds where each parameter travels, reports what does not add up, and adds the prose
+  and inputs that `docuccino.yaml` has for the workflow. A step that cannot be read is left out whole, with a report.
+  One an author wrote and the adapter cannot send has `unreadable`, the reason, in place of all but its `workflow`.
+  As with the links, an adapter that publishes older versions of an API runs this itself, after versioning.
 - **Paths are relative to the project root.** The schema refuses a leading `/`. In the words of a diagnostic only the
   adapter can tell a path from a route, so it makes them relative before it sends them.
 - **An adapter reports what it found, and the core what it did.** What is wrong with `docuccino.yaml` or with the

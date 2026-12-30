@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Workflows;
+namespace Docuccino\Core\Workflows;
 
-use Docuccino\Core\Extensions\Context\OperationContext;
+use Docuccino\Core\Extensions\Context\RouteNotes;
 use Docuccino\Core\Support\Json;
+use Docuccino\Core\Support\JsonValue;
+use JsonException;
 use Throwable;
 
 /**
- * The workflow steps one route declared, on the {@see OperationContext::notes()} channel the assembly
- * drains.
+ * The workflow steps one operation declared, on the {@see RouteNotes} channel the assembly drains.
  *
  * A notes channel because the two halves are separate passes, and — the load-bearing half — because a
  * note rides the OPERATION FRAGMENT. A step recorded straight into the assembly would be lost on a warm
@@ -31,11 +32,12 @@ final class DeclaredSteps
     public const string UNREADABLE = 'unreadable';
 
     /**
+     * @param  string  $signature  the operation as the document names it, `POST /orders`
      * @param  array<string, mixed>  $step
      */
-    public static function record(OperationContext $context, string $workflow, array $step): void
+    public static function record(RouteNotes $notes, string $signature, string $workflow, array $step): void
     {
-        $context->notes()->record(self::CHANNEL, $workflow, self::encode($step));
+        $notes->record(self::CHANNEL, $workflow, self::encode(['route' => $signature, ...$step]));
     }
 
     /**
@@ -90,7 +92,11 @@ final class DeclaredSteps
         $steps = [];
 
         foreach ($values as $value) {
-            $decoded = json_decode($value, true);
+            try {
+                $decoded = JsonValue::decode($value);
+            } catch (JsonException) {
+                continue;
+            }
 
             if (is_array($decoded)) {
                 /** @var array<string, mixed> $decoded */
