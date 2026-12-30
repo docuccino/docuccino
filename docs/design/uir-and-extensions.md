@@ -2276,7 +2276,9 @@ OpenAPI Overlay 1.0) < programmatic config(50)`. Field-level PatchGuard:
   shape keywords go unless restated, a refinement goes once the declared type no longer admits it
   (`minLength` under a declared object; a `format` or an `enum` survives a restated type), annotations
   never go, and a keyword it does not know is never retracted. Each retraction is an ordinary guarded
-  `Remove`, so it is bounded by precedence like every other write.
+  `Remove`, so it is bounded by precedence like every other write. The rule holds whichever shape is written
+  first: attributes are read nearest first, so a controller's declaration meets its action's already standing,
+  and keeps only what that type admits (`SchemaDraft::under()`).
 - `null` in an attribute = "not specified" (no write); explicit removal is a sentinel
   (`Remove::field()`, `#[Hidden]`, `#[IgnoreParam]`, `#[IgnoreResponse]`).
 - **A subtraction has no layer, only a position.** The guard settles which of two WRITES to a field
