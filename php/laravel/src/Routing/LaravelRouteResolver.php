@@ -22,6 +22,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use Throwable;
+use WeakMap;
 
 /**
  * The built-in {@see RouteResolver}: turns the Laravel router into {@see RouteDescriptor}s (design
@@ -43,6 +44,13 @@ final class LaravelRouteResolver implements RouteResolver
     private readonly MiddlewareRegistrations $registrations;
 
     private ?bool $bareCoversArguments = null;
+
+    /**
+     * The routes a build has asked for their middleware, whichever document it was for.
+     *
+     * @var WeakMap<Route, true>|null
+     */
+    private static ?WeakMap $asked = null;
 
     public function __construct(
         private readonly Router $router,
@@ -226,14 +234,20 @@ final class LaravelRouteResolver implements RouteResolver
      */
     private function gathered(Route $route): array
     {
+        self::$asked ??= new WeakMap;
+
         // An empty answer may be what Laravel remembers of a throw the application caught before the build.
-        if ($route->computedMiddleware === []) {
+        // Asking again constructs the controller, so an answer a build was given is believed.
+        if ($route->computedMiddleware === [] && ! isset(self::$asked[$route])) {
             $route->flushController();
         }
 
         try {
+            $middleware = $route->gatherMiddleware();
+            self::$asked[$route] = true;
+
             return [
-                self::strings($route->gatherMiddleware()),
+                self::strings($middleware),
                 // Newer Laravel releases ask the controller for this too.
                 self::strings($route->excludedMiddleware()),
                 $this->reflector->missingController($route),

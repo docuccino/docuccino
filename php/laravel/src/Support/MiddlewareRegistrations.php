@@ -6,6 +6,7 @@ namespace Docuccino\Laravel\Support;
 
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Diagnostics\Severity;
+use Illuminate\Container\Container as ConcreteContainer;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Routing\Router;
@@ -103,6 +104,13 @@ final class MiddlewareRegistrations
             $this->app->make(Kernel::class);
         } catch (Throwable $failure) {
             $this->failure = self::unreadable($failure->getMessage());
+
+            // A kernel whose resolving callback threw is kept all the same, and the next document would take
+            // it for one that had written its registrations. It is this build's own: one the application
+            // resolved never gets here.
+            if ($this->app instanceof ConcreteContainer) {
+                $this->app->forgetInstance(Kernel::class);
+            }
         }
     }
 

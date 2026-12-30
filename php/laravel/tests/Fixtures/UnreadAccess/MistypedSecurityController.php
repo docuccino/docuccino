@@ -6,6 +6,7 @@ namespace Docuccino\Laravel\Tests\Fixtures\UnreadAccess;
 
 use Docuccino\Attributes\Abilities;
 use Docuccino\Attributes\OptionallyAuthenticated;
+use Docuccino\Attributes\Response;
 use Docuccino\Attributes\Security;
 use Docuccino\Attributes\Unauthenticated;
 
@@ -16,6 +17,13 @@ final class MistypedSecurityController
 
     #[Security('bearer', scopes: 'reports.read')]
     public function security(): array
+    {
+        return [];
+    }
+
+    #[Security('bearer', scopes: 'reports.read')]
+    #[Response(401, description: 'Wrong one-time code')]
+    public function wrongCode(): array
     {
         return [];
     }

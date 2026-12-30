@@ -99,6 +99,25 @@ it('asks a route again where the application already swallowed its controller\'s
         ->and(array_column(diagnosticsCoded($result->diagnostics, 'route.build-failed'), 'routeSignature'))->toBe(['GET /api/broken', 'GET /api/zz-still-broken']);
 });
 
+it('asks a route that has no middleware for it once, however many documents there are', function (): void {
+    bindStubEngine();
+    $asked = 0;
+    app()->bind(RouteFilter::class, static function () use (&$asked): RouteFilter {
+        $asked++;
+
+        return new AuthenticatedRoutes;
+    });
+    foreach (['one', 'two', 'three'] as $route) {
+        app('router')->get('api/zz-'.$route, [UnboundController::class, 'index']);
+    }
+
+    foreach ([1, 2, 3] as $_) {
+        generateDocument();
+    }
+
+    expect($asked)->toBe(3);
+});
+
 it('names the extension that threw, the place, and never an argument', function (): void {
     bindStubEngine();
     Docuccino::extend(new ThrowingExtension);

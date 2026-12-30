@@ -16,7 +16,8 @@ use RuntimeException;
 
 /**
  * An operation that would say anybody may call it only because the build could not read who may. A requirement
- * that was read, a documented 401, a gate's 403 and the author's word each keep the operation.
+ * that was read, the 401 of an authenticator, a gate's 403 and the author's word each keep the operation. Any other
+ * 401 is the action's own and says nothing of who may call it.
  *
  * @internal
  */
@@ -32,7 +33,7 @@ final class UnreadAccess extends RuntimeException
      *
      * @throws self
      */
-    public static function check(OperationDraft $operation, RouteContext $context, array $middleware): void
+    public static function check(OperationDraft $operation, RouteContext $context, RouteAuthentication $authentication, array $middleware): void
     {
         $attributes = $context->attributes;
         // Only the Sanctum integration publishes abilities, so without it none is missing.
@@ -47,7 +48,7 @@ final class UnreadAccess extends RuntimeException
             || $attributes->has(OptionallyAuthenticated::class)
             || $access['authorization'] !== []
             || ($access['security'] !== [] && ! in_array([], $access['security'], true))
-            || $operation->hasResponse('401')
+            || ($operation->hasResponse('401') && $authentication->refusal($context) !== null)
             || ($operation->hasResponse('403') && array_filter($context->route->middleware, CanGate::matches(...)) !== [])) {
             return;
         }
