@@ -87,7 +87,7 @@ final class ArmScopedRenderer
         };
     }
 
-    /** The class `abort(404)` throws, which it declares only as an `HttpException`. */
+    /** The class `abort(404)` throws, below the classes it could be taken for. */
     public function missing(Throwable $e): JsonResponse
     {
         return match ($e::class) {
@@ -96,13 +96,21 @@ final class ArmScopedRenderer
         };
     }
 
-    /** An arm for a class whose parent says whether a conflict can be one. */
-    public function namedElsewhere(Throwable $e): JsonResponse
+    public function missingTested(Throwable $e): JsonResponse
     {
-        return match ($e::class) {
-            PortalRejectedException::class => response()->json(['portal' => true], 502),
+        return match (true) {
+            $e instanceof NotFoundHttpException => response()->json(['missing' => true], 404),
             default => response()->json(['status' => 500], 500),
         };
+    }
+
+    public function missingFirst(Throwable $e): JsonResponse
+    {
+        if ($e instanceof NotFoundHttpException) {
+            return response()->json(['missing' => true], 404);
+        }
+
+        return response()->json(['status' => 500], 500);
     }
 
     /** The default first, as in the three below. */

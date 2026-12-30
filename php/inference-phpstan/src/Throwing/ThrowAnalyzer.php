@@ -587,7 +587,8 @@ final class ThrowAnalyzer
             return [];
         }
 
-        if ($this->isCaught($thrower->exceptionFqcn, $caught)) {
+        $thrown = $thrower->thrownAt($status);
+        if ($this->isCaught($thrown, $caught)) {
             return [];
         }
 
@@ -606,7 +607,7 @@ final class ThrowAnalyzer
         $corroborated = $explicit && in_array($thrower->exceptionFqcn, $type->getObjectClassNames(), true);
 
         return [new ThrownException(
-            $thrower->exceptionFqcn,
+            $thrown,
             $read,
             [...$priorChain, $frame],
             $corroborated ? ThrowConfidence::Certain : ThrowConfidence::Likely,

@@ -897,9 +897,8 @@ final class PhpStanTypeEngine implements TypeEngine
      * against (a `default` arm, or a non-`instanceof` condition, is broad), type = the refined arm body. Arm
      * order is preserved via source position.
      *
-     * A `match` on the subject's own class compares it whole, so an arm naming only classes the exception
-     * cannot be is never reached. It may be a subclass of the one asked about: `abort(404)` is recorded as the
-     * `HttpException` it declares, and sent as the `NotFoundHttpException` it throws. An arm naming one stays.
+     * A `match` on the subject's own class compares it whole, so an arm naming only other classes, parents and
+     * subclasses among them, is never reached.
      *
      * @param  Probes  $probes
      * @return list<NarrowedSite>
@@ -914,12 +913,9 @@ final class PhpStanTypeEngine implements TypeEngine
             $rebound = self::rebound($arm->body, $subject, $body);
             if ($onClass && ! $rebound && $arm->conds !== null) {
                 $named = array_map(static fn (Node\Expr $cond): array => $scope->getType($cond)->getConstantScalarValues(), $arm->conds);
-                foreach (array_filter(array_merge(...$named), is_string(...)) as $class) {
-                    array_map($this->refiner()->touchProject(...), DeclarationFiles::of($class));
-                }
                 if (in_array([$narrowTo], $named, true)) {
                     $guard = [[$narrowTo]];
-                } elseif (! in_array([], $named, true) && array_filter(array_merge(...$named), static fn (mixed $class): bool => $class === $narrowTo || is_string($class) && is_subclass_of($class, $narrowTo)) === []) {
+                } elseif (! in_array([], $named, true) && ! in_array($narrowTo, array_merge(...$named), true)) {
                     continue;
                 }
             }
