@@ -571,6 +571,11 @@ in the file being walked, and an array return is no type the trace follows:
   `app/Enums/ParcelState.php` — values written as a class constant
   in another file: behind a second constant, behind one a trait writes, inherited, from an interface, as a case's value, held in a local, in a body and in a traced
   query. Each controller names one constant, so its dependency list says where that one was written.
+- `app/Models/*Parcel.php` + `app/Models/{WritesReference,AddsTranslations}.php` — models that write their own
+  serialised form: `toArray()` on the class, a parent or a trait, `attributesToArray()` beside an eager load,
+  and `jsonSerialize()` declared `mixed` and `array`; and ones that build on the framework's or a parent's,
+  adding keys to it, or editing it in the ways a translation package and a document database do. The Laravel adapter's
+  `WrittenModelBodyTest` also sends each of them.
 - `app/Models/Product.php` — an idiomatic Eloquent model declaring NO public column properties
   (magic attributes) and documenting its columns the ide-helper way, via class-level
   `@property`/`@property-read` docblock tags (`id: int`, `sku: string`, `description: ?string`,

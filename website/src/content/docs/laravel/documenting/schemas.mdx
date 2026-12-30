@@ -128,6 +128,38 @@ eager-loaded relation is a published key like any other, so a model carrying one
 and isn't reported.
 </Aside>
 
+### A model with its own `toArray()`
+
+A model that overrides `toArray()` is documented by what the method returns, as a resource is, whether the
+method is on the model, a parent class or a trait:
+
+```php
+public function toArray(): array
+{
+    return ['id' => $this->uuid, 'name' => $this->label];
+}
+```
+
+Here `id` is a string, and the model's other columns aren't documented, because they aren't sent. An
+`attributesToArray()` override is read the same way, with the model's eager-loaded relations beside it. A
+method that can't be read is documented as a plain object.
+
+A method that builds on the framework's own form keeps the model's columns. Where it is one `return` adding
+keys, as `[...parent::toArray(), 'tag' => $this->tag]` or `array_merge(parent::toArray(), ['tag' => $this->tag])`,
+each added key is documented too, required and of any type. Where the parent class writes a body of its own,
+the model is a plain object.
+
+<Aside type="caution">
+Anything else done to the framework's form isn't followed, and isn't reported: a key set or removed in a
+local (`$data = parent::toArray(); unset($data['notes']);`), or `parent::toArray()` returned on only some
+paths. The model is documented by its columns, as if it had no override.
+</Aside>
+
+A model overriding `jsonSerialize(): array` with a body of its own is a plain object, because a paginator
+sends that model's `toArray()` instead. For the same reason a key it adds to `parent::jsonSerialize()` isn't
+documented. A `jsonSerialize()` declared to return anything else, or a
+`toJson()`, may send any JSON, so its schema is left open.
+
 ### Casts
 
 A cast pins its column's shape. Native casts:
