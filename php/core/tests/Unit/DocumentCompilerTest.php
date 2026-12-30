@@ -72,6 +72,12 @@ it('publishes everything it was sent', function () use ($sent, $settings, $compi
         ->and($document['webhooks']['ticket.closed']['post']['requestBody']['content']['application/json']['schema'])->toBe($schema('Ticket'))
         ->and(array_keys($document['components']['schemas']))->toBe(['NewTicket', 'Problem', 'Status', 'Ticket', 'TicketPage'])
         ->and($document['components']['schemas']['TicketPage']['properties']['data'])->toBe(['type' => 'array', 'items' => $schema('Ticket')])
+        ->and($document['components']['schemas']['NewTicket']['properties'])->toEqual([
+            'subject' => ['type' => 'string', 'minLength' => 5, 'description' => 'Says what is wrong, and not only that something is.', 'example' => 'The invoice for May is missing'],
+            'reference' => ['type' => ['string', 'null'], 'maxLength' => 40],
+            'urgent' => ['type' => 'boolean', 'default' => false],
+            'tags' => ['type' => 'array', 'items' => ['type' => 'string']],
+        ])
         ->and($document['components']['schemas']['Status']['enum'])->toBe(['open', 'closed'])
         ->and($document['components']['securitySchemes'])->toBe(['bearerAuth' => ['scheme' => 'bearer', 'type' => 'http']]);
 });

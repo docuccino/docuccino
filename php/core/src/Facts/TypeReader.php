@@ -320,7 +320,7 @@ final class TypeReader
     }
 
     /** @param  array<array-key, mixed>  $value */
-    private static function nestsPast(array $value, int $levels): bool
+    public static function nestsPast(array $value, int $levels): bool
     {
         if ($levels === 0) {
             return true;

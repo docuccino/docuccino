@@ -109,7 +109,7 @@ and the three examples say the same.
 ### Literal types
 
 A type may arrive as a finished JSON Schema in `schema`. PHP sends one only where its `fields`, its `cases` or a
-`type` would not publish the same, such as a field with a limit or an example, and a test counts what is left. The
+`type` would not publish the same, or where a field has a limit or an example, and a test counts what is left. The
 `cases` of an enum are all there are. Their names are published as `representation.enums.naming` spells them, and
 those in a literal as they were sent. Any type may leave out `identity`, because some shapes stand for no type of the
 application.
@@ -118,8 +118,26 @@ A `parameter` or a `body` fact may do the same, with a `schema` in place of its 
 `type` would publish the same schema, such as an object with properties. A test counts these too. A `$ref` in one, like
 a `ref`, names a key of `types`.
 
-The core reads only some of what a field may say: its `name`, `type`, `presence` and `description`. A type with a field
-that says more, such as `nullable` or `constraints`, is reported and left out until it does.
+### Fields
+
+A field says beside its type what a parameter says beside its own, and publishes the same keywords for it:
+`constraints`, a `default`, `examples` (the first is published) and a `description`. It may also be `nullable`,
+`deprecated` or `blankAsNull`. So a request type with rules needs no literal `schema`.
+
+- **What cannot be read never makes a field take less.** Without a constraint, a default or an example the field only
+  says less, so it stands without that part, with a report. A `nullable` that is no yes or no, or a member the core does
+  not know, may mean the field takes more, so the type is left out.
+- **`nullable` comes after the constraints**, so null is taken whatever they list.
+- **`blankAsNull` says that the server reads an empty string as null.** The type stays as it is, and the document
+  carries it as the fact `blankAsNull` for the tools that check what a client sent. Only a field that takes null has it:
+  anywhere else the blank becomes a null that is refused.
+- **A `default` has to be a value the field takes**, limits and all, because nothing holds it to them later. What a type
+  it names takes is not looked up, so there any value but null stands.
+- **A field that names another type says `nullable` itself** if it takes null, though that type may too. Without it a
+  `default` of null or `blankAsNull` is reported and left out.
+
+Rules with no constraint of their own still need a literal `schema`: that the items of a list differ, how many keys an
+object has, and a limit on the values of a map.
 
 ### Limits
 
