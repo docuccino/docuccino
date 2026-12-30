@@ -34,6 +34,7 @@ function check_parts(string $root): array
         ['composer', 'analyse'],
         ['composer', 'lint'],
         ['composer', 'sync-schema:check'],
+        ['composer', 'sync-attributes:check'],
         ['composer', 'validate', '--no-check-publish'],
     ];
     foreach (glob($root.'/php/*/composer.json') ?: [] as $package) {

@@ -2,27 +2,28 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes;
 
 use Attribute;
 
 /**
- * Documents a response header on a given status. Repeatable; usable on controllers, actions and
- * closure routes.
+ * Document a response header on a status.
  *
- * `name` and `status` say WHICH header this is; `type`, `description` and `required` say what it looks
- * like, and each of them is silent when it is not written. What the declaration states is contributed
- * and what it says nothing about is left to whatever documented the header already — a declaration is
- * routinely written to add one member to a header an integration recovered in full.
- *
- * `required` says the server sends the header on EVERY response at that status, which is what lets a
- * consumer type it non-optional and what a contract check holds the response to. `null` — the default —
- * says nothing, so a declaration written to add prose never de-requires a header the server always
- * sends; a written `true` or `false` is this layer's own statement about it.
+ * `name` and `status` say which header this is. The other options say what it looks like, and one that is not
+ * written leaves what is already known of the header as it is.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION | Attribute::IS_REPEATABLE)]
 final readonly class ResponseHeader
 {
+    /**
+     * @param  string  $name  The header's name
+     * @param  string|null  $type  The type of its value
+     * @param  string|null  $description  What it holds, for the consumer
+     * @param  int  $status  The status it is sent with
+     * @param  bool|null  $required  Whether every response at that status has it; null says nothing
+     */
     public function __construct(
         public string $name,
         public ?string $type = null,

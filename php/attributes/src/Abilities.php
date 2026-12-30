@@ -2,15 +2,17 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes;
 
 use Attribute;
 
 /**
- * Declares the Sanctum token abilities an operation requires (all of them), for when the check lives
- * in the action body — `$request->user()->tokenCan('publish')` — rather than in `abilities:`
- * middleware. `sanctumToken` is an HTTP bearer scheme, so OAS can't carry abilities as scopes; the
- * Sanctum integration surfaces them as an `x-abilities` member plus a description line instead.
+ * Declare required token abilities.
+ *
+ * All of them are needed. For a check in the operation's own code and not in middleware. A bearer token has no
+ * scopes in OpenAPI, so they are published as `x-abilities` and a line of the description.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION)]
 final readonly class Abilities
@@ -20,8 +22,12 @@ final readonly class Abilities
      */
     public array $abilities;
 
-    public function __construct(string ...$abilities)
-    {
+    /**
+     * @param  string  ...$abilities  The abilities the token must have
+     */
+    public function __construct(
+        string ...$abilities,
+    ) {
         $this->abilities = array_values($abilities);
     }
 }

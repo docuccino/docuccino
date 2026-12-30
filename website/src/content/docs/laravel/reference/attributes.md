@@ -49,9 +49,9 @@ All 45 attributes, grouped by what they do:
 | [`#[CookieParameter]`](#cookieparameter) | Add or patch a cookie parameter. |
 | [`#[BodyParameter]`](#bodyparameter) | Add or patch one property of the request body. |
 | [`#[RuleSchema]`](#ruleschema) | Document what a custom validation rule accepts. |
-| [`#[Hidden]`](#hidden) | Remove properties from the output schema. |
-| [`#[HiddenFromRequest]`](#hiddenfromrequest) | Remove a Data-class property from the request body only. |
-| [`#[ExcludeFromDocs]`](#excludefromdocs) | Drop a route (or controller) from the docs. |
+| [`#[Hidden]`](#hidden) | Remove properties from a type's schema, or from a Data class's output only. |
+| [`#[HiddenFromRequest]`](#hiddenfromrequest) | Remove a property of a Data class from the request body only. |
+| [`#[ExcludeFromDocs]`](#excludefromdocs) | Drop an operation from the docs. |
 | [`#[Internal]`](#internal) | Flag an operation `x-internal: true`. |
 | [`#[InDocs]`](#indocs) | Restrict a route to named output documents. |
 | [`#[IgnoreParam]`](#ignoreparam) | Drop an inferred parameter by name. |
@@ -64,10 +64,10 @@ All 45 attributes, grouped by what they do:
 | [`#[Unauthenticated]`](#unauthenticated) | Clear the inferred security requirement. |
 | [`#[Security]`](#security) | Declare a security requirement (repeatable OR-list). |
 | [`#[OptionallyAuthenticated]`](#optionallyauthenticated) | Allow anonymous **or** authenticated access. |
-| [`#[Abilities]`](#abilities) | Declare required Sanctum token abilities. |
-| [`#[SchemaId]`](#schemaid) | Pin a class's stable diff identity. |
-| [`#[SchemaName]`](#schemaname) | Set a class's component display name. |
-| [`#[ErrorComponent]`](#errorcomponent) | Name the shared component an error publishes under, on the exception or on the method that renders it. |
+| [`#[Abilities]`](#abilities) | Declare required token abilities. |
+| [`#[SchemaId]`](#schemaid) | Pin a type's stable diff identity. |
+| [`#[SchemaName]`](#schemaname) | Set a type's component display name. |
+| [`#[ErrorComponent]`](#errorcomponent) | Name the shared component an error publishes under, on the error itself or on the function that renders it. |
 | [`#[Example]`](#example) | Pin example payloads — one, or several named ones — on a response, the request body or a parameter. |
 | [`#[CaseDescription]`](#casedescription) | Describe an enum case (`x-enumDescriptions`). |
 | [`#[Mock]`](#mock) | Hint how a mock server should fake a property. |
@@ -576,7 +576,7 @@ Targets `CLASS | PROPERTY`.
 public function __construct(string ...$properties) // stored as list<string> $properties
 ```
 
-Removes properties from an output schema. On a class it drops the properties you name — the form
+Removes properties from a class's schema. On a class it drops the properties you name — the form
 Eloquent models use, where the properties are reflected rather than declared one by one. On a property
 it drops that property. Both forms work on any class Docuccino hoists, plain PHP DTOs included. If they
 between them hide every property, the class isn't published at all.
@@ -599,9 +599,10 @@ miss. It is not raised for an Eloquent **model**: a model's documented columns a
 often a column nobody documented than a name anybody typed wrong — and deleting the deny-list entry
 would be the one action that leaks the column the day somebody adds the tag.
 
-`#[Hidden]` affects the **output** schema only. A property that is hidden from responses but still
-accepted in the request is intentional (and the data-leakage lint surfaces it) — to drop a property
-from the documented **request** body, use `#[HiddenFromRequest]` below.
+On a **Data class**, `#[Hidden]` affects the output schema only. A property that is hidden from
+responses but still accepted in the request is intentional (and the data-leakage lint surfaces it) — to
+drop it from the documented **request** body too, use `#[HiddenFromRequest]` below. On any other class
+the property leaves the request body as well, where a `#[BodyParameter]` names the class as its type.
 
 **`#[Hidden]` is document-wide.** A class is one component, so a hidden property is hidden in every
 response that references it — there's no per-status or per-operation form of the attribute, and no
@@ -621,7 +622,7 @@ Targets `PROPERTY`. Marker (no constructor).
 
 Excludes a Data-class property from the documented request body without touching the response
 schema — the request-side counterpart to `#[Hidden]`, for a server-populated value clients never
-send.
+send. On a class that isn't a Data class it has no effect.
 
 ```php
 #[HiddenFromRequest]

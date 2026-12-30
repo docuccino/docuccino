@@ -2,26 +2,34 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes;
 
 use Attribute;
 
 /**
- * Documents a query parameter (patching or adding one). Repeatable; usable on controllers,
- * actions and closure routes.
+ * Add or patch a query parameter.
  *
- * `$required` is three-valued on purpose, here and on the sibling parameter attributes: `null` — the
- * default — says nothing, so a declaration written to document a TYPE never de-requires a parameter an
- * integration proved the server insists on, while a written `true` or `false` is a statement this
- * declaration's own layer makes about it.
+ * `name` may be left out only on a filter class, whose parameter is named where the filter is registered.
+ * On an operation a declaration without one is reported and not applied.
  *
- * `$name` may be left off only where the position supplies one — a Spatie Query Builder custom filter
- * class, whose parameter is named by its `AllowedFilter` registration. On an action it names nothing,
- * and is reported rather than applied.
+ * On a filter class only the first declaration is read. Its `name`, its `required` and a `default` that is not a
+ * string, a number or a boolean are ignored without a report, and what the registration says of the description
+ * or the default wins.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION | Attribute::IS_REPEATABLE)]
 final readonly class QueryParameter
 {
+    /**
+     * @param  string|null  $name  The parameter's name, as the request spells it; required on an operation
+     * @param  string|null  $type  The type of its value
+     * @param  string|null  $description  What it does, for the consumer
+     * @param  string|null  $format  The JSON Schema format, such as `date-time`
+     * @param  bool|null  $required  Whether the server insists on it; null says nothing
+     * @param  mixed  $default  What the server uses where it is not sent
+     * @param  mixed  $example  An example value
+     */
     public function __construct(
         public ?string $name = null,
         public ?string $type = null,

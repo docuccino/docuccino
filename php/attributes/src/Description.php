@@ -2,25 +2,26 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes;
 
 use Attribute;
 
 /**
- * Sets the `description` an API consumer reads, either inline or from a markdown file under the
- * application root.
+ * Set the `description`, inline or from a Markdown file.
  *
- * Exactly one of `text` and `file`: a declaration carrying both, or neither, says nothing certain and
- * is diagnosed rather than guessed at.
- *
- * `request` picks WHICH description an action-level declaration writes: the operation's by default,
- * the request body's when it is set. The two are different facts — how this endpoint behaves, and how
- * this endpoint wants the body filled in — so an action may carry one of each, which is why this is
- * repeatable. On a class or a property there is only ever one description, and `request` says nothing.
+ * It takes exactly one of `text` and `file`; both, or neither, is reported and says nothing. An operation may
+ * have one that describes it and one with `request`, which describes how to fill in its body.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION | Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
 final readonly class Description
 {
+    /**
+     * @param  string|null  $text  The description itself
+     * @param  string|null  $file  A Markdown file under the application root; only on an operation
+     * @param  bool  $request  Describe the request body and not the operation; only on an operation
+     */
     public function __construct(
         public ?string $text = null,
         public ?string $file = null,

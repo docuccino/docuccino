@@ -2,20 +2,23 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes;
 
 use Attribute;
 
 /**
- * Sets the one-line `summary` an API consumer reads, so the docblock above the code is free to talk
- * to whoever maintains it instead.
+ * Set the one-line `summary` an API consumer reads.
  *
- * There is deliberately no `file:` form — a summary is one line, and a file for one line is ceremony.
- * Long prose is what `#[Description]` is for, and that one does read a file.
+ * The comment above the code is then free to talk to whoever maintains it.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION)]
 final readonly class Summary
 {
+    /**
+     * @param  string  $text  The summary
+     */
     public function __construct(
         public string $text,
     ) {}

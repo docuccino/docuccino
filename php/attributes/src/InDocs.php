@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes;
 
 use Attribute;
 
 /**
- * Pins a route to one or more named documents; usable on controllers, actions and closure routes.
+ * Restrict a route to named output documents.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION)]
 final readonly class InDocs
@@ -17,8 +19,12 @@ final readonly class InDocs
      */
     public array $documents;
 
-    public function __construct(string ...$documents)
-    {
+    /**
+     * @param  string  ...$documents  The keys of the documents it belongs to
+     */
+    public function __construct(
+        string ...$documents,
+    ) {
         $this->documents = array_values($documents);
     }
 }

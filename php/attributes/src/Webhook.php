@@ -2,26 +2,26 @@
 
 declare(strict_types=1);
 
+// Generated from attributes/catalogue.yaml by `composer sync-attributes`.
+
 namespace Docuccino\Attributes;
 
 use Attribute;
 
 /**
- * Publishes the class it is on as a webhook: an operation the API promises to CALL, keyed by
- * `$name` under the document's `webhooks`. The annotated class IS the payload unless `$payload`
- * names another type, so an event or a payload DTO documents itself.
+ * Publish a class as a webhook your API delivers.
  *
- * `#[Group]`, `#[Response]`, `#[DeprecatedOperation]`, `#[InDocs]` and `#[ExcludeFromDocs]` read on a
- * webhook class exactly as they do on a controller.
+ * The type it is on is the payload, unless `payload` names another. `Group`, `Response`, `DeprecatedOperation`,
+ * `Internal`, `InDocs` and `ExcludeFromDocs` can stand beside it.
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 final readonly class Webhook
 {
     /**
-     * @param  string  $name  the key the webhook is published under
-     * @param  string  $method  the HTTP method the receiving endpoint must implement
-     * @param  string|null  $payload  a type string for the delivered body; the annotated class when null
-     * @param  string  $mediaType  the media type the body is delivered as
+     * @param  string  $name  The key it is published under
+     * @param  string  $method  The HTTP method the receiving endpoint implements
+     * @param  string|null  $payload  The type of the body, or null for the type it is on
+     * @param  string  $mediaType  The media type the body is delivered as
      */
     public function __construct(
         public string $name,
