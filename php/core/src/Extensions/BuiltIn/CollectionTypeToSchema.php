@@ -7,13 +7,14 @@ namespace Docuccino\Core\Extensions\BuiltIn;
 use Docuccino\Core\Extensions\Contracts\SchemaContext;
 use Docuccino\Core\Extensions\Contracts\TypeToSchema;
 use Docuccino\Core\Extensions\Schema\SchemaResult;
+use Docuccino\Core\Inference\DType\ArrayKey;
 use Docuccino\Core\Inference\DType\DType;
 use Docuccino\Core\Inference\DType\ListT;
 use Docuccino\Core\Inference\DType\MapT;
 
 /**
  * A non-constant `list<V>` → array schema; a non-constant `array<K, V>` → object schema with
- * `additionalProperties`.
+ * `additionalProperties`, or either where nothing says its keys ({@see ArrayKey}).
  */
 final class CollectionTypeToSchema implements TypeToSchema
 {
@@ -32,10 +33,11 @@ final class CollectionTypeToSchema implements TypeToSchema
         }
 
         if ($type instanceof MapT) {
-            return new SchemaResult([
-                'type' => 'object',
-                'additionalProperties' => $context->convert($type->value),
-            ]);
+            $value = $context->convert($type->value);
+
+            return new SchemaResult(ArrayKey::mayBeInt($type->key)
+                ? ['type' => ['array', 'object'], 'items' => $value, 'additionalProperties' => $value]
+                : ['type' => 'object', 'additionalProperties' => $value]);
         }
 
         return null;

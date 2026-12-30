@@ -529,6 +529,8 @@ in the file being walked, and an array return is no type the trace follows:
   that constructor; two classes below the framework, a fixed JSON body, a private constructor's factory, a
   `Responsable` rendering through the factory, and a plain and a JSON response each setting its status on
   one branch only.
+- `app/Http/Controllers/UntypedArrayController.php` — bodies made of `$request->all()`, whose type names neither
+  its keys nor its values, in every place a body holds one, beside arrays whose type does.
 - `app/Http/Controllers/PlainResponseBodyController.php` and `app/Http/Responses/LockedNoticeResponse.php` —
   plain responses handed a string, nothing or an array: constructed, through the `response()` helper, the
   factory, the `Response` facade, Symfony's own response and a subclass handing its parent the content,

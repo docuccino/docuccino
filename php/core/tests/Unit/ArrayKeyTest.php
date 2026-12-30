@@ -58,3 +58,15 @@ it('turns the key answer into the array DType, keeping the value either way', fu
     'string key' => [ScalarT::string(), MapT::class],
     'unreasonable key' => [new UnknownT('mixed'), MapT::class],
 ]);
+
+it('keeps the keys of an array of mixed open where they may be ints or strings', function (DType $key, DType $value, string $expected): void {
+    // `json_encode` decides on the keys, and `array` names neither them nor the values: `$request->all()` is
+    // `{"name":"Ada"}` for one request and `["Ada"]` for the next.
+    expect(ArrayKey::arrayOf($key, $value))->toBeInstanceOf($expected);
+})->with([
+    'array, mixed[], array<array-key, mixed>' => [UnionT::of([ScalarT::int(), ScalarT::string()]), new UnknownT('mixed'), MapT::class],
+    'array<int, mixed>' => [ScalarT::int(), new UnknownT('mixed'), ListT::class],
+    'string[]' => [UnionT::of([ScalarT::int(), ScalarT::string()]), ScalarT::string(), ListT::class],
+    // The value had a type, which this build could not read; its author still wrote `V[]`.
+    'V[] of an unread V' => [UnionT::of([ScalarT::int(), ScalarT::string()]), new UnknownT('translation depth budget exhausted'), ListT::class],
+]);

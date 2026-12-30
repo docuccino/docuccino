@@ -97,6 +97,10 @@ it('documents every recovered container shape', function (string $property, DTyp
         'type' => 'object',
         'additionalProperties' => ['type' => 'string'],
     ]],
+    // Nothing says its keys, and laravel-data's `array` rule takes a list or an object alike.
+    'array<mixed>' => ['settings', (new TypeStringParser)->parse('array<mixed>'), [
+        'type' => ['array', 'object'],
+    ]],
     'list<string>' => ['tags', new ListT(ScalarT::string()), [
         'type' => 'array',
         'items' => ['type' => 'string'],
@@ -480,6 +484,7 @@ it('carries the array rule laravel-data adds to every array-typed property, besi
     'list<string>' => [new ListT(ScalarT::string()), true, ['required', 'array', 'list']],
     'array<string, string>' => [new MapT(ScalarT::string(), ScalarT::string()), true, ['required', 'array', 'additional_properties']],
     'array<string, string>, no converter' => [new MapT(ScalarT::string(), ScalarT::string()), false, ['required', 'array', 'object']],
+    'array<mixed>' => [(new TypeStringParser)->parse('array<mixed>'), true, ['required', 'array']],
     'array{width: int}' => [new ArrayShapeT([new ArrayShapeField('width', ScalarT::int())]), true, ['required', 'array']],
     'array{int, string}' => [new ArrayShapeT([new ArrayShapeField(0, ScalarT::int()), new ArrayShapeField(1, ScalarT::string())], true), true, ['required', 'array', 'list']],
     'list<string>|null' => [UnionT::of([new ListT(ScalarT::string()), new NullT]), true, ['nullable', 'array', 'list']],

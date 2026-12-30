@@ -11,6 +11,7 @@ use Docuccino\Core\Extensions\Validation\RuleSet;
 use Docuccino\Core\Extensions\Validation\ValidationRule;
 use Docuccino\Core\Inference\ClassMetadata;
 use Docuccino\Core\Inference\ClassRef;
+use Docuccino\Core\Inference\DType\ArrayKey;
 use Docuccino\Core\Inference\DType\ArrayShapeField;
 use Docuccino\Core\Inference\DType\ArrayShapeT;
 use Docuccino\Core\Inference\DType\ClassT;
@@ -549,7 +550,7 @@ final class DataValidationRules
      */
     private function mapRules(DType $type, array $visiting): array
     {
-        if (! $type instanceof MapT || $this->schema === null) {
+        if (! $type instanceof MapT || ArrayKey::mayBeInt($type->key) || $this->schema === null) {
             return [];
         }
 
@@ -905,7 +906,8 @@ final class DataValidationRules
      * `array` alone would hand the rule chain an open question this recovery had already answered, and a
      * shape contributing no child path to answer it with (a positional tuple, a map whose values nothing
      * could describe) would be widened to "array or object" on the way out. Only a keyed array SHAPE says
-     * `array`, because the child paths it contributes settle it.
+     * `array`, because the child paths it contributes settle it, and an array nothing says the keys of, which
+     * that widening is true of.
      */
     private static function typeRule(DType $type): ?string
     {
@@ -928,7 +930,11 @@ final class DataValidationRules
             return $type->isList ? 'list' : 'array';
         }
 
-        return $type instanceof MapT ? 'object' : null;
+        if ($type instanceof MapT) {
+            return ArrayKey::mayBeInt($type->key) ? 'array' : 'object';
+        }
+
+        return null;
     }
 
     /** Whether a type is a PHP array, whatever shape it was recovered as. */
