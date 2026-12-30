@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 namespace Docuccino\Laravel\Facts;
 
+use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Extensions\Context\RouteContext;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Facts\Access;
+use Docuccino\Core\Facts\DiagnosticReader;
 use Docuccino\Core\Facts\Fact;
 use Docuccino\Core\Facts\FactReader;
 use Docuccino\Core\Facts\LiteralObjects;
 use Docuccino\Core\Facts\SecurityFact;
 use Docuccino\Core\Facts\TypedFact;
 use Docuccino\Core\Facts\TypeReferences;
+use Docuccino\Core\Facts\ValueReader;
+use Docuccino\Core\Provenance\MessagePaths;
 use Docuccino\Laravel\DocuccinoServiceProvider;
 use Docuccino\Laravel\Routing\OasPath;
 use LogicException;
@@ -30,8 +34,9 @@ final class FactsWriter
     /**
      * @param  list<array{RouteContext, OperationDraft, list<Fact>}>  $operations  each as built, with its facts
      * @param  array<string, array<string, mixed>>  $types  as {@see TypeFacts::of()} states them
+     * @param  list<array<string, mixed>>  $diagnostics  as {@see diagnostics()} states them
      */
-    public static function write(array $operations, array $types = []): string
+    public static function write(array $operations, array $types = [], array $diagnostics = []): string
     {
         // The names the document publishes, not the ones that turned on which route came first.
         $components = $operations === [] ? null : $operations[0][0]->components;
@@ -61,7 +66,26 @@ final class FactsWriter
             ...($responses === [] ? [] : ['responses' => $responses]),
             'types' => (object) $types,
             'operations' => array_map(static fn (array $operation): array => self::operation($operation[0], $operation[1], $operation[2], $published, $renames), $operations),
+            ...($diagnostics === [] ? [] : ['diagnostics' => $diagnostics]),
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+    }
+
+    /**
+     * What was reported of the application, each path in it relative to the project. One the core would refuse is
+     * reported to `$problems` and left out, and so is a source outside the project.
+     *
+     * @param  list<Diagnostic>  $reported
+     * @return list<array<string, mixed>>
+     */
+    public static function diagnostics(array $reported, MessagePaths $paths, ValueReader $problems = new ValueReader): array
+    {
+        $sent = array_map(static fn (Diagnostic $diagnostic): array => [
+            ...$diagnostic->toArray(),
+            'message' => $paths->relative($diagnostic->message),
+            ...($diagnostic->help === null ? [] : ['help' => $paths->relative($diagnostic->help)]),
+        ], $reported);
+
+        return array_map(static fn (Diagnostic $diagnostic): array => $diagnostic->toArray(), DiagnosticReader::read($sent, $problems));
     }
 
     /**

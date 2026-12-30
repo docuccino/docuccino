@@ -70,7 +70,7 @@ Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
 | `packs` | Packs the adapter found, inlined (§6) |
 | `types` | Every named type: fields, enum cases, another type such as a union, or a literal JSON Schema |
 | `operations` | One entry per method, path and host: who may call it, and a list of facts |
-| `diagnostics` | What the adapter has to report itself |
+| `diagnostics` | What the adapter has to report itself, such as a route it could not read. Each has a `severity`, a `code` and a `message`, and may have a `source`, the `routeSignature` it is about and `help` |
 
 Document settings stay in `docuccino.yaml`, which the core reads directly. A bundle holds one document's operations,
 because what is found of one depends on those settings.
@@ -123,6 +123,8 @@ out, no type is read past their number, and nothing at all past the size:
 | Segments of a `namespace` | 32 | 10 |
 | Characters of a whole `namespace` | 512 | 78 |
 | Characters of a key, `identity`, `name`, `view`, `component` or segment | 512 | 78 |
+| Diagnostics | 10,000 | |
+| Characters of a diagnostic's `message` or `help` | 65,536 | |
 
 A whole document nests at most 128 deep, and one that nested deeper could not be written.
 
@@ -174,7 +176,10 @@ A whole document nests at most 128 deep, and one that nested deeper could not be
   `representation.enums.naming` says how it is given one. An adapter sends `names` only where the application has
   them, such as the cases of an enum, and `descriptions` where it has those: one for each value, in their order. The
   list an author declares is published as they wrote it.
-- **Paths are relative to the project root.** The schema refuses a leading `/`.
+- **Paths are relative to the project root.** The schema refuses a leading `/`. In the words of a diagnostic only the
+  adapter can tell a path from a route, so it makes them relative before it sends them.
+- **An adapter reports what it found, and the core what it did.** What is wrong with `docuccino.yaml` or with the
+  finished document is the core's to say, and no bundle repeats it.
 - **Every fact has a producer and a layer**, so today's precedence rules carry over unchanged. Within a layer
   the higher `specificity` wins, and the first stated wins where that is equal too.
 - **An operation's facts are an ordered log.** Every one is applied, and what wins is decided field by field, so

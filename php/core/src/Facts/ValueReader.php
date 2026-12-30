@@ -106,7 +106,7 @@ final class ValueReader
     }
 
     /** Where a fact was found, or null where any of it cannot be published: a fact stands without one. */
-    private function source(mixed $value, string $at): ?Source
+    public function source(mixed $value, string $at): ?Source
     {
         $source = $this->object($value, $at);
         $file = $source === null ? null : $this->text($source, 'file', $at);

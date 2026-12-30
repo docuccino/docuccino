@@ -137,7 +137,7 @@ it('publishes the links its routes prove, warm as cold', function (): void {
     $warm = assertWarmEqualsCold($this->routes, $this->routes, $this->engine);
 
     assertGolden('response-links.uir.json', (new UirEmitter)->emit($warm->document));
-    BundledBuild::expectGolden('response-links.uir.json', fn (): GenerationResult => localityBuild($this->routes, $this->engine), ['route-binding.custom-binder']);
+    BundledBuild::expectGolden('response-links.uir.json', fn (): GenerationResult => localityBuild($this->routes, $this->engine));
 });
 
 it('links a create endpoint to every route that binds the model it gives back', function (): void {

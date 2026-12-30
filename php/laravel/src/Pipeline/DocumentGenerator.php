@@ -102,7 +102,7 @@ final class DocumentGenerator
      * @param  (Closure(UirDocument): void)|null  $meanwhile  what the caller does with the finished document
      *                                                        while it is checked against its schema: handed
      *                                                        it once, before that check has answered
-     * @param  (Closure(list<OperationFragment>, ComponentRegistry): list<OperationFragment>)|null  $assembling  answers with what to assemble, for a facts bundle. Being there is what has each fragment keep its facts
+     * @param  (Closure(list<OperationFragment>, ComponentRegistry, list<Diagnostic>): array{list<OperationFragment>, list<Diagnostic>})|null  $assembling  given what was found in the application and what was reported of it, answers with what to assemble and to report, for a facts bundle. Being there is what has each fragment keep its facts
      */
     public function generate(
         DocumentConfig $document,
@@ -128,8 +128,6 @@ final class DocumentGenerator
 
         // Discoverability: one info diagnostic per installed-but-disabled integration (design §4).
         $bag->addAll(IntegrationToggles::diagnostics($document));
-        // Config-shape info diagnostics (design §9) — surfaced instead of silently coerced.
-        $bag->addAll(ConfigDiagnostics::for($document));
 
         $unhashableMapper = TagMapperKeying::unhashableMapper($document);
         if ($this->cache->enabled() && $unhashableMapper !== null) {
@@ -154,7 +152,6 @@ final class DocumentGenerator
         // fragment cache key: fragments never read content, so a prose typo mustn't re-run PHPStan
         // across the whole route set. It reaches output via assembly and the document contentHash.
         [$content, $contentDiagnostics] = $this->contentCompiler->compile($document);
-        $bag->addAll($contentDiagnostics);
 
         // Document config, the tag mapper's own state, booted-app facts and the build environment the
         // engine runs in: the document-level inputs every route's fragment-cache key carries. The
@@ -238,8 +235,15 @@ final class DocumentGenerator
         }
 
         if ($assembling !== null) {
-            $fragments = $assembling($fragments, $components);
+            [$fragments, $reported] = $assembling($fragments, $components, $bag->all());
+            $bag = new DiagnosticCollector;
+            $bag->addAll($reported);
         }
+
+        // What the project's own files say, which is no part of what was found in the application: config-shape
+        // info diagnostics (design §9), surfaced instead of silently coerced, and the content tree's.
+        $bag->addAll(ConfigDiagnostics::for($document));
+        $bag->addAll($contentDiagnostics);
 
         $assembly = $this->assembler->assemble(
             $fragments,

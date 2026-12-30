@@ -56,7 +56,7 @@
       "additionalProperties": { "$ref": "#/$defs/typeDeclaration" }
     },
     "operations": { "type": "array", "items": { "$ref": "#/$defs/operation" } },
-    "diagnostics": { "type": "array", "items": { "type": "object", "required": ["severity", "code", "message"] } }
+    "diagnostics": { "description": "What the adapter reports itself. What docuccino.yaml says wrong is the core's to report.", "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/diagnostic" } }
   },
   "$defs": {
     "source": {
@@ -67,6 +67,20 @@
         "file": { "description": "Inside the project, whichever slash it is written with.", "type": "string", "pattern": "^(?![/\\\\]|[A-Za-z][A-Za-z0-9+.-]*:)(?!([^\\x00-\\x1f]*[/\\\\])?\\.\\.([/\\\\]|$))[^\\x00-\\x1f\\x7f-\\x9f]+$" },
         "line": { "type": "integer", "minimum": 0 },
         "symbol": { "description": "Never starts with an absolute path, as one naming a closure by its file could.", "type": "string", "pattern": "^(?![/\\\\]|[A-Za-z]:[/\\\\])[^\\x00-\\x1f\\x7f-\\x9f]+$" }
+      }
+    },
+    "words": { "description": "Every path in it is relative to the project.", "type": "string", "maxLength": 65536, "pattern": "\\S" },
+    "diagnostic": {
+      "type": "object",
+      "required": ["severity", "code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "severity": { "enum": ["error", "warning", "info", "hint"] },
+        "code": { "$ref": "#/$defs/spelling" },
+        "message": { "$ref": "#/$defs/words" },
+        "source": { "$ref": "#/$defs/source" },
+        "routeSignature": { "description": "The operation it is about, such as `GET /posts/{post}`, where it is about one.", "$ref": "#/$defs/spelling" },
+        "help": { "description": "What to do about it. Its line breaks are kept.", "$ref": "#/$defs/words" }
       }
     },
     "spelling": { "description": "Ends up in an id or a name, so no control characters.", "type": "string", "maxLength": 512, "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$" },

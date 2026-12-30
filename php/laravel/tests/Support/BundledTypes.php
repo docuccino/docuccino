@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Docuccino\Laravel\Tests\Support;
 
 use Closure;
+use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Document\Operation;
 use Docuccino\Core\Extensions\Context\RepresentationPolicy;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
@@ -12,11 +13,14 @@ use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Core\Facts\ValueReader;
 use Docuccino\Core\Pipeline\OperationFragment;
+use Docuccino\Core\Provenance\MessagePaths;
+use Docuccino\Laravel\Facts\FactsWriter;
 use Docuccino\Laravel\Facts\TypeFacts;
 
 /**
  * Stands between building the operations and assembling them, for {@see BundledBuild}: it puts the types of a
- * bundle in the place of every schema component the build registered, or with no bundle keeps the build's own.
+ * bundle in the place of every schema component the build registered, and its diagnostics in the place of what the
+ * build reported, or with no bundle keeps the build's own.
  */
 final class BundledTypes
 {
@@ -27,6 +31,9 @@ final class BundledTypes
     public const string FOUND = 'bundle:found';
 
     private ?ComponentRegistry $components = null;
+
+    /** @var list<Diagnostic> */
+    private array $reported = [];
 
     /** @param  string  $enumNaming  how the document spells the names of an enum */
     public function __construct(private readonly ?FactsBundle $bundle = null, private readonly string $enumNaming = RepresentationPolicy::DEFAULT_ENUM_NAMING) {}
@@ -66,14 +73,30 @@ final class BundledTypes
     }
 
     /**
-     * @param  list<OperationFragment>  $fragments
-     * @return list<OperationFragment>
+     * What the build reported of the application, before anything was assembled.
+     *
+     * @return list<array<string, mixed>>
      */
-    private function handle(array $fragments, ComponentRegistry $components): array
+    public function diagnostics(): array
+    {
+        $problems = new ValueReader;
+        $diagnostics = FactsWriter::diagnostics($this->reported, app(MessagePaths::class), $problems);
+        expect($problems->problems())->toBe([]);
+
+        return $diagnostics;
+    }
+
+    /**
+     * @param  list<OperationFragment>  $fragments
+     * @param  list<Diagnostic>  $reported
+     * @return array{list<OperationFragment>, list<Diagnostic>}
+     */
+    private function handle(array $fragments, ComponentRegistry $components, array $reported): array
     {
         $this->components = $components;
+        $this->reported = $reported;
         if ($this->bundle === null) {
-            return $fragments;
+            return [$fragments, $reported];
         }
 
         // What nothing published reaches is in no bundle, and would contest a name that is.
@@ -105,10 +128,10 @@ final class BundledTypes
         }
         $components->restore([...$filed, 'responses' => $responses]);
 
-        return array_map(
+        return [array_map(
             static fn (OperationFragment $fragment): OperationFragment => self::withoutFound($fragment)->withRenamedComponents($published, [])->withRenamedComponents($slots + $marked, $held),
             $fragments,
-        );
+        ), $this->bundle->diagnostics()];
     }
 
     private static function withoutFound(OperationFragment $fragment): OperationFragment

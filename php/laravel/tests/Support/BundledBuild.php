@@ -40,7 +40,7 @@ use Docuccino\Laravel\Pipeline\DocumentGenerator;
 use stdClass;
 
 /**
- * One document built twice: from the application, and from the facts and types of that build in one bundle. A
+ * One document built twice: from the application, and from what that build found, in one bundle. A
  * build is compared as its bytes and its diagnostics together, because a fact that survived and lost its
  * report has not survived.
  */
@@ -57,16 +57,16 @@ final class BundledBuild
         $collector = new FactsCollector;
         Docuccino::extend($collector);
         Docuccino::extend(new FactsCollectorEnd($collector));
-        [$types, $result] = self::types($build ?? static fn (): GenerationResult => generateDocument(key: $key), $key);
+        [, $result, $kept] = self::types($build ?? static fn (): GenerationResult => generateDocument(key: $key), $key);
 
-        return [$collector->bundle($types), self::outcome($result)];
+        return [$collector->bundle($kept), self::outcome($result)];
     }
 
     /**
      * The types of one build, which are the same out of the cache or a worker, where {@see FactsCollector} sees nothing.
      *
      * @param  Closure(): GenerationResult  $build
-     * @return array{array<string, array<string, mixed>>, GenerationResult}
+     * @return array{array<string, array<string, mixed>>, GenerationResult, BundledTypes}
      */
     public static function types(Closure $build, string $key = 'default'): array
     {
@@ -79,7 +79,7 @@ final class BundledBuild
             app()->forgetInstance(BundledTypes::class);
         }
 
-        return [$types->written(), $result];
+        return [$types->written(), $result, $types];
     }
 
     /**
@@ -88,13 +88,11 @@ final class BundledBuild
      * came from somewhere else.
      *
      * @param  Closure(): GenerationResult  $build
-     * @param  list<string>  $finders  as {@see withoutFinders()} takes them
      * @param  bool  $hasTypes  whether the document publishes any schema component
      */
-    public static function expectGolden(string $golden, Closure $build, array $finders = [], bool $hasTypes = true): void
+    public static function expectGolden(string $golden, Closure $build, bool $hasTypes = true): void
     {
         [$json, $direct] = self::collect(build: $build);
-        $direct = self::withoutFinders($direct, $finders);
         assertGolden($golden, $direct[0]);
         $emptied = json_decode($json);
 
@@ -192,26 +190,6 @@ final class BundledBuild
         app()->instance(AttributeOverridesExtension::class, new BundledOverridesExtension($bundle));
         // Its share is stated with every other response, so one that states nothing takes its place.
         app()->instance(RecordedExamplesExtension::class, new BundledOverridesExtension);
-    }
-
-    /**
-     * A build without the reports of the extensions a bundle takes the place of. What one could not read is not a
-     * fact, so no bundle carries it; every report named has to have been made.
-     *
-     * @param  array{string, list<array<string, mixed>>}  $direct
-     * @param  list<string>  $finders  each the code of their diagnostics, or how the message of one starts
-     * @return array{string, list<array<string, mixed>>}
-     */
-    public static function withoutFinders(array $direct, array $finders): array
-    {
-        [$document, $diagnostics] = $direct;
-        foreach ($finders as $finder) {
-            $others = array_filter($diagnostics, static fn (array $diagnostic): bool => $diagnostic['code'] !== $finder && ! str_starts_with($diagnostic['message'], $finder));
-            expect(count($others))->toBeLessThan(count($diagnostics));
-            $diagnostics = array_values($others);
-        }
-
-        return [$document, $diagnostics];
     }
 
     /** @return array{string, list<array<string, mixed>>} */

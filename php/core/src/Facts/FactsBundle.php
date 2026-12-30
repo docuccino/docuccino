@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Docuccino\Core\Facts;
 
 use Docuccino\Core\Contract\Pointer;
+use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Extensions\Context\RepresentationPolicy;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
@@ -51,6 +52,9 @@ final class FactsBundle
     /** @var array<array-key, array<string, mixed>> the shared responses, by the key a fact names each by */
     private array $responses = [];
 
+    /** @var list<Diagnostic> */
+    private array $diagnostics = [];
+
     /** @param  list<array<string, mixed>>|null  $documentSecurity */
     private function __construct(
         private readonly ValueReader $reader,
@@ -92,7 +96,7 @@ final class FactsBundle
             return $bundle;
         }
 
-        $reader->reportUnread($root, ['facts', 'adapter', 'packages', 'securitySchemes', 'responses', 'types', 'operations'], 'bundle');
+        $reader->reportUnread($root, ['facts', 'adapter', 'packages', 'securitySchemes', 'responses', 'types', 'operations', 'diagnostics'], 'bundle');
 
         if (array_key_exists('securitySchemes', $root)) {
             $bundle->securitySchemes($root['securitySchemes']);
@@ -110,6 +114,10 @@ final class FactsBundle
             $bundle->operation($operation, "operations[{$index}]");
         }
         $bundle->widenWhatIsLost();
+
+        if (array_key_exists('diagnostics', $root)) {
+            $bundle->diagnostics = DiagnosticReader::read($root['diagnostics'], $reader);
+        }
 
         return $bundle;
     }
@@ -189,6 +197,16 @@ final class FactsBundle
         }
 
         return $slots;
+    }
+
+    /**
+     * What the adapter reports itself, to go beside what the core does.
+     *
+     * @return list<Diagnostic>
+     */
+    public function diagnostics(): array
+    {
+        return $this->diagnostics;
     }
 
     /**

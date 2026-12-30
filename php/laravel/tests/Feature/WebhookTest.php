@@ -386,8 +386,5 @@ it('trusts an absolute webhook directory the way it trusts an absolute content d
 
 it('publishes the same from a bundle', function (): void {
     bindStubEngine();
-    // As the package ships it: where it cannot be read the finder says so, and a bundle does not carry that yet.
-    config()->set('json-api-paginate', require dirname(__DIR__, 4).'/vendor/spatie/laravel-json-api-paginate/config/json-api-paginate.php');
-
     BundledBuild::expectGolden('workbench-webhooks.uir.json', static fn (): GenerationResult => generateDocument(withWorkbenchWebhooks()));
 });

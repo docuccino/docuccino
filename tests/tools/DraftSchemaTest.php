@@ -227,6 +227,18 @@ it('holds the rest of a bundle to the rules the design states', function (Closur
         $type->fields[1]->examples = ['Hello'];
         $type->fields[1]->deprecated = true;
     }, true],
+    'a diagnostic that says everything' => [function (stdClass $b): void {
+        $b->diagnostics = [(object) ['severity' => 'warning', 'code' => 'route.unread', 'message' => 'Not read.', 'source' => (object) ['file' => 'src/A.php', 'line' => 3], 'routeSignature' => 'GET /posts', 'help' => "One.\nTwo."]];
+    }, true],
+    'a diagnostic with a severity nobody defined' => [function (stdClass $b): void {
+        $b->diagnostics = [(object) ['severity' => 'fatal', 'code' => 'route.unread', 'message' => 'Not read.']];
+    }, false],
+    'a diagnostic found outside the project' => [function (stdClass $b): void {
+        $b->diagnostics = [(object) ['severity' => 'hint', 'code' => 'route.unread', 'message' => 'Not read.', 'source' => (object) ['file' => '/srv/app/A.php']]];
+    }, false],
+    'a diagnostic with a message too long' => [function (stdClass $b): void {
+        $b->diagnostics = [(object) ['severity' => 'info', 'code' => 'route.unread', 'message' => str_repeat('a', 65_537)]];
+    }, false],
 ]);
 
 it('asks of a security scheme what OpenAPI asks', function (array $scheme, bool $accepted, string $name = 'main'): void {
