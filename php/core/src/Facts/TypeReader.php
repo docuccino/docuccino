@@ -120,7 +120,11 @@ final class TypeReader
         }
 
         $identified = array_key_exists('identity', $type);
-        $reader->reportUnread($type, ['name', 'component', 'description', ...self::FORMS, ...($identified ? ['identity', 'namespace', 'view'] : [])], $at);
+        $allRead = $reader->reportUnread($type, ['name', 'component', 'description', ...self::FORMS, ...($identified ? ['identity', 'namespace', 'view'] : [])], $at);
+        // It may say the type takes more, as `nullable` would. A literal schema already says all it takes.
+        if (! $allRead && ! array_key_exists('schema', $type)) {
+            return null;
+        }
 
         $texts = ['name' => $reader->spelling($type['name'] ?? null, $at.'.name')];
         foreach (['component', ...($identified ? ['identity', 'view'] : [])] as $member) {

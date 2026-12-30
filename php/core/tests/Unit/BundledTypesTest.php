@@ -184,6 +184,8 @@ it('leaves out a type it cannot read, and publishes one that refers to it as acc
         'types.a.type.itemConstraints[0] does not say its values are all there are, so any is accepted.',
     ];
     // Two instances share an identity, so reading one without its arguments would publish it for the other.
+    yield 'cases that are said to take null too' => [[...$cases([['name' => 'A', 'value' => 'a']]), 'nullable' => true], 'types.a has a `nullable`, which is not read.'];
+    yield 'another type that is said to take null too' => [[...$of(['kind' => 'scalar', 'scalar' => 'int']), 'nullable' => true], 'types.a has a `nullable`, which is not read.'];
     yield 'arguments, which nothing reads yet' => [['arguments' => [['kind' => 'null']]], 'types.a has `arguments`, which is not read, so the type is left out.'];
 
     foreach (['https://example.test/a.json', '#/components/schemas/b/properties/post', '#/paths', '#', 'b'] as $reference) {
