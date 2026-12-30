@@ -10,7 +10,7 @@ namespace Docuccino\Core\Inference\DType;
  * Only a string key makes a PHP array serialize to a JSON object, so an int-capable key (`int`, an int
  * literal, `array-key`, `int|string`) documents a JSON array and every other key stays a {@see MapT}; the
  * tradeoff that makes for an ambiguous key is in docs/design/uir-and-extensions.md §8. An array of `mixed`
- * whose keys may be either says nothing at all, so it is a map that {@see mayBeInt()}: a list or an object.
+ * whose keys may be either says nothing at all, so it is a map that {@see MapT::mayBeList()}.
  */
 final class ArrayKey
 {
@@ -47,17 +47,6 @@ final class ArrayKey
     /** Whether an array with this key can carry an int key — a union counts if any member can. */
     public static function mayBeInt(DType $key): bool
     {
-        if ($key instanceof UnionT) {
-            foreach ($key->members as $member) {
-                if (self::mayBeInt($member)) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        return ($key instanceof ScalarT && $key->scalar === ScalarT::INT)
-            || ($key instanceof LiteralT && $key->base() === ScalarT::INT);
+        return MapT::mayBeInt($key);
     }
 }

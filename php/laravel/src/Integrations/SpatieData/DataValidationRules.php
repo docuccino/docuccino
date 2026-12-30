@@ -11,7 +11,6 @@ use Docuccino\Core\Extensions\Validation\RuleSet;
 use Docuccino\Core\Extensions\Validation\ValidationRule;
 use Docuccino\Core\Inference\ClassMetadata;
 use Docuccino\Core\Inference\ClassRef;
-use Docuccino\Core\Inference\DType\ArrayKey;
 use Docuccino\Core\Inference\DType\ArrayShapeField;
 use Docuccino\Core\Inference\DType\ArrayShapeT;
 use Docuccino\Core\Inference\DType\ClassT;
@@ -550,7 +549,7 @@ final class DataValidationRules
      */
     private function mapRules(DType $type, array $visiting): array
     {
-        if (! $type instanceof MapT || ArrayKey::mayBeInt($type->key) || $this->schema === null) {
+        if (! $type instanceof MapT || $type->mayBeList() || $this->schema === null) {
             return [];
         }
 
@@ -931,7 +930,7 @@ final class DataValidationRules
         }
 
         if ($type instanceof MapT) {
-            return ArrayKey::mayBeInt($type->key) ? 'array' : 'object';
+            return $type->mayBeList() ? 'array' : 'object';
         }
 
         return null;
