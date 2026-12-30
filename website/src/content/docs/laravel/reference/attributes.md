@@ -268,6 +268,10 @@ describe is reported — `response-link.unknown-operation`, `response-link.unkno
 Each parameter attribute targets `CLASS | METHOD | FUNCTION` and is repeatable. They **patch or
 add** the named parameter — inference fills the rest.
 
+Where a controller and its action both declare one parameter, the action's type is the one published. What
+the class says beside it still applies where the action is silent: a description always, and a format, a
+default or an example where it fits the action's type. A `#[Response]` on both follows the same rule.
+
 ### `#[QueryParameter]`
 
 ```php
