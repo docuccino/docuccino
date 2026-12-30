@@ -503,6 +503,10 @@ final class FactsBundle
             }
         }
 
+        if ($host !== null && array_filter($facts, static fn (Fact $fact): bool => $fact instanceof OperationFact && $fact->servers !== null) === []) {
+            $this->reader->report($at.'.host', 'is not published, as no `operation` fact states the `servers` it is on');
+        }
+
         return ['facts' => $this->withPathsRequired($facts, $at.'.facts'), 'unread' => $unread, 'group' => $this->reader->optionalText($operation, 'group', $at),
             'links' => array_key_exists('links', $operation) ? OperationLinksReader::read($operation['links'], $at.'.links', $this->reader) : null];
     }

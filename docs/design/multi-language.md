@@ -83,7 +83,7 @@ Two things an adapter knows have no place here yet: the application's own URL, w
 
 | Fact | Says |
 |---|---|
-| `operation` | What is said of the operation as a whole: its operation id, prose and tags, and whether it is deprecated or internal |
+| `operation` | What is said of the operation as a whole: its operation id, prose and tags, whether it is deprecated or internal, and the `servers` it is on where they are not the document's |
 | `parameter` | One path, query, header or cookie parameter, or part of what is known of one |
 | `body` | The request body, its media types, and whether it may be left out |
 | `response`, `error` | A status, its body, media type and headers. The status may be `5XX` or `default` |

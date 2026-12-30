@@ -10,6 +10,7 @@ use Docuccino\Core\Extensions\BuiltIn\SharedErrorResponses;
 use Docuccino\Core\Extensions\Context\DocumentConfig;
 use Docuccino\Core\Extensions\Contracts\RouteNoteCollector;
 use Docuccino\Core\Links\OperationLinks;
+use Docuccino\Core\Overlay\OverlayDocument;
 use Docuccino\Core\Pipeline\Assembler;
 use Docuccino\Core\Pipeline\DocumentCompiler;
 use Docuccino\Core\Pipeline\GenerationResult;
@@ -146,4 +147,43 @@ it('hands over the finished document once', function () use ($sent, $settings, $
     });
 
     expect($handed)->toBe([$result->document]);
+});
+
+it('describes every answer, as OpenAPI requires, by its status where no fact does', function (array $facts, array $descriptions) use ($sent, $settings, $compile, $operation): void {
+    $document = $compile($sent($operation($facts)), $settings())->document;
+
+    expect(array_column($document->toArray()['paths']['/a']['get']['responses'], 'description'))->toBe($descriptions)
+        ->and(OpenApiMetaSchema::findings('openapi-3.1', json_decode(Formats::emit('openapi-3.1', $document, new EmitOptions)->output)))->toBe([]);
+})->with([
+    'an answer' => [[$answer], ['OK']],
+    'an error' => [[$answer, [...$answer, 'fact' => 'error', 'affects' => 'response:404', 'status' => 404]], ['OK', 'Not Found']],
+    'one of any status' => [[[...$answer, 'affects' => 'response:default', 'status' => 'default']], ['Response']],
+    'one only an example names' => [[[...$answer, 'fact' => 'response.examples', 'mediaType' => 'application/json', 'examples' => ['a' => ['value' => 1]]]], ['OK']],
+    'one described in a later fact' => [[$answer, [...$answer, 'description' => 'Written.']], ['Written.']],
+]);
+
+it('applies the overlays of the document', function () use ($sent, $settings, $compile): void {
+    $overlay = OverlayDocument::fromArray(['overlay' => '1.0.0', 'info' => ['title' => 'O', 'version' => '1'], 'actions' => [['target' => '$.info', 'update' => ['title' => 'Overlaid']]]]);
+
+    expect($compile($sent(), $settings(), overlays: [$overlay])->document->toArray()['info']['title'])->toBe('Overlaid');
+});
+
+it('publishes the same one of two hosts on a path whichever is sent first', function () use ($sent, $settings, $compile, $operation, $answer): void {
+    $servers = static fn (string $host): array => ['fact' => 'operation', 'affects' => 'operation', 'producer' => 'fallback', 'layer' => 'fallback', 'servers' => [['url' => 'https://'.$host]]];
+    [$a, $b] = array_map(static fn (string $host): array => $operation([$answer, $servers($host)], ['host' => $host])['operations'][0], ['a.example.com', 'b.example.com']);
+    $build = static function (array $operations) use ($sent, $settings, $compile): array {
+        $result = $compile($sent(['operations' => $operations]), $settings());
+
+        return [$result->document->toArray(), array_map(static fn ($diagnostic): array => $diagnostic->toArray(), $result->diagnostics)];
+    };
+
+    expect($build([$b, $a]))->toBe($build([$a, $b]))
+        ->and($build([$b, $a])[0]['paths']['/a']['get']['servers'])->toBe([['url' => 'https://a.example.com']]);
+});
+
+it('says so where it cannot publish the host an operation is on', function () use ($sent, $settings, $compile, $operation, $answer): void {
+    $result = $compile($sent($operation([$answer], ['host' => 'a.example.com'])), $settings());
+
+    expect($result->document->toArray()['paths']['/a']['get'])->not->toHaveKey('servers')
+        ->and(implode(' ', array_map(static fn ($diagnostic): string => $diagnostic->message, $result->diagnostics)))->toContain('operations[0].host is not published');
 });

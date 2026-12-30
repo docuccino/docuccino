@@ -31,6 +31,7 @@ use Docuccino\Core\Overlay\OverlayDocument;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\SpecValidation\Finding;
 use Docuccino\Core\SpecValidation\Validator;
+use Docuccino\Core\Support\ReasonPhrase;
 
 /**
  * Makes the finished document out of what was found in an application and the document's own settings: assembles
@@ -178,6 +179,14 @@ final readonly class DocumentCompiler
             $draft->state($fact instanceof TypedFact
                 ? $fact->withSchemas(array_map(static fn (array $schema): array => ComponentNames::rename($schema, $slots), $fact->schemas()))
                 : $fact);
+        }
+
+        // OpenAPI requires a description, and a fact may leave it out.
+        foreach ($draft->responseStatuses() as $status) {
+            $response = $draft->response($status);
+            if ($response->resolvedField('description') === null && $response->resolvedField('$ref') === null) {
+                $draft->state(new ResponseFact($status, Contribution::fallback(), description: ReasonPhrase::of($status)));
+            }
         }
 
         return $this->identities->stamp($draft->freeze(), $id);
