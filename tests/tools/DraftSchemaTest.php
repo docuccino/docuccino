@@ -16,6 +16,7 @@ dataset('draft documents', [
     'Laravel Go' => ['facts', 'laravel-go.json'],
     'Laravel Rust' => ['facts', 'laravel-rust.json'],
     'Symfony' => ['facts', 'symfony.json'],
+    'Go, read whole by the core' => ['facts', 'go.json'],
     'a pack' => ['pack', 'pack.yaml'],
     'performance evidence' => ['performance', 'performance.json'],
 ]);
@@ -32,7 +33,7 @@ it('has a row for every example', function (): void {
     $files = array_map(basename(...), (array) glob(dirname(__DIR__, 2).'/docs/design/multi-language/examples/*'));
     sort($files);
 
-    expect($files)->toBe(['laravel-go.json', 'laravel-php.json', 'laravel-rust.json', 'pack.yaml', 'performance.json', 'symfony.json']);
+    expect($files)->toBe(['go.json', 'laravel-go.json', 'laravel-php.json', 'laravel-rust.json', 'pack.yaml', 'performance.json', 'symfony.json']);
 });
 
 it('holds a known fact to its members', function (array $fact, bool $accepted): void {

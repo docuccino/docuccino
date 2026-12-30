@@ -209,7 +209,8 @@ A whole document nests at most 128 deep, and one that nested deeper could not be
 ### When the two sides are different versions
 
 The schema is strict, because it is what adapters are tested against: an unknown fact or member is refused.
-The core is lenient, and never rejects a bundle for one:
+The core is lenient, and never rejects a bundle for one. Whatever it does without, it reports as a `facts.unread`
+warning:
 
 - **An unknown fact** is not applied, and the core reports it. `affects` says which part of the
   operation it was about, so the core stops claiming certainty there. That is why `affects` is
