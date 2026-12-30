@@ -17,7 +17,8 @@ use PHPStan\Type\ObjectType;
  * either (`redirect($url, 301)`, `back(303)`, `to_route($name, [], 308)`), a facade proxying one
  * ({@see FacadeCall}), or the class built with `new`. The status sits at whichever parameter the INSTALLED
  * signature names `status`, so a call with no such parameter (`download()`, `file()`, `eventStream()`)
- * states none, and that parameter's default is the status a call passing none is sent with.
+ * states none, and that parameter's default is the status a call passing none is sent with — for a redirect,
+ * where Laravel's own code makes it ({@see isLaravels()}).
  *
  * @internal
  */
@@ -37,6 +38,12 @@ final class TransportResponseCall
 
     /** The framework's helpers that make one. */
     private const HELPERS = ['redirect', 'back', 'to_route', 'to_action'];
+
+    /** The facades of the objects a redirect call reaches, and the class of Laravel's own. */
+    private const MAKERS = [
+        'Illuminate\\Support\\Facades\\Redirect' => 'Illuminate\\Routing\\Redirector',
+        'Illuminate\\Support\\Facades\\Response' => 'Illuminate\\Routing\\ResponseFactory',
+    ];
 
     private const STATUS = 'status';
 
@@ -62,7 +69,40 @@ final class TransportResponseCall
 
         $parameters = self::parameters($call, $scope, $reflection);
 
-        return $parameters === null ? null : self::read($class, $call->getArgs(), $parameters);
+        if ($parameters === null) {
+            return null;
+        }
+        $read = self::read($class, $call->getArgs(), $parameters);
+
+        return ! self::isRedirect($class) || self::isLaravels($call, $scope) ? $read : [...$read, 'default' => null];
+    }
+
+    public static function isRedirect(string $class): bool
+    {
+        return str_ends_with($class, '\\RedirectResponse');
+    }
+
+    /**
+     * Whether the call runs the code its signature is read from, so that the signature's default is what is
+     * sent. A redirector or factory the application bound in place of Laravel's is typed as Laravel's all the
+     * same, and may send another; so may a macro.
+     */
+    private static function isLaravels(Node\Expr\FuncCall|Node\Expr\MethodCall $call, Scope $scope): bool
+    {
+        foreach (self::MAKERS as $facade => $class) {
+            if (FacadeCall::root($facade) !== $class) {
+                return false;
+            }
+        }
+        if ($call instanceof Node\Expr\FuncCall) {
+            return true;
+        }
+
+        $receivers = $scope->getType($call->var)->getObjectClassNames();
+        $method = $call->name instanceof Node\Identifier ? $call->name->toString() : '';
+
+        return array_diff($receivers, [ResponseFactoryCall::CONTRACT, ...array_values(self::MAKERS)]) === []
+            && array_filter(self::MAKERS, static fn (string $class): bool => method_exists($class, $method)) !== [];
     }
 
     /** @return array{class: string, slots: ArgumentSlots, status: int|null, default: int|null}|null */

@@ -6,7 +6,12 @@ use Docuccino\Inference\PhpStan\Support\ResponseFactoryCall;
 use Docuccino\Inference\PhpStan\Support\TransportResponseCall;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Facades\ProbeFactoryFacade;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Facades\ProbeLedgerFacade;
+use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Routing\ProbeRedirector;
 use Illuminate\Routing\Redirector;
+use Illuminate\Routing\ResponseFactory;
+use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Response;
 use PhpParser\Node;
 use PhpParser\ParserFactory;
 use PhpParser\PrettyPrinter\Standard;
@@ -29,9 +34,10 @@ use PHPStan\Type\Type;
  * `new` — so a call whose signature has no such parameter states none. The signatures are read off the
  * installed framework itself, as the analyser reads them.
  *
+ * @param  class-string  $redirector  the class the application binds as its redirector
  * @return array{string, string|null, int|null}|null class, status argument, default status
  */
-function transportResponseCallOf(string $code): ?array
+function transportResponseCallOf(string $code, string $redirector = Redirector::class): ?array
 {
     $call = (new ParserFactory)->createForNewestSupportedVersion()->parse('<?php '.$code.';')[0]->expr;
 
@@ -50,6 +56,7 @@ function transportResponseCallOf(string $code): ?array
         'back' => $redirect,
         'to_route' => $redirect,
         'app\\redirect' => $redirect,
+        'toportal' => $redirect,
     ];
     $nameOf = static fn (Node\Expr $expr): ?string => match (true) {
         $expr instanceof Node\Expr\FuncCall && $expr->name instanceof Node\Name => $expr->name->toLowerString(),
@@ -91,11 +98,13 @@ function transportResponseCallOf(string $code): ?array
 
     $scope->method('getMethodReflection')->willReturnCallback(static function (Type $type, string $name) use ($parameters, $variants): ?ExtendedMethodReflection {
         $class = $type->getObjectClassNames()[0] ?? null;
-        if ($class === null || ! method_exists($class, $name)) {
+        // A macro's parameters are its closure's.
+        $native = $name === 'toPortal' ? new ReflectionFunction(static fn (string $path, int $status = 302) => null) : null;
+        if ($native === null && ($class === null || ! method_exists($class, $name))) {
             return null;
         }
         $method = test()->createStub(ExtendedMethodReflection::class);
-        $method->method('getVariants')->willReturn($variants($parameters(new ReflectionMethod($class, $name))));
+        $method->method('getVariants')->willReturn($variants($parameters($native ?? new ReflectionMethod($class, $name))));
 
         return $method;
     });
@@ -116,10 +125,13 @@ function transportResponseCallOf(string $code): ?array
     $accessor = new ReflectionProperty(ReflectionProviderStaticAccessor::class, 'instance');
     $previous = $accessor->getValue();
     ReflectionProviderStaticAccessor::registerInstance(test()->createStub(ReflectionProvider::class));
+    Redirect::swap((new ReflectionClass($redirector))->newInstanceWithoutConstructor());
+    Response::swap((new ReflectionClass(ResponseFactory::class))->newInstanceWithoutConstructor());
     try {
         $read = TransportResponseCall::of($call, $scope, $reflection);
     } finally {
         $accessor->setValue(null, $previous);
+        Facade::clearResolvedInstances();
     }
 
     if ($read === null) {
@@ -148,6 +160,20 @@ it('reads the status wherever the framework makes a stream, file or redirect', f
     // Passed none: the slot is known to be empty, and the default is what is sent.
     'stream() passed no status' => ['response()->stream($cb)', ['Symfony\\Component\\HttpFoundation\\StreamedResponse', null, 200]],
 ]);
+
+it('takes no default for a redirect the application may send with another', function (string $code, string $redirector): void {
+    // Laravel's signature says 302 for both, and neither has to run Laravel's code.
+    expect(transportResponseCallOf($code, $redirector))->toBe(['Illuminate\\Http\\RedirectResponse', null, null]);
+})->with([
+    'a macro' => ['redirect()->toPortal(\'/archive\')', Redirector::class],
+    'the redirector rebound, by the helper' => ['redirect(\'/archive\')', ProbeRedirector::class],
+    'the redirector rebound, by its method' => ['redirect()->to(\'/archive\')', ProbeRedirector::class],
+    'the redirector rebound, through the factory' => ['response()->redirectTo(\'/archive\')', ProbeRedirector::class],
+]);
+
+it('takes Laravel\'s default for one passed no status', function (string $code): void {
+    expect(transportResponseCallOf($code))->toBe(['Illuminate\\Http\\RedirectResponse', null, 302]);
+})->with(['redirect(\'/archive\')', 'redirect()->to(\'/archive\')', 'response()->redirectTo(\'/archive\')', 'new \\Illuminate\\Http\\RedirectResponse(\'/archive\')']);
 
 it('finds no status on a call whose signature takes none', function (string $code, string $class): void {
     // `download()` and `streamDownload()` hand their third argument to the headers, never to a status.

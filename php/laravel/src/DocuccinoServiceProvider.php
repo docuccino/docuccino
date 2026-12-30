@@ -109,6 +109,7 @@ use Docuccino\Laravel\Webhooks\WebhookCollector;
 use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Routing\ResponseFactory;
 use Illuminate\Foundation\AliasLoader;
 use Illuminate\Support\Facades\Route;
 use Laravel\Passport\Passport;
@@ -318,14 +319,19 @@ final class DocuccinoServiceProvider extends PackageServiceProvider
         });
 
         // What that cache keys on beyond config and routes: the engine that resolved, its
-        // output-shaping config, the app's locked dependencies and its class aliases.
+        // output-shaping config, the app's locked dependencies, its class aliases and what it redirects with.
         $this->app->bind(BuildFingerprint::class, function (Application $app): BuildFingerprint {
             $engine = $app->make(BuildConfig::class)->engine();
 
             /** @var array<string, string> $aliases */
             $aliases = AliasLoader::getInstance()->getAliases();
 
-            return new BuildFingerprint($engine, $app->basePath(), $app->make(EnginePackage::class), $aliases);
+            $responders = array_map(
+                static fn (string $bound): string => get_debug_type(rescue(static fn (): mixed => $app->make($bound), report: false)),
+                ['redirect', ResponseFactory::class],
+            );
+
+            return new BuildFingerprint($engine, $app->basePath(), $app->make(EnginePackage::class), $aliases, $responders);
         });
 
         $this->app->when(DocumentBuilder::class)

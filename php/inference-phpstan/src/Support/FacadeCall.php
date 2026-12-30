@@ -42,7 +42,7 @@ final class FacadeCall
     }
 
     /** The class of the object the facade resolves, or null where it resolves none. */
-    private static function root(string $facade): ?string
+    public static function root(string $facade): ?string
     {
         $resolve = [$facade, 'getFacadeRoot'];
         if (! is_callable($resolve)) {

@@ -10,6 +10,7 @@ use Docuccino\Laravel\Engine\TypeEngineFactory;
 use Docuccino\Laravel\Pipeline\BuildFingerprint;
 use Docuccino\Laravel\Support\Psr4Namespaces;
 use Docuccino\Laravel\Tests\Support\WorkbenchEngine;
+use Illuminate\Routing\Redirector;
 
 /**
  * The build-environment half of the fragment-cache key: everything about the engine and the app's
@@ -232,4 +233,11 @@ it('changes when the application adds a class alias, which the engine reads a ro
 
     expect($digest($framework))->toBe($digest($framework))
         ->not->toBe($digest([...$framework, 'Reply' => 'App\\Support\\Facades\\Reply']));
+});
+
+it('changes when the application binds a redirector or response factory of its own', function (): void {
+    $digest = static fn (array $responders): string => (new BuildFingerprint(responders: $responders))->digest(new NullTypeEngine);
+
+    expect($digest([Redirector::class]))->toBe($digest([Redirector::class]))
+        ->not->toBe($digest(['App\\Routing\\Redirector']));
 });
