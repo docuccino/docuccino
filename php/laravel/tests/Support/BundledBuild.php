@@ -70,7 +70,7 @@ final class BundledBuild
      */
     public static function types(Closure $build, string $key = 'default'): array
     {
-        $types = new BundledTypes(enumNaming: RepresentationPolicy::fromConfig(self::config($key)->representation)->enumNaming);
+        $types = new BundledTypes(null, $key, RepresentationPolicy::fromConfig(self::config($key)->representation));
         app()->instance(BundledTypes::class, $types);
 
         try {
@@ -127,7 +127,7 @@ final class BundledBuild
     {
         $bundle = self::read($json, $key);
         expect($damaged ? [] : $bundle->problems())->toBe([]);
-        self::standIn($bundle);
+        self::standIn($bundle, $key);
 
         return self::outcome($build === null ? generateDocument(key: $key) : $build());
     }
@@ -148,14 +148,14 @@ final class BundledBuild
     /** The document a bundle in any state makes. */
     public static function publish(FactsBundle $bundle, string $key): string
     {
-        self::standIn($bundle);
+        self::standIn($bundle, $key);
         $config = self::config($key);
 
         return (new UirEmitter)->emit(app(DocumentGenerator::class)->generate($config, app(TypeEngine::class), assembling: BundledTypes::assembling())->document);
     }
 
     /** Puts the stand-ins in the places of the extensions that find these facts, and of the components a build registers. */
-    public static function standIn(FactsBundle $bundle): void
+    public static function standIn(FactsBundle $bundle, string $key = 'default'): void
     {
         // Once for an application, however many bundles it is given.
         if (! app()->bound(BundledOmissions::class)) {
@@ -163,7 +163,7 @@ final class BundledBuild
             Docuccino::extend(BundledOmissions::class);
             Docuccino::extend(BundledResponsesExtension::class);
         }
-        app()->instance(BundledTypes::class, new BundledTypes($bundle));
+        app()->instance(BundledTypes::class, new BundledTypes($bundle, $key, RepresentationPolicy::fromConfig(self::config($key)->representation)));
         app()->instance(BundledResponsesExtension::class, new BundledResponsesExtension($bundle));
         app()->instance(PathParametersExtension::class, new BundledPathExtension($bundle));
         app()->instance(AttributeParametersExtension::class, new BundledParametersExtension($bundle));

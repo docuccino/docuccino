@@ -227,6 +227,15 @@ it('holds the rest of a bundle to the rules the design states', function (Closur
         $type->fields[1]->examples = ['Hello'];
         $type->fields[1]->deprecated = true;
     }, true],
+    'a webhook with nothing said of it' => [function (stdClass $b): void {
+        $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'facts' => []]];
+    }, true],
+    'a webhook with no name' => [function (stdClass $b): void {
+        $b->webhooks = [(object) ['method' => 'POST', 'facts' => []]];
+    }, false],
+    'a webhook at a path' => [function (stdClass $b): void {
+        $b->webhooks = [(object) ['name' => 'post.published', 'method' => 'POST', 'path' => '/posts', 'facts' => []]];
+    }, false],
     'a diagnostic that says everything' => [function (stdClass $b): void {
         $b->diagnostics = [(object) ['severity' => 'warning', 'code' => 'route.unread', 'message' => 'Not read.', 'source' => (object) ['file' => 'src/A.php', 'line' => 3], 'routeSignature' => 'GET /posts', 'help' => "One.\nTwo."]];
     }, true],

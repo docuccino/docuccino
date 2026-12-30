@@ -7,11 +7,15 @@ namespace Docuccino\Laravel\Tests\Support;
 use Closure;
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Document\Operation;
+use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Extensions\Context\RepresentationPolicy;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Facts\FactsBundle;
+use Docuccino\Core\Facts\TypedFact;
 use Docuccino\Core\Facts\ValueReader;
+use Docuccino\Core\Identity\IdentityGenerator;
+use Docuccino\Core\Identity\OperationIdentities;
 use Docuccino\Core\Pipeline\OperationFragment;
 use Docuccino\Core\Provenance\MessagePaths;
 use Docuccino\Laravel\Facts\FactsWriter;
@@ -19,8 +23,8 @@ use Docuccino\Laravel\Facts\TypeFacts;
 
 /**
  * Stands between building the operations and assembling them, for {@see BundledBuild}: it puts the types of a
- * bundle in the place of every schema component the build registered, and its diagnostics in the place of what the
- * build reported, or with no bundle keeps the build's own.
+ * bundle in the place of every schema component the build registered, its webhooks in the place of the build's, and
+ * its diagnostics in the place of what the build reported, or with no bundle keeps the build's own.
  */
 final class BundledTypes
 {
@@ -35,8 +39,15 @@ final class BundledTypes
     /** @var list<Diagnostic> */
     private array $reported = [];
 
-    /** @param  string  $enumNaming  how the document spells the names of an enum */
-    public function __construct(private readonly ?FactsBundle $bundle = null, private readonly string $enumNaming = RepresentationPolicy::DEFAULT_ENUM_NAMING) {}
+    /** @var list<OperationFragment> */
+    private array $fragments = [];
+
+    /** @param  string  $key  the document's */
+    public function __construct(
+        private readonly ?FactsBundle $bundle = null,
+        private readonly string $key = 'default',
+        private readonly RepresentationPolicy $representation = new RepresentationPolicy,
+    ) {}
 
     /** What a build hands its generator: the one bound, if any is. */
     public static function assembling(): ?Closure
@@ -66,10 +77,37 @@ final class BundledTypes
     public function written(): array
     {
         $problems = new ValueReader;
-        $types = TypeFacts::of($this->components ?? new ComponentRegistry, $problems, $this->enumNaming);
+        $types = TypeFacts::of($this->components ?? new ComponentRegistry, $problems, $this->representation->enumNaming);
         expect($problems->problems())->toBe([]);
 
         return $types;
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function webhooks(): array
+    {
+        return FactsWriter::webhooks($this->fragments, $this->components ?? new ComponentRegistry);
+    }
+
+    /**
+     * The webhooks of the bundle, built from its facts alone. The types are filed already, so each has its slot.
+     *
+     * @param  array<string, string>  $slots
+     * @return list<OperationFragment>
+     */
+    private function webhooksOf(FactsBundle $bundle, array $slots): array
+    {
+        return array_map(function (array $webhook) use ($slots): OperationFragment {
+            ['name' => $name, 'method' => $method, 'facts' => $facts] = $webhook;
+            $draft = new OperationDraft($this->representation);
+            foreach ($facts as $fact) {
+                $draft->state($fact instanceof TypedFact ? $fact->withSchemas(array_map(static fn (array $schema): array => ComponentNames::rename($schema, $slots), $fact->schemas())) : $fact);
+            }
+            $identity = new IdentityGenerator;
+            $id = $identity->webhookId($identity->documentId($this->key), $method, $name);
+
+            return new OperationFragment($name, strtolower($method), (new OperationIdentities)->stamp($draft->freeze(), $id), "{$method} webhooks.{$name}", webhook: true);
+        }, $bundle->webhooks());
     }
 
     /**
@@ -95,6 +133,7 @@ final class BundledTypes
     {
         $this->components = $components;
         $this->reported = $reported;
+        $this->fragments = $fragments;
         if ($this->bundle === null) {
             return [$fragments, $reported];
         }
@@ -128,10 +167,12 @@ final class BundledTypes
         }
         $components->restore([...$filed, 'responses' => $responses]);
 
-        return [array_map(
+        $routes = array_values(array_filter($fragments, static fn (OperationFragment $fragment): bool => ! $fragment->webhook));
+
+        return [[...array_map(
             static fn (OperationFragment $fragment): OperationFragment => self::withoutFound($fragment)->withRenamedComponents($published, [])->withRenamedComponents($slots + $marked, $held),
-            $fragments,
-        ), $this->bundle->diagnostics()];
+            $routes,
+        ), ...$this->webhooksOf($this->bundle, $slots)], $this->bundle->diagnostics()];
     }
 
     private static function withoutFound(OperationFragment $fragment): OperationFragment

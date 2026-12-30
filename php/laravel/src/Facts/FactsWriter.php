@@ -8,6 +8,7 @@ use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Extensions\Context\RouteContext;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
+use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Facts\Access;
 use Docuccino\Core\Facts\DiagnosticReader;
 use Docuccino\Core\Facts\Fact;
@@ -17,6 +18,7 @@ use Docuccino\Core\Facts\SecurityFact;
 use Docuccino\Core\Facts\TypedFact;
 use Docuccino\Core\Facts\TypeReferences;
 use Docuccino\Core\Facts\ValueReader;
+use Docuccino\Core\Pipeline\OperationFragment;
 use Docuccino\Core\Provenance\MessagePaths;
 use Docuccino\Laravel\DocuccinoServiceProvider;
 use Docuccino\Laravel\Routing\OasPath;
@@ -35,8 +37,9 @@ final class FactsWriter
      * @param  list<array{RouteContext, OperationDraft, list<Fact>}>  $operations  each as built, with its facts
      * @param  array<string, array<string, mixed>>  $types  as {@see TypeFacts::of()} states them
      * @param  list<array<string, mixed>>  $diagnostics  as {@see diagnostics()} states them
+     * @param  list<array<string, mixed>>  $webhooks  as {@see webhooks()} states them
      */
-    public static function write(array $operations, array $types = [], array $diagnostics = []): string
+    public static function write(array $operations, array $types = [], array $diagnostics = [], array $webhooks = []): string
     {
         // The names the document publishes, not the ones that turned on which route came first.
         $components = $operations === [] ? null : $operations[0][0]->components;
@@ -45,8 +48,7 @@ final class FactsWriter
                 throw new LogicException('A bundle holds the operations of one document: what is found of one depends on its settings.');
             }
         }
-        $renames = [$components?->schemaRenames() ?? [], $components?->responseRenames() ?? [], $components?->securitySchemeRenames() ?? []];
-        $published = array_map(static fn (int|string $slot): string => TypeReferences::to((string) $slot), array_keys($components?->schemas() ?? []));
+        [$renames, $published] = self::names($components ?? new ComponentRegistry);
         $schemes = ComponentNames::rekey($components?->securitySchemes() ?? [], $renames[2]);
         $responses = array_map(
             static fn (array $response): array => LiteralObjects::sent(ComponentNames::rename($response, $renames[0]), LiteralObjects::RESPONSE),
@@ -66,8 +68,42 @@ final class FactsWriter
             ...($responses === [] ? [] : ['responses' => $responses]),
             'types' => (object) $types,
             'operations' => array_map(static fn (array $operation): array => self::operation($operation[0], $operation[1], $operation[2], $published, $renames), $operations),
+            ...($webhooks === [] ? [] : ['webhooks' => $webhooks]),
             ...($diagnostics === [] ? [] : ['diagnostics' => $diagnostics]),
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+    }
+
+    /**
+     * What a build that kept its facts found of the webhooks among its operations.
+     *
+     * @param  list<OperationFragment>  $fragments
+     * @return list<array<string, mixed>>
+     */
+    public static function webhooks(array $fragments, ComponentRegistry $components): array
+    {
+        [$renames, $published] = self::names($components);
+        $stated = static function (array $sent) use ($renames, $published): array {
+            /** @var array<string, mixed> $sent */
+            $fact = FactReader::read($sent, 'fact', new ValueReader);
+
+            // What cannot be read is sent as it is, for the core to report.
+            return FactReader::renamedIn($fact === null ? $sent : self::inBundle($fact, $published)->toArray(), ...$renames);
+        };
+
+        return array_map(static fn (OperationFragment $webhook): array => [
+            'name' => $webhook->path,
+            'method' => strtoupper($webhook->method),
+            'facts' => array_map($stated, $webhook->facts ?? []),
+        ], array_values(array_filter($fragments, static fn (OperationFragment $fragment): bool => $fragment->webhook)));
+    }
+
+    /** @return array{array{array<string, string>, array<string, string>, array<string, string>}, list<string>} the names a document publishes, and what refers to each type before it has one */
+    private static function names(ComponentRegistry $components): array
+    {
+        return [
+            [$components->schemaRenames(), $components->responseRenames(), $components->securitySchemeRenames()],
+            array_map(static fn (int|string $slot): string => TypeReferences::to((string) $slot), array_keys($components->schemas())),
+        ];
     }
 
     /**

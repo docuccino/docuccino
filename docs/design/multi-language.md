@@ -70,6 +70,7 @@ Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
 | `packs` | Packs the adapter found, inlined (§6) |
 | `types` | Every named type: fields, enum cases, another type such as a union, or a literal JSON Schema |
 | `operations` | One entry per method, path and host: who may call it, and a list of facts |
+| `webhooks` | One entry per name and method the application calls on somebody else, with facts as an operation has them |
 | `diagnostics` | What the adapter has to report itself, such as a route it could not read. Each has a `severity`, a `code` and a `message`, and may have a `source`, the `routeSignature` it is about and `help` |
 
 Document settings stay in `docuccino.yaml`, which the core reads directly. A bundle holds one document's operations,
@@ -229,6 +230,9 @@ operation and leaves it out of the document wherever it cannot be sure who may c
 - **It has two entries**, meaning one method, path and host. They are not merged, and neither wins.
 - **An entry is not written the one way**, such as `get`, `/posts/` or `/a/../posts`. The operation it may have
   meant, here `GET /posts`, is left out with it.
+
+A webhook is left out for a fact that may have restricted it, `internal` included, and for a second entry with its
+name and method. It says no `security` of its own, because nobody calls it.
 
 An operation the bundle does not have is left out too, as is a route that fails to build.
 

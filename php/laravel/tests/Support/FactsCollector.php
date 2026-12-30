@@ -53,6 +53,6 @@ final class FactsCollector implements OperationExtension
     /** What the build found, beside what its {@see BundledTypes} kept. */
     public function bundle(BundledTypes $kept = new BundledTypes): string
     {
-        return WrittenBundle::checked(FactsWriter::write($this->operations, $kept->written(), $kept->diagnostics()));
+        return WrittenBundle::checked(FactsWriter::write($this->operations, $kept->written(), $kept->diagnostics(), $kept->webhooks()));
     }
 }

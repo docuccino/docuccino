@@ -56,6 +56,7 @@
       "additionalProperties": { "$ref": "#/$defs/typeDeclaration" }
     },
     "operations": { "type": "array", "items": { "$ref": "#/$defs/operation" } },
+    "webhooks": { "description": "Each request the application sends to somebody else, once per name and method.", "type": "array", "items": { "$ref": "#/$defs/webhook" } },
     "diagnostics": { "description": "What the adapter reports itself. What docuccino.yaml says wrong is the core's to report.", "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/diagnostic" } }
   },
   "$defs": {
@@ -67,6 +68,17 @@
         "file": { "description": "Inside the project, whichever slash it is written with.", "type": "string", "pattern": "^(?![/\\\\]|[A-Za-z][A-Za-z0-9+.-]*:)(?!([^\\x00-\\x1f]*[/\\\\])?\\.\\.([/\\\\]|$))[^\\x00-\\x1f\\x7f-\\x9f]+$" },
         "line": { "type": "integer", "minimum": 0 },
         "symbol": { "description": "Never starts with an absolute path, as one naming a closure by its file could.", "type": "string", "pattern": "^(?![/\\\\]|[A-Za-z]:[/\\\\])[^\\x00-\\x1f\\x7f-\\x9f]+$" }
+      }
+    },
+    "method": { "enum": ["GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH", "TRACE", "QUERY"] },
+    "webhook": {
+      "type": "object",
+      "required": ["name", "method", "facts"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "description": "What a receiver subscribes to, such as `invoice.paid`.", "$ref": "#/$defs/spelling" },
+        "method": { "$ref": "#/$defs/method" },
+        "facts": { "description": "As an operation has them: the `body` is what the application sends, and a `response` what it expects back.", "type": "array", "items": { "$ref": "#/$defs/fact" } }
       }
     },
     "words": { "description": "Every path in it is relative to the project.", "type": "string", "maxLength": 65536, "pattern": "\\S" },
@@ -274,7 +286,7 @@
       "required": ["method", "path", "handler", "security", "authorization", "facts"],
       "additionalProperties": false,
       "properties": {
-        "method": { "enum": ["GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH", "TRACE", "QUERY"] },
+        "method": { "$ref": "#/$defs/method" },
         "path": { "description": "Written one way: no slash at the end, no empty, `.` or `..` segment, no query, and escaped only where it has to be, in upper case.", "type": "string", "pattern": "^(?!.*/\\.\\.?(/|$))(?!.*%(?:[0-9A-F]?[a-f]|2[DE]|3[0-9]|[46][1-9A-F]|[57][0-9A]|5F|7E))(/|(/[^/?#\\x00-\\x1f\\x7f]+)+)$" },
         "host": { "type": "string" },
         "name": { "type": "string" },

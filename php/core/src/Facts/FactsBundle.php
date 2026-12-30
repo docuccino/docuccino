@@ -31,11 +31,14 @@ final class FactsBundle
     /** How many bytes a bundle may have, asked before any of it is decoded: 16 MiB. */
     public const int MAX_BYTES = 16_777_216;
 
+    /** What a webhook's name follows where a path would be, which starts with a slash and so is never one. */
+    private const string WEBHOOK = 'webhooks.';
+
     /** The methods an operation may answer, as facts.schema.json lists them. */
     private const array METHODS = ['GET', 'PUT', 'POST', 'DELETE', 'OPTIONS', 'HEAD', 'PATCH', 'TRACE', 'QUERY'];
 
     /**
-     * By method, path and host (`''` for none, and in lower case, since hosts are alike in any), each fact by where
+     * By method, path (or {@see WEBHOOK} and a name) and host (`''` for none, and in lower case, since hosts are alike in any), each fact by where
      * it is in the bundle. `unread` is each status a fact that could not be read was about. Null for an operation
      * left out, which nothing brings back.
      *
@@ -51,6 +54,9 @@ final class FactsBundle
 
     /** @var array<array-key, array<string, mixed>> the shared responses, by the key a fact names each by */
     private array $responses = [];
+
+    /** @var list<array{string, string}> the method and the name of each webhook */
+    private array $webhooks = [];
 
     /** @var list<Diagnostic> */
     private array $diagnostics = [];
@@ -96,7 +102,7 @@ final class FactsBundle
             return $bundle;
         }
 
-        $reader->reportUnread($root, ['facts', 'adapter', 'packages', 'securitySchemes', 'responses', 'types', 'operations', 'diagnostics'], 'bundle');
+        $reader->reportUnread($root, ['facts', 'adapter', 'packages', 'securitySchemes', 'responses', 'types', 'operations', 'webhooks', 'diagnostics'], 'bundle');
 
         if (array_key_exists('securitySchemes', $root)) {
             $bundle->securitySchemes($root['securitySchemes']);
@@ -112,6 +118,11 @@ final class FactsBundle
 
         foreach ($reader->list($root['operations'] ?? null, 'operations') as $index => $operation) {
             $bundle->operation($operation, "operations[{$index}]");
+        }
+        if (array_key_exists('webhooks', $root)) {
+            foreach ($reader->list($root['webhooks'], 'webhooks') as $index => $webhook) {
+                $bundle->webhook($webhook, "webhooks[{$index}]");
+            }
         }
         $bundle->widenWhatIsLost();
 
@@ -137,6 +148,25 @@ final class FactsBundle
         $facts = $this->operations[$method][$path][strtolower($host ?? '')]['facts'] ?? null;
 
         return $facts === null ? null : array_values($facts);
+    }
+
+    /**
+     * Each operation the application calls on somebody else, in the order of the bundle. One that could not be sure
+     * to say who may see it is left out, as {@see facts()} leaves out an operation.
+     *
+     * @return list<array{name: string, method: string, facts: list<Fact>}>
+     */
+    public function webhooks(): array
+    {
+        $webhooks = [];
+        foreach ($this->webhooks as [$method, $name]) {
+            $facts = $this->facts($method, self::WEBHOOK.$name);
+            if ($facts !== null) {
+                $webhooks[] = ['name' => $name, 'method' => $method, 'facts' => $facts];
+            }
+        }
+
+        return $webhooks;
     }
 
     /** What the default tag of an operation is made from, where the bundle says. */
@@ -358,6 +388,31 @@ final class FactsBundle
         }
 
         $this->operations[$method][$path][$host] = $read;
+    }
+
+    private function webhook(mixed $value, string $at): void
+    {
+        $webhook = $this->reader->object($value, $at);
+        if ($webhook === null) {
+            return;
+        }
+
+        $this->reader->reportUnread($webhook, ['name', 'method', 'facts'], $at);
+        $name = $this->reader->spelling($webhook['name'] ?? null, $at.'.name');
+        $method = $this->reader->oneOf($webhook, 'method', self::METHODS, $at);
+        $unread = [];
+        $facts = $this->operationFacts($webhook['facts'] ?? null, $at.'.facts', $unread);
+        if ($name === null || $method === null) {
+            return;
+        }
+
+        if (array_key_exists(self::WEBHOOK.$name, $this->operations[$method] ?? [])) {
+            $this->reader->report($at, 'is a second entry for one webhook, so the webhook is left out');
+            $facts = null;
+        }
+
+        $this->webhooks[] = [$method, $name];
+        $this->operations[$method][self::WEBHOOK.$name][''] = $facts === null ? null : ['facts' => $facts, 'unread' => $unread, 'group' => null];
     }
 
     /**

@@ -212,7 +212,7 @@ final class DocumentGenerator
             $bag->addAll($webhookDiagnostics);
 
             foreach ($declarations as $declaration) {
-                $fragment = $this->processWebhook($declaration, $document, $documentId, $documentScope, $engine, $resolved, $components, $bag, $fragmentHash, $extensionClasses, $cache);
+                $fragment = $this->processWebhook($declaration, $document, $documentId, $documentScope, $engine, $resolved, $components, $bag, $fragmentHash, $extensionClasses, $cache, $assembling !== null);
                 if ($fragment !== null) {
                     $fragments[] = $fragment;
                     $bag->addAll($fragment->diagnostics);
@@ -752,6 +752,7 @@ final class DocumentGenerator
         string $fragmentHash,
         array $extensionClasses,
         FragmentCache $cache,
+        bool $keepsFacts,
     ): ?OperationFragment {
         $operationId = $this->identity->webhookId($documentId, $webhook->method, $webhook->name);
 
@@ -767,16 +768,18 @@ final class DocumentGenerator
             $dependencies = new RouteDependencies;
             $dependencies->addFiles($webhook->files);
 
+            $representation = RepresentationPolicy::fromConfig($document->representation, $document->integration('api_resources')['wrap'] ?? null);
             $converter = new SchemaConverter(
                 $resolved->typeToSchema,
                 $engine,
                 $components,
-                RepresentationPolicy::fromConfig($document->representation, $document->integration('api_resources')['wrap'] ?? null),
+                $representation,
                 $dependencies,
             );
 
             $diagnostics = [];
-            $operation = $this->webhookBuilder->build($webhook, $document, $converter, $webhook->source, $diagnostics);
+            $operation = $keepsFacts ? OperationDraft::keepingFacts($representation) : new OperationDraft($representation);
+            $this->webhookBuilder->build($operation, $webhook, $document, $converter, $webhook->source, $diagnostics);
             // Only a `#[Group]` puts a tag on a webhook, and so only one sends a tag through the mapper.
             if ($webhook->attributes->has(Group::class)) {
                 TagMapperKeying::record($dependencies, $document);
@@ -801,6 +804,7 @@ final class DocumentGenerator
                 componentResponseBases: $referencedResponseBases,
                 componentSecuritySchemeBases: $referencedSchemeBases,
                 webhook: true,
+                facts: $operation->factData(),
             );
 
             if (! self::degraded($engine) && ! $dependencies->cachingRefused()) {
