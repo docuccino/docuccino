@@ -1989,7 +1989,7 @@ when a registration path exists and the `emit()` signature settles.
     another: parameter descriptions 35/88, schema-property descriptions 224/229, missing examples
     110/117, missing operationId 110/117, no-error-responses 67/117.
   - Pipeline engine = core (`Core\Pipeline\{Assembler, FragmentCache, OperationPipeline,
-    OperationFragment, GenerationResult, AssemblyResult}` + `Core\Extensions\ResolvedExtensions`):
+    OperationFragment, DocumentCompiler, GenerationResult, AssemblyResult}` + `Core\Extensions\ResolvedExtensions`):
     a second adapter inherits the whole assemble→overlay→transform→hash→validate spine and
     its fragment caching for free. `DocumentGenerator`/`DocumentBuilder` stay in the adapter —
     the framework seam: route discovery, per-route context building, the booted-app environment
@@ -2701,7 +2701,7 @@ naming the callback, not one per route that threw through it. Held as a running 
 extension, such a finding is simply absent from a warm build: a cached route runs no extension, so
 nothing adds to the total, and the document says less than a cold one's for the same code. The seam is
 `RouteContext::notes()` — a bag of `(channel, key, value)` strings that rides `OperationFragment::$notes`
-— plus the gated `RouteNoteCollector` chain, which owns the aggregate. `DocumentGenerator::collectNotes()`
+— plus the gated `RouteNoteCollector` chain, which owns the aggregate. `DocumentCompiler::compile()`
 drains each fragment's notes into the matching collector for a fragment it just built and for one that came
 back warm ALIKE, so there is one path into an aggregate rather than two that can drift, and the summary a
 `DocumentTransformer` publishes is the same either way. Every fragment goes through it — a webhook's as
