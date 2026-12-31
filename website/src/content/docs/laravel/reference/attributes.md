@@ -49,7 +49,7 @@ All 46 attributes, grouped by what they do:
 | [`#[CookieParameter]`](#cookieparameter) | Add or patch a cookie parameter. |
 | [`#[BodyParameter]`](#bodyparameter) | Add or patch one property of the request body. |
 | [`#[RuleSchema]`](#ruleschema) | Document what a custom validation rule accepts. |
-| [`#[Hidden]`](#hidden) | Remove properties from a type's schema, or from a Data class's output only. |
+| [`#[Hidden]`](#hidden) | Remove properties from a type's schema. |
 | [`#[HiddenFromRequest]`](#hiddenfromrequest) | Remove a property of a Data class from the request body only. |
 | [`#[ExcludeFromDocs]`](#excludefromdocs) | Drop an operation from the docs. |
 | [`#[Internal]`](#internal) | Flag an operation `x-internal: true`. |
@@ -72,7 +72,7 @@ All 46 attributes, grouped by what they do:
 | [`#[CaseDescription]`](#casedescription) | Describe an enum case (`x-enumDescriptions`). |
 | [`#[Enum]`](#enum) | State every value a property takes. |
 | [`#[Mock]`](#mock) | Hint how a mock server should fake a property. |
-| [`#[Webhook]`](#webhook) | Publish a class as a webhook your API delivers. |
+| [`#[Webhook]`](#webhook) | Publish a type as a webhook your API delivers. |
 | [`#[WorkflowStep]`](#workflowstep) | Make this operation a step of a named workflow, published as Arazzo. |
 | [`#[ApiVersionChange]`](#apiversionchange) | Register one API version change, and the sentence consumers read about it. |
 | [`#[RenamedResponseField]`](#renamedresponsefield) | Declare a response field that older versions publish under another name. |

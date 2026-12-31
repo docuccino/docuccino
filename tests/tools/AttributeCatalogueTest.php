@@ -25,29 +25,30 @@ afterEach(function (): void {
     removeTemporaryDirectory($this->folder ?? null);
 });
 
-it('has written every class, and no class without an entry', function (): void {
+it('has written every file, and no class without an entry', function (): void {
     $classes = attribute_classes(shippedCatalogue());
 
     expect(attribute_faults($classes))->toBe('')
-        ->and(attribute_sync($classes, dirname(__DIR__, 2).'/php/attributes/src', check: true))->toBe([]);
+        ->and(attribute_sync(attribute_files($classes, shippedCatalogue()), dirname(__DIR__, 2), check: true))->toBe([]);
 });
 
 it('reports a class that is missing, changed or has no entry, and never deletes one', function (): void {
     $this->folder = temporaryDirectory('attributes');
-    $classes = ['A.php' => 'a', 'Versioning/B.php' => 'b'];
-    file_put_contents($this->folder.'/A.php', 'changed');
-    file_put_contents($this->folder.'/Extra.php', 'by hand');
+    $files = ['php/attributes/src/A.php' => 'a', 'go/docs/b.go' => 'b'];
+    mkdir($this->folder.'/php/attributes/src', recursive: true);
+    file_put_contents($this->folder.'/php/attributes/src/A.php', 'changed');
+    file_put_contents($this->folder.'/php/attributes/src/Extra.php', 'by hand');
 
-    $steps = ' is not what the catalogue says; edit attributes/catalogue.yaml and not the class, run `composer sync-attributes`, and update the attribute on the website\'s attributes page';
+    $steps = ' is not what the catalogue says; edit attributes/catalogue.yaml and not the file, run `composer sync-attributes`, and update the attribute on the website\'s attributes page';
 
-    expect(attribute_sync($classes, $this->folder, check: true))->toBe([
-        'A.php'.$steps,
-        'Versioning/B.php'.$steps,
-        'Extra.php has no entry in the catalogue; add one or delete it',
+    expect(attribute_sync($files, $this->folder, check: true))->toBe([
+        'php/attributes/src/A.php'.$steps,
+        'go/docs/b.go'.$steps,
+        'php/attributes/src/Extra.php has no entry in the catalogue; add one or delete it',
     ])
-        ->and(attribute_sync($classes, $this->folder, check: false))->toBe(['Extra.php has no entry in the catalogue; add one or delete it'])
-        ->and(file_get_contents($this->folder.'/Versioning/B.php'))->toBe('b')
-        ->and(file_get_contents($this->folder.'/Extra.php'))->toBe('by hand');
+        ->and(attribute_sync($files, $this->folder, check: false))->toBe(['php/attributes/src/Extra.php has no entry in the catalogue; add one or delete it'])
+        ->and(file_get_contents($this->folder.'/go/docs/b.go'))->toBe('b')
+        ->and(file_get_contents($this->folder.'/php/attributes/src/Extra.php'))->toBe('by hand');
 });
 
 it('keeps in PHP what nothing reads', function (): void {
@@ -82,6 +83,24 @@ it('refuses an entry PHP cannot load', function (string $name, string $options):
     'a name PHP keeps for itself' => ['List', '{ name: a, type: string, description: An option }'],
     'the name of the attribute it is marked with' => ['Attribute', '{ name: a, type: string, description: An option }'],
 ]);
+
+it('refuses a Go function that would be two things', function (): void {
+    $catalogue = attribute_catalogue(<<<'YAML'
+        Marked: { description: One., places: [operation], effect: Some., options: [{ name: noted, type: string, default: null, description: An option }] }
+        Noted: { description: Two., places: [operation], effect: Some., options: [{ name: text, type: string, description: An option }, { name: file, type: string, default: null, description: An option }] }
+        YAML);
+
+    expect(fn (): string => go_source($catalogue))->toThrow(RuntimeException::class, 'Noted is an attribute and an option in Go')
+        ->and(go_source(['Noted' => ['names' => ['go' => 'Note']] + $catalogue['Noted']] + $catalogue))->toContain('func Note(', 'func Noted(');
+});
+
+it('names in Go every tag a field can have', function (): void {
+    $onFields = array_filter(shippedCatalogue(), static fn (array $attribute): bool => in_array('field', $attribute['places'], true) && ! isset($attribute['not']['go']));
+    preg_match_all('/^\/\/\t(\w+)\S* +([A-Z]\w+): /m', (string) file_get_contents(dirname(__DIR__, 2).'/go/docs/docs.go'), $tags);
+
+    expect($tags[2])->toEqualCanonicalizing(array_keys($onFields))
+        ->and($tags[1])->toBe(array_map(lcfirst(...), $tags[2]));
+});
 
 it('names only facts the bundle has', function (): void {
     $defs = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/docs/design/multi-language/facts.schema.json'), true)['$defs'];

@@ -9,7 +9,7 @@ namespace Docuccino\Attributes;
 use Attribute;
 
 /**
- * Remove properties from a type's schema, or from a Data class's output only.
+ * Remove properties from a type's schema.
  *
  * On a field it removes that field. On a type it removes the fields it names.
  *

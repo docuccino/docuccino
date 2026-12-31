@@ -120,6 +120,8 @@ What lives where:
   that says what its members mean.
 - `php/attributes` — `docuccino/attributes`, dependency-free attribute classes. They are **generated**: edit
   the catalogue and run `composer sync-attributes`, then update the website's attributes reference.
+- `go/docs` — the same attributes as a Go package, not published yet. `attributes.go` is generated with the PHP
+  classes; run `go vet ./... && go test ./...` there after a change.
 - `php/inference-phpstan` — `docuccino/inference-phpstan`, PHPStan/Larastan inference behind
   core's `TypeEngine`.
 - `php/laravel` — `docuccino/laravel`, the Laravel adapter (provider, config, commands, viewer,

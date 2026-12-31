@@ -22,7 +22,7 @@ final readonly class PathParameter
      * @param  string|null  $description  What it identifies, for the consumer
      * @param  string|null  $format  The JSON Schema format, such as `uuid`
      * @param  mixed  $example  An example value
-     * @param  list<string|int|float|bool|null>|null  $enum  Every value the server takes; without a `type`, the type is that of the values
+     * @param  list<string|int|float|bool|null>|null  $enum  Every value the server takes; where no type is stated, it is that of the values
      */
     public function __construct(
         public string $name,
