@@ -29,6 +29,7 @@ final readonly class QueryParameter
      * @param  bool|null  $required  Whether the server insists on it; null says nothing
      * @param  mixed  $default  What the server uses where it is not sent
      * @param  mixed  $example  An example value
+     * @param  list<string|int|float|bool|null>|null  $enum  Every value the server takes; without a `type`, the type is that of the values
      */
     public function __construct(
         public ?string $name = null,
@@ -38,5 +39,6 @@ final readonly class QueryParameter
         public ?bool $required = null,
         public mixed $default = null,
         public mixed $example = null,
+        public ?array $enum = null,
     ) {}
 }

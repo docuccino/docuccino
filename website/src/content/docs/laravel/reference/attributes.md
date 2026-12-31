@@ -1,6 +1,6 @@
 ---
 title: Attributes reference
-description: The docuccino/attributes package — all 45 attributes with signatures and examples.
+description: The docuccino/attributes package — all 46 attributes with signatures and examples.
 ---
 
 
@@ -36,7 +36,7 @@ say `list<T>` or `array<string, T>` for the one you mean.
 
 ## At a glance
 
-All 45 attributes, grouped by what they do:
+All 46 attributes, grouped by what they do:
 
 | Attribute | Does |
 | --- | --- |
@@ -70,6 +70,7 @@ All 45 attributes, grouped by what they do:
 | [`#[ErrorComponent]`](#errorcomponent) | Name the shared component an error publishes under, on the error itself or on the function that renders it. |
 | [`#[Example]`](#example) | Pin example payloads — one, or several named ones — on a response, the request body or a parameter. |
 | [`#[CaseDescription]`](#casedescription) | Describe an enum case (`x-enumDescriptions`). |
+| [`#[Enum]`](#enum) | State every value a property takes. |
 | [`#[Mock]`](#mock) | Hint how a mock server should fake a property. |
 | [`#[Webhook]`](#webhook) | Publish a class as a webhook your API delivers. |
 | [`#[WorkflowStep]`](#workflowstep) | Make this operation a step of a named workflow, published as Arazzo. |
@@ -283,6 +284,7 @@ public function __construct(
     public ?bool $required = null,
     public mixed $default = null,
     public mixed $example = null,
+    public ?array $enum = null,
 )
 ```
 
@@ -324,6 +326,17 @@ Leave `name` off there — the name comes from `AllowedFilter::custom`, and one 
 Everywhere else a declaration with no `name` documents nothing, and is reported as
 [`attribute.query-parameter-unnamed`](/laravel/reference/diagnostics/#attributes).
 
+`enum` lists every value the server takes, on each of the parameter attributes and on `#[BodyParameter]`.
+Use it when the check is in your own code, where Docuccino can't see it:
+
+```php
+#[QueryParameter('sort', description: 'The order of the list.', enum: ['-created_at', 'created_at'])]
+```
+
+The names a generated client uses are made from the values, as for every other enum. Without a `type`, the
+parameter's type is that of the values; where Docuccino found the parameter to be a list, as `sort` is with
+Query Builder, they are the values of each item. If the values are a PHP enum, name its class in `type` instead.
+
 ### `#[PathParameter]`
 
 ```php
@@ -333,6 +346,7 @@ public function __construct(
     public ?string $description = null,
     public ?string $format = null,
     public mixed $example = null,
+    public ?array $enum = null,
 )
 ```
 
@@ -365,6 +379,7 @@ public function __construct(
     public ?string $format = null,
     public ?bool $required = null,
     public mixed $example = null,
+    public ?array $enum = null,
 )
 ```
 
@@ -383,6 +398,7 @@ public function __construct(
     public ?string $format = null,
     public ?bool $required = null,
     public mixed $example = null,
+    public ?array $enum = null,
 )
 ```
 
@@ -401,6 +417,7 @@ public function __construct(
     public ?string $format = null,
     public ?bool $required = null,
     public mixed $example = null,
+    public ?array $enum = null,
 )
 ```
 
@@ -1316,6 +1333,32 @@ enum Status: string {
     case Pending = 'pending';
 }
 ```
+
+### `#[Enum]`
+
+Targets `PROPERTY`.
+
+```php
+public function __construct(array $values) // stored as list<string|int|float|bool|null> $values
+```
+
+Lists every value a property takes, for one whose type doesn't show it:
+
+```php
+final class ShipmentData
+{
+    #[Enum(['draft', 'sent'])]
+    public string $state;
+}
+```
+
+In a list property they are the values of each item, and in a map those of each key. A property that can be null
+still can. The list is your word: the document calls any other value invalid. If the values are a PHP enum, type
+the property as that enum instead, or write `Status::Sent->value` to list some of them.
+
+A property typed only `array` doesn't show what it holds, so its list is reported as
+[`attribute.enum-unusable`](/laravel/reference/diagnostics/#attributes) and not published. Say it in the
+docblock: `@var list<string>` or `@var array<string, string>`.
 
 ### `#[Mock]`
 

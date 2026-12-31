@@ -41,6 +41,7 @@ const ATTRIBUTE_TYPES = [
     'integer|string' => ['int|string'],
     'list<string>' => ['array', 'list<string>'],
     'list<string|number>' => ['array', 'list<string|int|float>'],
+    'list<scalar>' => ['array', 'list<string|int|float|bool|null>'],
     'map<string>' => ['array', 'array<string, string>'],
     'map<value>' => ['array', 'array<string, mixed>'],
 ];
