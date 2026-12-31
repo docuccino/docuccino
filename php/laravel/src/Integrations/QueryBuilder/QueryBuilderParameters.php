@@ -295,7 +295,7 @@ final class QueryBuilderParameters
 
     /**
      * What the filter accepts that its schema cannot say — a list matched as `whereIn`, an empty value that
-     * matches rows with none, a default its schema could not carry — as one paragraph, or null where it
+     * matches rows with none, a value it ignores, a default its schema could not carry — as one paragraph, or null where it
      * accepts nothing more. True whatever describes the filter, so a description an author writes over it
      * keeps these beneath.
      */
@@ -307,6 +307,9 @@ final class QueryBuilderParameters
         }
         if (self::matchesEmptyAsNull($filter)) {
             $notes[] = self::NULLABLE_NOTE;
+        }
+        if ($filter->ignoredValues() !== []) {
+            $notes[] = sprintf('Sending `%s` applies no filter.', implode('` or `', $filter->ignoredValues()));
         }
         if ($filter->hasDefault && self::schemaDefault($filter, self::valueSchema($filter, $config), $config) === null) {
             $notes[] = self::defaultsSentence(array_map(
