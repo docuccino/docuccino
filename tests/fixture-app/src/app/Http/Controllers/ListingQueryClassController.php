@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\ListingGrade;
 use App\Exports\ListingWorkbook;
 use App\Models\Listing;
 use App\Queries\ListingList;
@@ -11,6 +12,7 @@ use App\Queries\ListingQuery;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Events\Event;
+use Modules\Billing\InvoiceFilters;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
@@ -89,5 +91,17 @@ final class ListingQueryClassController extends Controller
             ->allowedSorts('title')
             ->allowedIncludes('employer')
             ->paginate($size);
+    }
+
+    /**
+     * With a filter of an enum that is not there to load.
+     *
+     * @return LengthAwarePaginator<int, Listing>
+     */
+    public function graded(): LengthAwarePaginator
+    {
+        return QueryBuilder::for(Listing::class)
+            ->allowedFilters('title', InvoiceFilters::enum('views', ListingGrade::class), AllowedFilter::exact('id'))
+            ->paginate();
     }
 }

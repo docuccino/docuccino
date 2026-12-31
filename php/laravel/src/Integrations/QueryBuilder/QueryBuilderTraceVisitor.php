@@ -422,6 +422,16 @@ final class QueryBuilderTraceVisitor implements FollowsReturnType, TraceVisitor
     /** Folds one allow-list expression into an entry, defers it to the engine, or records it unresolved. */
     private function collect(Node\Expr $expr, ?Node $itemNode, string $bucket, string $defaultKind, string $method, TypeScope $scope): void
     {
+        try {
+            $this->readEntry($expr, $itemNode, $bucket, $defaultKind, $method, $scope);
+        } catch (Throwable) {
+            // One entry that cannot be read makes the list incomplete, and never shorter without a word.
+            $this->recordUnresolved(new QbEntrySlot($bucket, $defaultKind, $method, $itemNode, $scope->location($expr), new QbModifiers));
+        }
+    }
+
+    private function readEntry(Node\Expr $expr, ?Node $itemNode, string $bucket, string $defaultKind, string $method, TypeScope $scope): void
+    {
         [$base, $modifiers] = $this->peelModifiers($expr, $scope);
         $slot = new QbEntrySlot($bucket, $defaultKind, $method, $itemNode, $scope->location($expr), $modifiers);
 
@@ -501,18 +511,18 @@ final class QueryBuilderTraceVisitor implements FollowsReturnType, TraceVisitor
         $this->slots[$token] = $slot;
         $this->record($slot->bucket, new QbEntry($token, 'pending'));
 
-        $queued = $scope->deferReturnFold($base, function (?ConstValue $value, ?Node\Expr $returned) use ($token): void {
-            $this->resolveSlot($token, $value, $returned);
-        });
-        if ($queued) {
-            return true;
+        $queued = false;
+        try {
+            return $queued = $scope->deferReturnFold($base, function (?ConstValue $value, ?Node\Expr $returned) use ($token): void {
+                $this->resolveSlot($token, $value, $returned);
+            });
+        } finally {
+            // Nothing queued, so nothing will ever fill the slot: take it back out and let the caller degrade.
+            if (! $queued) {
+                unset($this->slots[$token]);
+                $this->replaceSlot($slot->bucket, $token, []);
+            }
         }
-
-        // Nothing queued, so nothing will ever fill the slot: take it back out and let the caller degrade.
-        unset($this->slots[$token]);
-        $this->replaceSlot($slot->bucket, $token, []);
-
-        return false;
     }
 
     /**
@@ -579,11 +589,15 @@ final class QueryBuilderTraceVisitor implements FollowsReturnType, TraceVisitor
     /** One folded value as an entry, with the modifiers its own chain carries merged under the call site's. */
     private function foldedEntry(QbEntrySlot $slot, ConstValue $value, ?Node\Expr $valueNode, ?Node $itemNode): ?QbEntry
     {
-        $entry = $this->entryFor($value, $slot->defaultKind);
+        try {
+            $entry = $this->entryFor($value, $slot->defaultKind);
 
-        return $entry === null
-            ? null
-            : $this->entryWithContext($entry, $value, $slot, $valueNode, null, $itemNode, $this->chainModifiers($value));
+            return $entry === null
+                ? null
+                : $this->entryWithContext($entry, $value, $slot, $valueNode, null, $itemNode, $this->chainModifiers($value));
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
@@ -1002,7 +1016,7 @@ final class QueryBuilderTraceVisitor implements FollowsReturnType, TraceVisitor
     {
         foreach ($value->args as $arg) {
             if ($arg->isScalar() && is_string($arg->scalar) && $arg->scalar !== ''
-                && enum_exists($arg->scalar) && is_subclass_of($arg->scalar, BackedEnum::class)
+                && DeclarationFiles::isEnum($arg->scalar) && DeclarationFiles::isSubclassOf($arg->scalar, BackedEnum::class)
             ) {
                 return $arg->scalar;
             }
