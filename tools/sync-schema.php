@@ -33,6 +33,8 @@ declare(strict_types=1);
  * `.json` could not see it. The copy also ran one way only, so a file deleted from `spec/` kept
  * shipping for ever with the suite green. Both are handled below.
  *
+ * The pack schema (spec/pack/<version>/) is one file that references nothing, so it is copied alone.
+ *
  *   composer sync-schema         # embed, then copy spec/ -> php/core/resources/ (run to refresh)
  *   composer sync-schema:check   # fail (exit 1) if either half is not what a run would write
  *
@@ -45,7 +47,6 @@ declare(strict_types=1);
 
 $root = dirname(__DIR__);
 $source = $root.'/spec/uir';
-$destination = $root.'/php/core/resources/spec/uir';
 
 // Anything but `--check` is a typo, and a typo tolerated inside a guard job would run the WRITING
 // form and report green for having run at all.
@@ -434,48 +435,61 @@ foreach (array_unique(array_map(static fn (string $name): string => explode('/',
     }
 }
 
-// A file the package ships that spec/ no longer authors keeps a schema alive that nobody maintains,
-// and it ships inside the release. Removed rather than left, the same as the website copy does.
-foreach (array_diff($schemaFiles($destination), $canonical) as $orphan) {
-    if ($check) {
-        fwrite(STDERR, 'php/core/resources/spec/uir/'.$orphan." is shipped but spec/ no longer publishes it — run composer sync-schema.\n");
-        $drift = true;
-
-        continue;
-    }
-
-    if (! unlink($destination.'/'.$orphan)) {
-        fwrite(STDERR, "Could not remove {$destination}/{$orphan}.\n");
-
-        exit(1);
-    }
-
-    echo 'Removed php/core/resources/spec/uir/'.$orphan.' (no longer published by spec/).'.PHP_EOL;
+$packs = [];
+foreach ($schemaFiles($root.'/spec/pack') as $name) {
+    $packs[$name] = (string) file_get_contents($root.'/spec/pack/'.$name);
 }
 
-foreach ($canonical as $name) {
-    $to = $destination.'/'.$name;
+if ($packs === []) {
+    $fail('No pack schemas found under spec/pack.');
+}
 
-    if ($check) {
-        if (! is_file($to) || file_get_contents($to) !== $finished[$name]) {
-            fwrite(STDERR, 'php/core/resources/spec/uir/'.$name." has drifted from spec/uir/{$name} — run composer sync-schema.\n");
+foreach (['uir' => ['UIR', $finished], 'pack' => ['Pack', $packs]] as $family => [$label, $schemas]) {
+    $destination = $root.'/php/core/resources/spec/'.$family;
+
+    // A file the package ships that spec/ no longer authors keeps a schema alive that nobody maintains,
+    // and it ships inside the release. Removed rather than left, the same as the website copy does.
+    foreach (array_diff($schemaFiles($destination), array_keys($schemas)) as $orphan) {
+        if ($check) {
+            fwrite(STDERR, 'php/core/resources/spec/'.$family.'/'.$orphan." is shipped but spec/ no longer publishes it — run composer sync-schema.\n");
             $drift = true;
-        } else {
-            echo 'UIR schema '.$name.': in sync.'.PHP_EOL;
+
+            continue;
         }
 
-        continue;
+        if (! unlink($destination.'/'.$orphan)) {
+            fwrite(STDERR, "Could not remove {$destination}/{$orphan}.\n");
+
+            exit(1);
+        }
+
+        echo 'Removed php/core/resources/spec/'.$family.'/'.$orphan.' (no longer published by spec/).'.PHP_EOL;
     }
 
-    @mkdir(dirname($to), 0755, true);
+    foreach ($schemas as $name => $text) {
+        $to = $destination.'/'.$name;
 
-    if (file_put_contents($to, $finished[$name]) === false) {
-        fwrite(STDERR, "Could not write {$to}.\n");
+        if ($check) {
+            if (! is_file($to) || file_get_contents($to) !== $text) {
+                fwrite(STDERR, 'php/core/resources/spec/'.$family.'/'.$name." has drifted from spec/{$family}/{$name} — run composer sync-schema.\n");
+                $drift = true;
+            } else {
+                echo $label.' schema '.$name.': in sync.'.PHP_EOL;
+            }
 
-        exit(1);
+            continue;
+        }
+
+        @mkdir(dirname($to), 0755, true);
+
+        if (file_put_contents($to, $text) === false) {
+            fwrite(STDERR, "Could not write {$to}.\n");
+
+            exit(1);
+        }
+
+        echo 'Synced spec/'.$family.'/'.$name.' -> php/core/resources/spec/'.$family.'/'.$name.PHP_EOL;
     }
-
-    echo 'Synced spec/uir/'.$name.' -> php/core/resources/spec/uir/'.$name.PHP_EOL;
 }
 
 if ($drift) {

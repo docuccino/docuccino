@@ -177,6 +177,7 @@ export default defineConfig({
 					label: 'Guides',
 					items: [
 						{ label: 'Customizing the output', slug: 'laravel/guides/customizing-output' },
+						{ label: 'Packs', slug: 'laravel/guides/packs' },
 						{ label: 'The viewer', slug: 'laravel/guides/viewer' },
 						{ label: 'Multiple documents', slug: 'laravel/guides/multiple-documents' },
 						{ label: 'Adding your own pages', slug: 'laravel/guides/narrative-content' },
@@ -201,7 +202,10 @@ export default defineConfig({
 				},
 				{
 					label: 'Extending',
-					items: [{ label: 'Writing an integration', slug: 'extending/extension-authoring' }],
+					items: [
+						{ label: 'Writing a pack', slug: 'extending/packs' },
+						{ label: 'Writing an integration', slug: 'extending/extension-authoring' },
+					],
 				},
 				{
 					// These pages carry the migration walkthroughs too, so the label says so — it's the

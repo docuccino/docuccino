@@ -34,6 +34,10 @@ function allowedAssociativeJsonDecodes(): array
         // command asks what namespace a generated class carries.
         'php/laravel/src/Support/Psr4Namespaces.php::psr4' => 'composer.json → autoload psr-4 map',
 
+        // Reads which installed packages ship a pack: names, directories and a list of paths. Never a
+        // document; the packs themselves go through `PackReader`.
+        'php/laravel/src/Packs/PackFiles.php::packages' => 'installed.json → package names, directories and pack paths',
+
         // Pulls `dependencies[].file` PATH STRINGS out of stored fragments for `docuccino:watch`. The
         // fragment BODY is read by `FragmentCache`, which goes through JsonValue; nothing here reaches it.
         'php/laravel/src/Pipeline/FragmentStore.php::dependencyFiles' => 'fragment manifest → dependency paths',

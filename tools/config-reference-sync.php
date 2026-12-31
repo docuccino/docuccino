@@ -77,6 +77,7 @@ const CONFIG_REFERENCE_SECTIONS = [
     '### `export`' => 'documents.*.export',
     '### `versioning`' => 'documents.*.versioning',
     '## Extensions' => 'extensions',
+    '## Packs' => 'packs',
     '## Lint' => 'lint',
     '### Data leakage' => 'lint.leakage',
     '### Descriptions' => 'lint.descriptions',

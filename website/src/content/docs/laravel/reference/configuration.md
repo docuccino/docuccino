@@ -7,7 +7,7 @@ description: Every configuration key Docuccino reads and what it does.
 Docuccino reads two files, and they do not overlap.
 
 **`docuccino.yaml`**, at the root of your project, holds everything that shapes a **document**:
-`documents`, `extensions`, `lint`, `diagnostics`, `engine` and `cache.enabled`. A command reads it once
+`documents`, `extensions`, `packs`, `lint`, `diagnostics`, `engine` and `cache.enabled`. A command reads it once
 per build, so nothing your application serves ever parses it.
 
 **`config/docuccino.php`** holds only what Laravel reads while it **boots** or on a **viewer
@@ -668,6 +668,19 @@ extensions: [] # e.g. ['App\Docs\InvoiceTotalsExtension']
 
 Class-strings resolved from the container and merged with programmatic `Docuccino::extend()`
 registrations **at build time, never at boot**. See [extension authoring](/extending/extension-authoring/).
+
+## Packs
+
+```yaml
+packs:
+  - 'docs/packs/acme-iban.yaml'
+```
+
+The [packs](/laravel/guides/packs/) your project writes itself: YAML or JSON files that say what a
+validation rule or an exception means. Paths are relative to your project root. There are none by default.
+
+A pack an installed package ships needs no line here. Where a listed pack and a package's describe the
+same rule or exception, the listed one is used.
 
 ## Lint
 

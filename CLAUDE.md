@@ -75,6 +75,7 @@ spec/uir/<version>/          the published JSON Schemas (the long-term product),
                              it is two files: schema.json (the whole document) and
                              extension.schema.json (`x-docuccino` alone, applicable on top of
                              any OpenAPI document).
+spec/pack/<version>/         the pack format's schema, published and synced the same way.
 tests/fixture-app/           the real-engine fixture app: tracked overlay sources in src/,
                              recreate recipe in setup.md, and the provisioned Laravel +
                              Larastan install in app/ (gitignored — recreate per

@@ -270,6 +270,22 @@ key, or — for the four that are about the file itself — the file.
 | `config.export-path-ignored` | info | A document sets both `export.targets` and `export.path`, and targets win, so the path is never written | Delete the `export.path` key |
 | `integration.disabled` | info | An integration's package is installed, but the integration is off — either opt-in and never switched on, or explicitly disabled | Set `integrations.<key>.enabled = true` if you want its contributions. The message names the package and the key |
 
+## Packs
+
+What a [pack](/laravel/guides/packs/) says that Docuccino couldn't use. The document is built either
+way, without the part the message names.
+
+| Code | Severity | What it means | What to do |
+|---|---|---|---|
+| `pack.invalid` | warning | A pack holds something the format doesn't have, so none of the file is used. There's one message for each thing to change, with its line and key | Correct the key the message names |
+| `pack.missing` | warning | A path in `packs`, or in a package's `composer.json`, names no file | Fix the path. Yours are read relative to your project root |
+| `pack.escapes-root` | error | A path leads outside your project, or outside the package that names it, so it wasn't read | Move the pack inside |
+| `pack.contested` | error | Two packs from the same place — both yours, or both from packages — describe one rule or exception, or share a name, so neither is used for it | Keep one. If both are from packages, describe the rule in a pack of your own, which is used instead |
+| `pack.reserved` | warning | A pack describes a rule Laravel defines, which Docuccino already reads, or a package's pack describes an exception of Laravel, Symfony or PHP | Remove the entry. If your application does answer that exception this way, describe it in a pack of your own |
+| `pack.class-missing` | warning | Your own pack names a class that can't be loaded, or isn't spelled as its declaration spells it, so that entry does nothing | Fix the class name and its namespace, capitals included |
+| `pack.entry-unapplied` | warning | A pack describes the rule, but not as this field uses it: an argument couldn't be read, or the field's other rules say it's another type. The field is documented without the rule. Also raised for an entry nothing could use: its `$arg` names a parameter the constructor doesn't have, or its class stands for other rules, has a `#[RuleSchema]`, or is no exception | Do what the message says: write the argument by position as a plain value, correct the type or the parameter's name, or remove the entry |
+| `pack.status-differs` | warning | A pack gives an exception one status and your code gives it another, so the code's is published | Correct the status in the pack |
+
 ## Package integrations
 
 What each package integration couldn't recover from your code. Every one of these degrades to a

@@ -1,0 +1,115 @@
+---
+title: Packs
+description: Document the validation rules and exceptions of a package you can't edit, with a few lines of YAML.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Docuccino reads your code. It can't read the inside of a rule object that checks a value in PHP, so a
+field validated by `new Iban` is published without what `Iban` checks, and a
+`validation.rule-unrecoverable` notice names it. A **pack** is a small YAML file that says what such a
+rule means. It works for exceptions too.
+
+If the class is yours, put [`#[RuleSchema]`](/laravel/documenting/requests/#documenting-a-custom-rule)
+on it instead. Packs are for the classes you can't edit.
+
+## Packs you already have
+
+A package can ship its own pack. There's nothing to configure: `docuccino:export` uses it and says so.
+
+```
+default: applied pack acme-iban (vendor/acme/iban/docuccino-pack.yaml).
+```
+
+A pack that is for another version of the package is skipped, and the line says which versions it is for.
+
+## Write one for your project
+
+<Steps>
+
+1. **Create the file.** Anywhere in your project will do.
+
+   ```yaml title="docs/packs/acme-iban.yaml"
+   # yaml-language-server: $schema=https://spec.docuccino.app/pack/1/schema.json
+   pack: 1
+   name: acme-iban
+   constraints:
+     Acme\Iban\Rules\Iban:
+       description: An international bank account number.
+       schema:
+         type: string
+         minLength: 15
+         maxLength: 34
+   ```
+
+2. **List it** in `docuccino.yaml`.
+
+   ```yaml title="docuccino.yaml"
+   packs:
+     - 'docs/packs/acme-iban.yaml'
+   ```
+
+3. **Export.** Every field that uses the rule is documented, wherever it is.
+
+   ```bash
+   php artisan docuccino:export
+   ```
+
+</Steps>
+
+<Tabs>
+<TabItem label="Your code">
+
+```php
+$request->validate([
+    'account' => ['required', new Iban],
+]);
+```
+
+</TabItem>
+<TabItem label="Generated OpenAPI">
+
+```json
+"account": {
+  "type": "string",
+  "minLength": 15,
+  "maxLength": 34,
+  "description": "An international bank account number."
+}
+```
+
+</TabItem>
+</Tabs>
+
+[Writing a pack](/extending/packs/) lists everything a pack can say.
+
+<Aside type="caution" title="Say no more than the rule checks">
+A pack is taken at its word. If it says `maxLength: 22` and the rule accepts 34 characters, your
+clients will refuse values your server takes. When you aren't sure of a limit, leave it out.
+</Aside>
+
+## What wins
+
+A pack fills a gap, so anything closer to your code is used before it:
+
+| What | Used instead of a pack |
+|---|---|
+| `#[RuleSchema]` on the rule class | Yes |
+| Attributes on your action, overlays | Yes, for each thing they say |
+| Your exception handler, where Docuccino can read it | Yes |
+| A `RuleTransformer` or `ExceptionToResponse` you registered | Yes |
+| Your own pack, over one a package ships | Yes, rule by rule |
+
+Two packs from the same place that describe one rule are an error, and neither is used for it. If two
+packages disagree, describe the rule in your own pack.
+
+## When a pack isn't used
+
+Each of these is reported with the file, and the line where there is one. The
+[diagnostics reference](/laravel/reference/diagnostics/#packs) lists them all.
+
+- **The file has a mistake in it.** None of it is used until you correct it.
+- **An argument couldn't be read.** A pack can take a limit from `new WordLimit(120)`, but not from
+  `new WordLimit($limit)` or `new WordLimit(max: 120)`. The field is published without that rule.
+- **The field is another type.** A pack that says `string` isn't used on a field your rules call an
+  `integer`.

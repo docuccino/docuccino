@@ -1,0 +1,201 @@
+---
+title: Writing a pack
+description: Ship one YAML file with your package, and every application that uses it gets your rules and errors documented.
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+A pack is a YAML or JSON file that tells Docuccino what your validation rules and exceptions mean. You
+ship it with your package. Applications that install the package get their API documented properly,
+with no code from you or from them.
+
+## From nothing to a working pack
+
+<Steps>
+
+1. **Add the file** to your package.
+
+   <FileTree>
+   - acme-iban/
+     - composer.json
+     - **docuccino-pack.yaml**
+     - src/
+       - Rules/
+         - Iban.php
+   </FileTree>
+
+   ```yaml title="docuccino-pack.yaml"
+   # yaml-language-server: $schema=https://spec.docuccino.app/pack/1/schema.json
+   pack: 1
+   name: acme-iban
+   constraints:
+     Acme\Iban\Rules\Iban:
+       description: An international bank account number.
+       schema:
+         type: string
+         minLength: 15
+         maxLength: 34
+   errors:
+     Acme\Iban\BankUnreachable:
+       status: 503
+       description: The bank did not answer. Try again.
+   ```
+
+2. **Name it** in your `composer.json`. Paths are relative to your package, and can't leave it.
+
+   ```json title="composer.json"
+   {
+     "extra": {
+       "docuccino": {
+         "packs": ["docuccino-pack.yaml"]
+       }
+     }
+   }
+   ```
+
+3. **Try it** in an application that requires your package. Run `composer update acme/iban` first, since
+   Composer records the `extra` block when it installs.
+
+   ```bash
+   php artisan docuccino:validate
+   ```
+
+   ```
+   default: applied pack acme-iban (vendor/acme/iban/docuccino-pack.yaml).
+   ```
+
+</Steps>
+
+A mistake in the file is reported with its line and key, and the file isn't used until it is corrected.
+The first line of the example is for your editor: with a YAML language server it completes the keys and
+marks a mistake as you type. In a JSON pack, write the
+[schema's address](https://spec.docuccino.app/pack/1/schema.json) as `$schema`.
+
+## The file
+
+| Key | Required | What it is |
+|---|---|---|
+| `$schema` | no | The schema's address, for editors. Only useful in a JSON pack |
+| `pack` | yes | The format version. Always `1` |
+| `name` | yes | Lower-case letters, digits and hyphens. Published in the full document as the source of what the pack says |
+| `when` | no | The versions it is true for. See [below](#only-for-some-versions) |
+| `constraints` | no | [Validation rules](#validation-rules) |
+| `errors` | no | [Exceptions](#exceptions) |
+
+## Validation rules
+
+Write a rule object by its class name, with the namespace. Write a rule you added with
+`Validator::extend()` by its name.
+
+| Key | Required | What it is |
+|---|---|---|
+| `schema` | yes | What the rule accepts, in JSON Schema |
+| `description` | no | A sentence for whoever reads the API's documentation |
+
+The schema can use `type`, `format`, `pattern`, `enum`, `minLength`, `maxLength`, `minItems`,
+`maxItems`, `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum`. A `pattern` is published exactly
+as you write it, and has to be a regular expression JavaScript accepts with its `u` flag, without the slashes.
+What validators read apart is refused, with a message that says what to write instead: a back reference, a
+look-behind, a `\u` escape, and any property but a short general category such as `\p{L}`.
+
+Spell a class exactly as it is declared, capitals included.
+
+The entry is for that class alone. A subclass may accept more, so it needs an entry of its own.
+
+<Aside type="caution" title="Say no more than the rule checks">
+Clients refuse whatever your schema refuses. A limit you leave out costs them a little precision; a limit
+that is too tight stops a value your rule accepts. Whatever you write must hold however the rule object is
+built, methods called on it afterwards included.
+</Aside>
+
+### Limits from arguments
+
+Where a limit is an argument, name the argument. For a class that is the constructor parameter:
+
+```php
+new WordLimit(120); // __construct(int $max = 40)
+```
+
+```yaml
+constraints:
+  Acme\Text\Rules\WordLimit:
+    schema:
+      type: string
+      maxLength: { $arg: max }
+```
+
+For a rule string it is the position, counted from 0, so this reads the `40` in `words:40`:
+
+```yaml
+constraints:
+  words:
+    schema:
+      maxLength: { $arg: 0 }
+```
+
+An argument can fill any numeric limit, and an `enum` where the parameter takes a list. It is known when
+it is written as a plain value by position, or left to a default of `int`, `float`, `string` or `bool`
+that the class itself states.
+Where it isn't known, the field is documented without your rule and the application is told why.
+
+## Exceptions
+
+An entry answers for the class and for its subclasses, unless a subclass has an entry of its own.
+
+Describe the exceptions your package defines. An entry for one of Laravel's, Symfony's or PHP's own, such as
+`Exception`, isn't used: it would change errors your package has nothing to do with. Only an application's own
+pack can describe those.
+
+| Key | Required | What it is |
+|---|---|---|
+| `status` | yes | The HTTP status it is sent with |
+| `description` | no | What went wrong, for whoever calls the API. Defaults to the status's own phrase |
+| `schema` | no | The body, in JSON Schema. Without one, only the status and description are published |
+| `component` | no | The name generated clients give the error. Needs a `schema` |
+| `mediaType` | no | Defaults to `application/json`. Needs a `schema` |
+
+```yaml
+errors:
+  Acme\Iban\BankUnreachable:
+    status: 503
+    component: BankUnreachable
+    schema:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+```
+
+If an application renders your exception in its own handler, that is what gets published. The same goes for
+a `render()` method on the exception that Docuccino can read.
+
+Docuccino doesn't read the code of installed packages, so it can't see your package throw. An operation gets
+the error when the application's own code throws the exception, or when a method that calls your package
+declares it:
+
+```php
+/** @throws BankUnreachable */
+public function send(Transfer $transfer): void
+{
+    $this->bank->submit($transfer);
+}
+```
+
+## Only for some versions
+
+A pack you ship is always the right one for the version it ships with, so it needs no `when`. Use it in a
+pack about somebody else's package:
+
+```yaml
+when:
+  package: acme/iban
+  from: '2.0' # the first version it is true for
+  below: '3.0' # the first version it is no longer true for
+```
+
+Both are optional, and quoted so that YAML doesn't read `1.10` as a number.
+
+## What a pack can't do
+
+A pack is data. It can't include other files, fetch a URL, hold a `$ref`, or run anything. If a rule needs a
+decision, [write an integration](/extending/extension-authoring/) instead.
