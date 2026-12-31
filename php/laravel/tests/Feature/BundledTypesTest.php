@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Docuccino\Core\Extensions\Context\DocumentConfig;
 use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Core\Facts\ValueReader;
 use Docuccino\Core\Pipeline\GenerationResult;
+use Docuccino\Core\Provenance\MessagePaths;
 use Docuccino\Laravel\Facts\FactsWriter;
 use Docuccino\Laravel\Facts\TypeFacts;
 use Docuccino\Laravel\Tests\Fixtures\ComponentNames\ClaimController;
@@ -55,10 +57,10 @@ it('writes the same types whatever built them, and whatever order they were met 
             $router->{$method}($uri, $action);
         }
     };
-    $types = static fn (bool $reversed = false): string => FactsWriter::write([], BundledBuild::types(static fn (): GenerationResult => localityBuild($routes($reversed), LocalityEngine::factory()))[0]);
+    $types = static fn (bool $reversed = false): string => (string) json_encode(BundledBuild::types(static fn (): GenerationResult => localityBuild($routes($reversed), LocalityEngine::factory()))[0]);
 
     $cold = $types();
-    expect(json_decode($cold, true)['types'])->toHaveKeys(['AuthenticationSSOConnectionData', 'SSOSSOConnectionData']);
+    expect(json_decode($cold, true))->toHaveKeys(['AuthenticationSSOConnectionData', 'SSOSSOConnectionData']);
 
     $dir = fragmentCacheDir('bundled-types');
     expect($types())->toBe($cold)
@@ -77,7 +79,7 @@ it('leaves out a type named after a file of this machine, and says so', function
     $components->registerSchema('Order', ['properties' => ['value' => ['$ref' => '#/components/schemas/Value']]], 'App\Order');
     $problems = new ValueReader;
 
-    $json = FactsWriter::write([], TypeFacts::of($components, $problems));
+    $json = FactsWriter::write([], $components, new DocumentConfig('default', []), app(MessagePaths::class), problems: $problems);
 
     expect($json)->not->toContain(basename(__FILE__))
         ->and($problems->problems())->toBe(['types.Value.identity is not text of 1 to 512 characters, none of them a control character.'])

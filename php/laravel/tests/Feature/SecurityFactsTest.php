@@ -9,14 +9,12 @@ use Docuccino\Core\Extensions\Contracts\OperationExtension;
 use Docuccino\Core\Extensions\Contracts\OperationPhase;
 use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Core\Inference\TypeEngine;
-use Docuccino\Core\Pipeline\GenerationResult;
 use Docuccino\Laravel\Facades\Docuccino;
 use Docuccino\Laravel\Tests\Fixtures\OperationFacts\StatedAccessController;
 use Docuccino\Laravel\Tests\Support\BundledBuild;
 use Docuccino\Laravel\Tests\Support\BundledHeadersExtension;
 use Docuccino\Laravel\Tests\Support\BundledRequestExtension;
 use Docuccino\Laravel\Tests\Support\BundledSecurityExtension;
-use Docuccino\Laravel\Tests\Support\FactsCollector;
 use Docuccino\Laravel\Tests\Support\WorkbenchEngine;
 use Illuminate\Routing\Router;
 use Laravel\Passport\Passport;
@@ -274,15 +272,10 @@ it('never publishes an operation differently because a fact is gone', function (
 })->with(['found', 'configured', 'documented']);
 
 it('writes a bundle of one document', function (): void {
-    $collector = new FactsCollector;
-    Docuccino::extend($collector);
-    BundledBuild::types(static fn (): GenerationResult => generateDocument(key: 'found'));
-    $one = $collector->bundle();
-    BundledBuild::types(static fn (): GenerationResult => generateDocument(key: 'configured'));
+    [$found, $configured] = array_map(static fn (string $key): array => json_decode(BundledBuild::collect($key)[0], true)['securitySchemes'] ?? [], ['found', 'configured']);
 
-    expect(array_keys(json_decode($one, true)['securitySchemes']))->not->toContain('main')
-        ->and(array_keys(json_decode(BundledBuild::collect('configured')[0], true)['securitySchemes'] ?? []))->not->toContain('sanctumToken')
-        ->and(fn (): string => $collector->bundle())->toThrow(LogicException::class);
+    expect(array_keys($found))->not->toContain('main')
+        ->and(array_keys($configured))->not->toContain('sanctumToken');
 });
 
 /** An operation the bundle does not have, or whose place in it cannot be read, was not said to be open either. */

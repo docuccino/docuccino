@@ -6,7 +6,7 @@ use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Document\UirDocument;
 use Docuccino\Core\Emit\UirEmitter;
 use Docuccino\Laravel\Facades\Docuccino;
-use Docuccino\Laravel\Integrations\InferredHandler\HandlerDeferralLog;
+use Docuccino\Laravel\Integrations\InferredHandler\HandlerDeferralReport;
 use Docuccino\Laravel\Tests\Fixtures\InferredHandler\DeferralCarrierController;
 use Docuccino\Laravel\Tests\Fixtures\InferredHandler\PortableCallbackLabels;
 use Docuccino\Laravel\Tests\Support\RouteNoteRecorder;
@@ -32,7 +32,7 @@ it('emits the callback diagnostics byte-identical to their committed golden', fu
     /** @var object $handler */
     $handler = app(ExceptionHandler::class);
     $handler->renderable(PortableCallbackLabels::unanalysable());
-    Docuccino::extend(new RouteNoteRecorder(HandlerDeferralLog::CHANNEL, PortableCallbackLabels::deferralLabel(), RuntimeException::class));
+    Docuccino::extend(new RouteNoteRecorder(HandlerDeferralReport::CHANNEL, PortableCallbackLabels::deferralLabel(), RuntimeException::class));
 
     $result = localityBuild(static fn (Router $router) => $router->get('api/zz-deferring', [DeferralCarrierController::class, 'index']));
 

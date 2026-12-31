@@ -1578,7 +1578,7 @@ interface ExceptionTranslator {
 // is analysed with CallableRef::$returnsExceptions. A translation is taken only where it is the whole
 // answer — one exception every reachable return agrees on; a return naming no class, several exceptions,
 // or a translation beside the throw handed back keeps the thrown answer with inferred-handler.too-dynamic
-// (HandlerDeferralLog::recordMapping()), and so does a translation whose status nothing read, though that one is
+// (HandlerDeferralReport::recordMapping()), and so does a translation whose status nothing read, though that one is
 // still taken. The map joins the environment digest beside the render and respond callbacks.
 
 interface ErrorResponseFinalizer {
@@ -1647,7 +1647,7 @@ because the recovered class is a `JsonResponse` and that is what one sends — t
 folded-body branch makes. Provenance is no weaker than a folded body's, since the same producer read the
 same render path, so the write is the same contribution; and the half that did NOT fold is said where an
 author acts on it, on every path that publishes a shapeless body, by the
-`inferred-handler.too-dynamic` summary naming the callback (`HandlerDeferralLog`).
+`inferred-handler.too-dynamic` summary naming the callback (`HandlerDeferralReport`).
 
 **An unread status is filed under a CLASSIFICATION.** Where nothing anywhere stated a status, what the
 render path folded is still a proven fact and the only thing missing is the key to file it under — so the
@@ -2726,7 +2726,9 @@ nothing adds to the total, and the document says less than a cold one's for the 
 — plus the gated `RouteNoteCollector` chain, which owns the aggregate. `DocumentCompiler::compile()`
 drains each fragment's notes into the matching collector for a fragment it just built and for one that came
 back warm ALIKE, so there is one path into an aggregate rather than two that can drift, and the summary a
-`DocumentTransformer` publishes is the same either way. Every fragment goes through it — a webhook's as
+`DocumentTransformer` publishes is the same either way. A built-in finding that needs no document is
+reported by a `BuildReporter` instead, which reads the same notes (`BuildFindings`) before assembly, so that a facts
+bundle carries it. Every fragment goes through it — a webhook's as
 well as a route's — because a loop that reads one member of a fragment and not another is where the next
 producer's finding goes missing with nothing failing. `RouteNotes::all()` is sorted throughout and the
 drain runs in fragment order, so the aggregate is a function of the fragment set. `forget()` runs before the

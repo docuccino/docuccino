@@ -12,6 +12,7 @@ use Docuccino\Core\Diagnostics\DiagnosticCollector;
 use Docuccino\Core\Diagnostics\Severity;
 use Docuccino\Core\Document\UirDocument;
 use Docuccino\Core\Draft\OperationDraft;
+use Docuccino\Core\Extensions\Context\BuildFindings;
 use Docuccino\Core\Extensions\Context\DocumentConfig;
 use Docuccino\Core\Extensions\Context\RepresentationPolicy;
 use Docuccino\Core\Extensions\Context\RouteContext;
@@ -37,7 +38,6 @@ use Docuccino\Core\Pipeline\RestoredComponents;
 use Docuccino\Core\Provenance\MessagePaths;
 use Docuccino\Core\Provenance\RootRelativeSourcePathResolver;
 use Docuccino\Laravel\Engine\LazyTypeEngine;
-use Docuccino\Laravel\Integrations\Validation\UnreadRuleNotices;
 use Docuccino\Laravel\Registry\ConfigDiagnostics;
 use Docuccino\Laravel\Registry\DefaultExtensions;
 use Docuccino\Laravel\Registry\ExtensionRegistry;
@@ -221,18 +221,21 @@ final class DocumentGenerator
             }
         }
 
+        // Config-shape info diagnostics (design §9), surfaced instead of silently coerced, and the content tree's.
+        $bag->addAll(ConfigDiagnostics::for($document));
+        $bag->addAll($contentDiagnostics);
+        $found = new BuildFindings($document, $fragments);
+        foreach ($resolved->buildReporters as $reporter) {
+            $bag->addAll($reporter->report($found));
+        }
+
         if ($assembling !== null) {
             [$fragments, $reported] = $assembling($fragments, $components, $bag->all());
             $bag = new DiagnosticCollector;
             $bag->addAll($reported);
         }
 
-        // What the project's own files say, which is no part of what was found in the application: config-shape
-        // info diagnostics (design §9), surfaced instead of silently coerced, and the content tree's.
-        $bag->addAll(ConfigDiagnostics::for($document));
-        $bag->addAll($contentDiagnostics);
-
-        $result = $this->compiler->compile(
+        return $this->compiler->compile(
             $document,
             $fragments,
             $components,
@@ -243,9 +246,6 @@ final class DocumentGenerator
             $resolved->routeNoteCollectors,
             $meanwhile,
         );
-
-        // A rule class on many fields is one remedy, read across every route's notices once all are in.
-        return new GenerationResult($result->document, UnreadRuleNotices::grouped($result->diagnostics), $result->schemaSources);
     }
 
     /**
@@ -638,7 +638,7 @@ final class DocumentGenerator
             $diagnostics = [...$diagnostics, ...$components->takeDiagnosticsSince($snapshot)];
 
             // …and so does what it found for the whole document to report, for the same reason.
-            $fragment = new OperationFragment($path, $method, $frozen, $signature, $diagnostics, $referencedSchemas, $referencedSchemaIds, $referencedResponses, $context->actionRef->class, $referencedSchemaBases, $referencedSecuritySchemes, $referencedResponseBases, $referencedSchemeBases, $context->notes()->all(), facts: $operation->factData());
+            $fragment = new OperationFragment($path, $method, $frozen, $signature, $diagnostics, $referencedSchemas, $referencedSchemaIds, $referencedResponses, $context->actionRef->class, $referencedSchemaBases, $referencedSecuritySchemes, $referencedResponseBases, $referencedSchemeBases, $context->notes()->all(), facts: $operation->factData(), host: $keepsFacts ? $descriptor->domain : null, handler: $keepsFacts ? $context->actionLabel() : null);
             // Trace-derived dependency files widen the key, so a deep chain invalidates when any file
             // it walked changes (design §10 seam). A reader that found an output-shaping input no file
             // hash can express refuses the store outright, and this route rebuilds every build

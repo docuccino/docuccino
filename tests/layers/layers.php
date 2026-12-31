@@ -280,7 +280,6 @@ return [
     'Docuccino\Laravel\Integrations\Validation\BlankString' => 'assemble',
     'Docuccino\Laravel\Integrations\Validation\ChoiceValues' => 'assemble',
     'Docuccino\Laravel\Integrations\Validation\Transformers\ChoiceRuleTransformer' => 'split',
-    'Docuccino\Laravel\Integrations\Validation\UnreadRuleNotices' => 'shared',
     'Docuccino\Laravel\Integrations\Validation\ValidationIntegration' => 'host',
     'Docuccino\Laravel\Links\\' => 'source',
     'Docuccino\Laravel\Links\ResponseLinkFacts' => 'split',

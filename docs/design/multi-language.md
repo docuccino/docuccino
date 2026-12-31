@@ -257,8 +257,10 @@ has one.
   As with the links, an adapter that publishes older versions of an API runs this itself, after versioning.
 - **Paths are relative to the project root.** The schema refuses a leading `/`. In the words of a diagnostic only the
   adapter can tell a path from a route, so it makes them relative before it sends them.
-- **An adapter reports what it found, and the core what it did.** What is wrong with `docuccino.yaml` or with the
-  finished document is the core's to say, and no bundle repeats it.
+- **Every report made before there is a document is in the bundle**, so a document made of the bundle alone reports what
+  a normal build does. That goes for what is said once of all the operations together, and for now for what is wrong
+  with `docuccino.yaml` and the content pages, which PHP still reads. What is wrong with the finished document is the
+  core's to say. An application's own document transformer reports only where it runs.
 - **Every fact has a producer and a layer**, so today's precedence rules carry over unchanged. Within a layer
   the higher `specificity` wins, and the first stated wins where that is equal too.
 - **An operation's facts are an ordered log.** Every one is applied, and what wins is decided field by field, so
