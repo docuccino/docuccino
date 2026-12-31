@@ -32,6 +32,9 @@ Shared behavior:
   neither, a build raises itself to `1G`.
   `clear` and `coverage` build nothing — one flushes the cache, the other reads an artifact your suite
   already asserted against — so neither takes it.
+- **Coverage drivers.** With pcov or Xdebug switched on, a command restarts itself without it before your
+  application boots, or prints a notice where it keeps it — see
+  [speeding up builds](/laravel/guides/speeding-up-builds/#coverage-drivers-are-left-behind).
 - **Long-running.** Every command runs once and exits, except `docuccino:watch`, which stays in the
   foreground until you stop it.
 
