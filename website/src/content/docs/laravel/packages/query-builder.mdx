@@ -1024,8 +1024,7 @@ final class InvoiceController
 }
 ```
 
-Nothing the action body does leads to those allow-lists — the container built the object, and a `new`
-isn't a call Docuccino follows. So it traces the **constructor** of the query class as a root of its
+Nothing the action body calls leads to those allow-lists — the container built the object. So Docuccino traces the **constructor** of the query class as a root of its
 own, into the same facts as the action's own trace: `filter[status]`, `filter[reference]`, `sort`,
 `include`, and `page` all land. The `parent::__construct(Invoice::query())` call is what
 names the subject model, so filters still type off its casts, and the query class file joins the
@@ -1046,6 +1045,28 @@ Neither case is silent: as long as a paginating terminal is reached you still ge
 parameters, and a `query-builder.no-allowlists-recovered` info diagnostic names the action whenever
 nothing else about the builder was recovered either.
 </Aside>
+
+### When the query object *holds* the builder
+
+A query class that keeps the builder in a property is read the same way, whether the container injects it or
+the action builds it with `new`. The property has to be typed as the builder:
+
+```php
+final class InvoiceList
+{
+    private QueryBuilder $query;
+
+    public function __construct(Request $request)
+    {
+        $this->query = QueryBuilder::for(Invoice::class, $request)->allowedFilters('reference');
+    }
+
+    public function page(): LengthAwarePaginator
+    {
+        return $this->query->paginate();
+    }
+}
+```
 
 ## Configuration
 
