@@ -27,6 +27,11 @@ Each schema is served as a static file at its exact `$id` URL:
 | 2.1     | <https://spec.docuccino.app/uir/2.1/schema.json> |
 | 2.1     | <https://spec.docuccino.app/uir/2.1/extension.schema.json> |
 
+## Packs
+
+A [pack](https://docs.docuccino.app/extending/packs/) tells Docuccino what a package's validation rules
+and errors mean. Its schema is a family of its own: <https://spec.docuccino.app/pack/1/schema.json>.
+
 ## This repository is read-only
 
 It is a subtree split of the `spec/` directory of
@@ -34,7 +39,7 @@ It is a subtree split of the `spec/` directory of
 serve `spec.docuccino.app`. Commits pushed here are overwritten on the next release.
 
 Open issues and pull requests on the monorepo. The schemas' authoring copies live under
-`spec/uir/<version>/` there, and `php/core` ships a byte-identical package-relative copy of each so
+`spec/uir/<version>/` and `spec/pack/<version>/` there, and `php/core` ships a byte-identical package-relative copy of each so
 `Validator` resolves them from a `vendor/` install rather than over the network — the `$id` above is
 an identifier, not a runtime fetch.
 

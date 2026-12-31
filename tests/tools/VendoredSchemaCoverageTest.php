@@ -53,6 +53,8 @@ function schemaPinOwed(string $declaredId): string
         // the hand-maintained full set this file exists to argue against — the second UIR version
         // would have read as somebody else's schema, in a bucket asserted to be empty.
         str_starts_with($declaredId, 'https://spec.docuccino.app/uir/') => 'uir',
+        // Our other published family, which the same file holds to its copies by reading the directory.
+        str_starts_with($declaredId, 'https://spec.docuccino.app/pack/') => 'pack',
         // Exact, so a new draft is a decision: it owes `DraftSchemaTest` a row.
         in_array($declaredId, ['urn:docuccino:draft:facts', 'urn:docuccino:draft:pack', 'urn:docuccino:draft:performance'], true) => 'draft',
         $declaredId === 'urn:docuccino:attributes' => 'attributes',
@@ -72,7 +74,7 @@ function declaredSchemaId(string $path): string
 it('leaves no schema in the tree outside a pin', function (): void {
     $documents = schemaDocuments();
 
-    $buckets = ['openapi' => [], 'postman' => [], 'arazzo' => [], 'uir' => [], 'draft' => [], 'attributes' => [], 'unpinned' => []];
+    $buckets = ['openapi' => [], 'postman' => [], 'arazzo' => [], 'uir' => [], 'pack' => [], 'draft' => [], 'attributes' => [], 'unpinned' => []];
 
     foreach ($documents as $path) {
         $buckets[schemaPinOwed(declaredSchemaId($path))][] = $path;
@@ -88,6 +90,7 @@ it('leaves no schema in the tree outside a pin', function (): void {
         ->and(count($buckets['postman']))->toBeGreaterThanOrEqual(1)
         ->and(count($buckets['arazzo']))->toBeGreaterThanOrEqual(2)
         ->and(count($buckets['uir']))->toBeGreaterThanOrEqual(12)
+        ->and(count($buckets['pack']))->toBeGreaterThanOrEqual(3)
         ->and(count($buckets['draft']))->toBe(3)
         ->and(count($buckets['attributes']))->toBe(1)
         ->and(count($documents))->toBe(array_sum(array_map(count(...), $buckets)));
@@ -117,6 +120,7 @@ it('calls a schema that owes a pin and has none unpinned', function (): void {
         // And every FILE of a version, not just the one named `schema.json`: the family is two files
         // from 2.0 on, and the drift guard reads the directory rather than a filename.
         ->and(schemaPinOwed('https://spec.docuccino.app/uir/2.0/extension.schema.json'))->toBe('uir')
+        ->and(schemaPinOwed('https://spec.docuccino.app/pack/1/schema.json'))->toBe('pack')
         ->and(schemaPinOwed('urn:docuccino:draft:facts'))->toBe('draft')
         ->and(schemaPinOwed('urn:docuccino:attributes'))->toBe('attributes')
         // The shapes that have to fail.

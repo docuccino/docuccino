@@ -160,8 +160,8 @@ jobs:
   schema-copies:
     name: UIR schema copies in sync
     runs-on: ubuntu-24.04-arm
-    # The published website copy (website/public/uir/**) must stay byte-identical to the canonical
-    # spec/uir/**. The website's own build used to be the only guard, but a STANDALONE deploy of
+    # The published website copy (website/public/**) must stay byte-identical to the canonical
+    # spec/uir/** and spec/pack/**. The website's own build used to be the only guard, but a STANDALONE deploy of
     # website/ has no ../spec to compare against and legitimately skips the check — so the guard's
     # home is here, in the workflow that always runs on every push and PR, unfiltered. Drift can
     # therefore never ship green just because a deploy had nothing to check.

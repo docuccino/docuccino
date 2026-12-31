@@ -348,6 +348,7 @@ it('names the construction sites whose code is not written beside it', function 
         // Whatever code the adapter that wrote a bundle gave it.
         'Facts/DiagnosticReader.php',
         'Integrations/FormRequest/UnrecoveredRules.php',
+        'Packs/PackResolver.php',
         'Pipeline/DocumentGenerator.php',
         'Support/MachineDependentValue.php',
     ]);

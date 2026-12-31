@@ -72,7 +72,7 @@ The UIR JSON Schemas are served as static files at their exact `$id` URLs (e.g.
 Keep the published copy in sync with the source of truth:
 
 ```bash
-npm run sync-schema   # copy every spec/uir/<ver>/*.json -> public/uir/<ver>/
+npm run sync-schema   # copy every spec/{uir,pack}/<ver>/*.json -> public/
 ```
 
 ## Branding

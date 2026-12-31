@@ -819,7 +819,8 @@ like `min:8` would:
 The attribute is the whole contract: it's read by reflection, the constructor arguments at the call site
 are ignored, and the class needn't implement any interface — so a rule from a package documents the
 moment its author adds the attribute. Nothing is instantiated and `validate()` never runs. A rule class
-with no `#[RuleSchema]` keeps the `validation.rule-unrecoverable` diagnostic; closures stay opaque.
+with no `#[RuleSchema]` keeps the `validation.rule-unrecoverable` diagnostic; closures stay opaque. For a class you
+can't edit, say what it accepts in a [pack](/laravel/guides/packs/).
 </Aside>
 
 A rule with nothing a schema can say, like one that checks a value against your database, takes an empty

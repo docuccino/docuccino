@@ -35,7 +35,8 @@ function syncSchemaSandbox(string $label): string
     mkdir($root.'/tools', recursive: true);
     copy($repository.'/tools/sync-schema.php', $root.'/tools/sync-schema.php');
 
-    foreach ([$repository.'/spec/uir' => $root.'/spec/uir', $repository.'/php/core/resources/spec/uir' => $root.'/php/core/resources/spec/uir'] as $from => $to) {
+    foreach (['/spec/uir', '/php/core/resources/spec/uir', '/spec/pack', '/php/core/resources/spec/pack'] as $directory) {
+        [$from, $to] = [$repository.$directory, $root.$directory];
         foreach (schemaFilesUnder($from) as $name => $_) {
             @mkdir(dirname($to.'/'.$name), recursive: true);
             copy($from.'/'.$name, $to.'/'.$name);
@@ -295,6 +296,23 @@ it('writes nothing, and reports none, for the schemas as they are committed', fu
     foreach ($before as $name => $text) {
         expect((string) file_get_contents($root.'/spec/uir/'.$name))->toBe($text, $name.' was rewritten by a run that had nothing to do');
     }
+});
+
+it('copies the pack schema, and calls a copy that differs drift', function (): void {
+    $root = syncSchemaSandbox('pack');
+    $copy = $root.'/php/core/resources/spec/pack/1/schema.json';
+    file_put_contents($copy, '{}');
+    file_put_contents($root.'/php/core/resources/spec/pack/1/old.json', '{}');
+
+    $checked = syncSchemaRun($root, '--check');
+    expect($checked['code'])->toBe(1)
+        ->and($checked['out'])->toContain('php/core/resources/spec/pack/1/schema.json has drifted from spec/pack/1/schema.json')
+        ->and($checked['out'])->toContain('php/core/resources/spec/pack/1/old.json is shipped but spec/ no longer publishes it');
+
+    expect(syncSchemaRun($root)['code'])->toBe(0)
+        ->and(file_get_contents($copy))->toBe(file_get_contents($root.'/spec/pack/1/schema.json'))
+        ->and(is_file($root.'/php/core/resources/spec/pack/1/old.json'))->toBeFalse()
+        ->and(syncSchemaRun($root, '--check')['code'])->toBe(0);
 });
 
 it('refuses an argument it does not know', function (): void {
