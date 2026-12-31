@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Docuccino\Core\Inference\ConstValue;
 use Docuccino\Core\Inference\DType\ClassT;
 use Docuccino\Core\Inference\DType\DType;
+use Docuccino\Core\Inference\DType\UnknownT;
 use Docuccino\Core\Inference\FoldsCallReturns;
 use Docuccino\Core\Inference\SourceLocation;
 use Docuccino\Core\Inference\TypeScope;
@@ -718,3 +719,21 @@ it('reports an entry that fails to be read and keeps the rest of its list', func
     'its value' => ["'boom'"],
     'the helper it comes from' => ['$this->boom()'],
 ])->with(['written out' => [false], 'in an array' => [true]]);
+
+it('reads the rest of a method where one expression cannot be typed', function (): void {
+    $facts = traceQbSnippet(
+        "[\$boom->name, QueryBuilder::for(App\\Models\\User::class)->allowedFilters('title')]",
+        scope: new ThrowingTraceScope(new StubTraceScope(new ClassT('Spatie\\QueryBuilder\\QueryBuilder'))),
+    )->facts;
+
+    expect(array_map(static fn (QbEntry $e): string => $e->name, $facts->filters))->toBe(['title']);
+});
+
+it('follows a method by what it says it returns', function (DType $returns, bool $followed): void {
+    expect((new QueryBuilderTraceVisitor)->followsReturnType($returns))->toBe($followed);
+})->with([
+    'a query builder' => [new ClassT('Spatie\\QueryBuilder\\QueryBuilder'), true],
+    'an allow-list entry' => [new ClassT('Spatie\\QueryBuilder\\AllowedFilter'), true],
+    'a class that cannot be loaded' => [new ClassT(UninstalledGrade::class), false],
+    'no class' => [new UnknownT('test'), false],
+]);

@@ -12,7 +12,7 @@ use Docuccino\Core\Inference\TypeScope;
 use Error;
 use PhpParser\Node;
 
-/** A {@see StubTraceScope} that cannot read the string `boom`, nor follow a call to `boom()`. */
+/** A {@see StubTraceScope} that cannot read the string `boom`, type `$boom` or follow a call to `boom()`. */
 final class ThrowingTraceScope implements FoldsCallReturns, TypeScope
 {
     public function __construct(private readonly StubTraceScope $scope) {}
@@ -31,7 +31,7 @@ final class ThrowingTraceScope implements FoldsCallReturns, TypeScope
 
     public function typeOf(Node\Expr $expr): DType
     {
-        return $this->scope->typeOf($expr);
+        return $expr instanceof Node\Expr\Variable && $expr->name === 'boom' ? throw new Error('Interface "Vendor\Absent" not found') : $this->scope->typeOf($expr);
     }
 
     public function location(Node $node): SourceLocation
