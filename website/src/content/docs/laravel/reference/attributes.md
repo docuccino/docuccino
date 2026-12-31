@@ -468,7 +468,7 @@ whatever the field is called:
 ```php
 // rules: 'until' => ['sometimes', 'date', 'after:from']
 #[BodyParameter(name: 'until', description: 'End of the range.')]
-// publishes description: "End of the range.\n\nMust be a date after from."
+// publishes description: "End of the range.\n\nA date, with or without a time. Must be a date after from."
 ```
 
 A `type:` naming a tagged union over an object your rules split by a tag adopts the rules' shapes rather

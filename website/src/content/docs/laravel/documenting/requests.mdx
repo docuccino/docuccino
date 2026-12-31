@@ -265,7 +265,7 @@ the parameter, so your prose doesn't replace it. The same goes for a body field 
   description: |-
     End of the range.
 
-    Must be a date after from.
+    A date, with or without a time. Must be a date after from.
 ```
 
 List endpoints also get their filters, sorts, includes, and pagination inferred straight from
@@ -559,7 +559,7 @@ action — becomes the request body schema.
 	  "properties": {
 	    "customer_id": { "type": "integer" },
 	    "currency":    { "type": "string", "enum": ["GBP", "USD", "EUR"], "example": "GBP" },
-	    "due_at":      { "type": ["string", "null"], "format": "date", "example": "2024-01-01" }
+	    "due_at":      { "type": ["string", "null"], "description": "A date, with or without a time.", "example": "2024-01-01" }
 	  },
 	  "required": ["customer_id", "currency"]
 	}
@@ -946,7 +946,7 @@ action can carry one of those alongside its ordinary description:
 	  "properties": {
 	    "currency":    { "type": "string", "enum": ["GBP", "USD", "EUR"], "example": "GBP" },
 	    "customer_id": { "type": "integer" },
-	    "due_at":      { "type": ["string", "null"], "format": "date", "example": "2024-01-01" }
+	    "due_at":      { "type": ["string", "null"], "description": "A date, with or without a time.", "example": "2024-01-01" }
 	  },
 	  "required": ["customer_id", "currency"]
 	}
@@ -1227,13 +1227,14 @@ per value:
 | `ip` | `string`, `format: ip`. Laravel takes either family here, and JSON Schema has no format for both, so this one describes the value rather than checks it. |
 | `ipv4` | `string`, `format: ipv4` — a dotted quad with no leading zeros, as Laravel checks it. |
 | `ipv6` | `string`, `format: ipv6` — an IPv4-mapped address like `::ffff:192.0.2.1` is one, an address with a zone id like `fe80::1%eth0` isn't. |
-| `date` | `string`, `format: date` — the reading of intent where nothing more specific is known. |
+| `date` | `string`, described as "A date, with or without a time." |
 | `date_format:Y-m-d H:i` | `string` with "Expected format: …" and an example rendered in that pattern, plus `format: date`/`date-time` where the pattern is an ISO one those words describe. `date_format:Y-m-d,d/m/Y` accepts either, so it names both and claims a `format` only where every pattern has the same one. |
 | `json` | `string` with `contentMediaType: application/json` — the value is a string *carrying* JSON. |
 | `timezone` | `string`, described as "Must be a valid timezone identifier." |
 
-Laravel's `date` accepts anything non-relative `strtotime` parses, so `date` on its own is a reading of
-intent rather than a wire format. Where the property's own type says more — a Spatie Data property typed
+Laravel's `date` accepts anything non-relative `strtotime` parses, so `2026-12-01T09:00:00Z` passes as
+well as `2026-12-01`. If your endpoint only takes a day, use `date_format:Y-m-d`: Laravel then refuses a
+time, and the document says `format: date`. Where the property's own type says more — a Spatie Data property typed
 `CarbonImmutable` — that type names the format instead, and the request matches the response byte for
 byte. See [Dates and timestamps](/laravel/packages/spatie-data/#dates-and-timestamps).
 
@@ -1262,10 +1263,8 @@ byte. See [Dates and timestamps](/laravel/packages/spatie-data/#dates-and-timest
 | `after:…`, `after_or_equal:…` | `string`, plus "Must be a date after `…`." / "Must be a date on or after `…`." |
 
 A date bound is a relationship OpenAPI has no keyword for, so it lands as a description the way the
-other comparisons do. Where the target is itself a date — `after:2026-01-01`, `before:tomorrow` — the
-field also takes `format: date`, or `format: date-time` when the target carries a time. A bare field
-reference like `after:start_date` is described but left unformatted: that field could be anything, and
-a `format` claim about it would be a guess.
+other comparisons do. A bound never adds a `format`: `after:2026-01-01` takes a value with a time as well
+as one without. If your endpoint only takes a day, add `date_format:Y-m-d`.
 
 ### Choices and patterns
 
