@@ -116,7 +116,8 @@ Two of those rows deserve the detail:
   action's analysis touched and re-hashes each one on the next build. Edit a DTO three calls down from
   the controller and the operation that returns it rebuilds. Files are compared by **content**, not
   timestamp, so `touch` or a branch switch that restores the same bytes costs nothing — while a
-  dependency that was deleted invalidates immediately.
+  dependency that was deleted invalidates immediately. A model's columns are read from your migrations,
+  schema dumps and casts, so an operation whose analysis read a model rebuilds when one of those changes too.
 - **Boot-time registrations count because Docuccino reads them.** A rate limiter name or a render callback
   shapes the document without living in any file the analysis opened, so those facts are folded into
   the key directly.

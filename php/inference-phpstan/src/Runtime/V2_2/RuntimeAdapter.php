@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docuccino\Inference\PhpStan\Runtime\V2_2;
 
+use Docuccino\Core\Extensions\Schema\DeclarationFiles;
 use Docuccino\Core\Support\GeneratedDirectory;
 use Docuccino\Inference\PhpStan\Extensions\ConditionalAttributeReturnTypeExtension;
 use Docuccino\Inference\PhpStan\Extensions\DataToResponseReturnTypeExtension;
@@ -23,19 +24,23 @@ use Docuccino\Inference\PhpStan\Runtime\RuntimeAdapter as RuntimeAdapterContract
 use Docuccino\Inference\PhpStan\Runtime\RuntimeConfig;
 use Docuccino\Inference\PhpStan\Support\ParsedFiles;
 use FilesystemIterator;
+use Larastan\Larastan\Properties\ModelCastHelper;
 use PhpParser\Node\Expr;
 use PHPStan\Analyser\NodeScopeResolver;
 use PHPStan\Analyser\Scope;
 use PHPStan\Analyser\ScopeContext;
 use PHPStan\Analyser\ScopeFactory;
+use PHPStan\DependencyInjection\Container;
 use PHPStan\DependencyInjection\ContainerFactory;
 use PHPStan\File\FileHelper;
 use PHPStan\Parser\Parser;
 use PHPStan\Parser\PathRoutingParser;
+use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\Type;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionProperty;
 use SplFileInfo;
 use Throwable;
 
@@ -68,6 +73,8 @@ final class RuntimeAdapter implements RuntimeAdapterContract
     private ?PathRoutingParser $pathRoutingParser = null;
 
     private ?ReflectionProvider $reflectionProvider = null;
+
+    private ?Container $container = null;
 
     /**
      * The running analysed-file set (normalised). Grows only — nothing is ever un-primed, so no file gets
@@ -146,6 +153,8 @@ final class RuntimeAdapter implements RuntimeAdapterContract
         $this->scopeFactory = $container->getByType(ScopeFactory::class);
         $this->fileHelper = $container->getByType(FileHelper::class);
         $this->reflectionProvider = $container->getByType(ReflectionProvider::class);
+
+        $this->container = $container;
 
         $parser = $container->getService('defaultAnalysisParser');
         $pathRoutingParser = $container->getService('pathRoutingParser');
@@ -249,6 +258,67 @@ final class RuntimeAdapter implements RuntimeAdapterContract
     public function reflectionProvider(): ReflectionProvider
     {
         return $this->reflectionProvider ?? throw new BootFailedException('Adapter not booted.');
+    }
+
+    public function columnFiles(ClassReflection $model): array
+    {
+        $container = $this->container ?? throw new BootFailedException('Adapter not booted.');
+
+        $files = [];
+        foreach (['databaseMigrationsPath' => 'migrations', 'squashedMigrationsPath' => 'schema'] as $parameter => $default) {
+            // As Larastan reads them: patterns, from the application's root.
+            foreach ((array) $container->getParameter($parameter) ?: [database_path($default)] as $directory) {
+                if (is_string($directory)) {
+                    $files[] = rtrim($this->fileHelper()->absolutizePath($directory), '/').'/';
+                }
+            }
+        }
+
+        foreach ($this->casts($container->getByType(ModelCastHelper::class), $model) as $cast) {
+            array_push($files, ...$this->castFiles($cast));
+        }
+
+        return $files;
+    }
+
+    /**
+     * The model's casts as Larastan reads them, which it keeps to itself: AnalyserDriftTest fails when they move.
+     *
+     * @return array<string>
+     */
+    private function casts(ModelCastHelper $helper, ClassReflection $model): array
+    {
+        try {
+            $helper->hasCastForProperty($model, '');
+            $casts = (new ReflectionProperty($helper, 'modelCasts'))->getValue($helper);
+        } catch (Throwable) {
+            return []; // an abstract model, which it types no column of
+        }
+
+        return array_filter((array) ((array) $casts)[$model->getName()], is_string(...));
+    }
+
+    /**
+     * Where a cast is written, and the caster a `Castable` declares it is cast by.
+     *
+     * @return list<string>
+     */
+    private function castFiles(string $cast): array
+    {
+        // Through the analyser, which loads none of them.
+        $provider = $this->reflectionProvider();
+        $files = [];
+        foreach (array_filter(explode(':', $cast), $provider->hasClass(...)) as $class) {
+            $declared = $provider->getClass($class);
+            $casters = $declared->hasNativeMethod('castUsing')
+                ? $declared->getNativeMethod('castUsing')->getVariants()[0]->getReturnType()->getObjectClassReflections()
+                : [];
+            foreach ([$declared, ...$casters] as $reflection) {
+                array_push($files, ...DeclarationFiles::forClass($reflection->getNativeReflection()));
+            }
+        }
+
+        return $files;
     }
 
     /**

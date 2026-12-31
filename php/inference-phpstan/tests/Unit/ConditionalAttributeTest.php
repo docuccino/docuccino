@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Docuccino\Inference\PhpStan\Extensions\ConditionalAttributeReturnTypeExtension;
 use Docuccino\Inference\PhpStan\Extensions\MissingAttribute;
+use Docuccino\Inference\PhpStan\Support\ConstantFiles;
 use Docuccino\Inference\PhpStan\Support\ProjectFilter;
 use Docuccino\Inference\PhpStan\Support\ReadClassFiles;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Resources\ProbeAuthor;
@@ -13,6 +14,7 @@ use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Resources\ProbePostResour
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Resources\ProbeTaggedPropertyResource;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Resources\ProbeTypedPropertyResource;
 use Docuccino\Inference\PhpStan\Tests\Support\RealScope;
+use Docuccino\Inference\PhpStan\Tests\Support\ScriptedRuntimeAdapter;
 use Illuminate\Http\Resources\Json\JsonResource;
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
@@ -255,10 +257,12 @@ it('keeps that a key may be missing beside a type that covers it', function (Clo
 ]);
 
 it('names the files of the classes read, and of the models a resource is around and their relations give', function (array $classes, array $written): void {
-    [$files] = RealScope::returned('return 1;', static fn (Node\Expr $expr, Scope $scope, ReflectionProvider $reflection): array => (new ReadClassFiles(
-        $reflection,
-        new ProjectFilter([dirname(__DIR__).'/Support/Fixtures/Resources'], static fn (string $file): string => $file),
-    ))->of(array_fill_keys($classes, [])));
+    [$files] = RealScope::returned('return 1;', static function (Node\Expr $expr, Scope $scope, ReflectionProvider $reflection) use ($classes): array {
+        $adapter = new ScriptedRuntimeAdapter(reflection: $reflection);
+        $project = new ProjectFilter([dirname(__DIR__).'/Support/Fixtures/Resources'], static fn (string $file): string => $file);
+
+        return (new ReadClassFiles($adapter, $project, new ConstantFiles($adapter, $project)))->of(array_fill_keys($classes, []));
+    });
 
     expect(array_map(basename(...), $files))->toEqualCanonicalizing($written);
 })->with([

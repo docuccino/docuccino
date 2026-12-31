@@ -435,7 +435,7 @@ final class PhpStanTypeEngine implements TypeEngine
      */
     private function dependencies(array $files): array
     {
-        $this->readClassFiles ??= new ReadClassFiles($this->adapter->reflectionProvider(), $this->appFilter);
+        $this->readClassFiles ??= new ReadClassFiles($this->adapter, $this->appFilter, $this->constantFiles());
         $read = array_map(fn (string $file): array => $this->readClassFiles->of($this->fileAnalyzer->classesRead($file)), array_unique($files));
 
         return array_merge($this->constantFiles()->with($files), ...array_values($read));

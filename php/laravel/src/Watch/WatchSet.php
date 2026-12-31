@@ -6,6 +6,7 @@ namespace Docuccino\Laravel\Watch;
 
 use Docuccino\Core\Config\ConfigFile;
 use Docuccino\Core\Extensions\Context\ExportTarget;
+use Docuccino\Core\Pipeline\FileDigests;
 use Docuccino\Laravel\Engine\EngineConfigFile;
 use Docuccino\Laravel\Pipeline\DocumentBuilder;
 use Docuccino\Laravel\Pipeline\FragmentStore;
@@ -152,7 +153,8 @@ final readonly class WatchSet
      * one-second mtime would miss; a same-second rewrite of the same length is the one it still can,
      * and the next edit catches it.
      *
-     * A root that has gone simply contributes nothing, so its disappearance reads as a change.
+     * A root that has gone simply contributes nothing, so its disappearance reads as a change. One ending in
+     * a slash may be a pattern of directories, as {@see FileDigests::of()} reads it.
      *
      * @param  list<string>  $roots
      * @return array<string, string> absolute path => stamp
@@ -161,7 +163,9 @@ final readonly class WatchSet
     {
         $stamps = [];
 
-        foreach ($roots as $root) {
+        $roots = array_map(static fn (string $root): array => str_ends_with($root, '/') && ! is_dir($root) ? (glob($root) ?: []) : [$root], $roots);
+
+        foreach (array_merge(...$roots) as $root) {
             if (is_dir($root)) {
                 foreach ($this->filesUnder($root) as $file) {
                     $stamps[$file] = self::stamp($file);

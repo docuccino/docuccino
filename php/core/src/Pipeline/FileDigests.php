@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Docuccino\Core\Pipeline;
 
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
+
 /**
  * `sha256_file`, memoised for the lifetime of one build. The same source file lands in many routes'
  * dependency lists — a shared controller, a base resource, an enum — so freshness checking re-read
@@ -24,10 +29,29 @@ final class FileDigests
     /** @var array<string, bool> */
     private array $present = [];
 
-    /** The file's digest, or `false` when it cannot be read — same contract as `hash_file`. */
+    /**
+     * The file's digest, or `false` when it cannot be read — same contract as `hash_file`. A path ending in
+     * a slash is a directory, or a pattern of them, and answers for every file in it: one added counts.
+     */
     public function of(string $file): string|false
     {
-        return $this->digests[$file] ??= @hash_file('sha256', $file);
+        return $this->digests[$file] ??= str_ends_with($file, '/') ? self::directory($file) : @hash_file('sha256', $file);
+    }
+
+    private static function directory(string $pattern): string
+    {
+        $files = [];
+        foreach (array_filter(glob($pattern) ?: [], is_readable(...)) as $directory) {
+            $entries = new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS);
+            foreach (new RecursiveIteratorIterator($entries, flags: RecursiveIteratorIterator::CATCH_GET_CHILD) as $file) {
+                if ($file instanceof SplFileInfo) {
+                    $files[$file->getPathname()] = @hash_file('sha256', $file->getPathname());
+                }
+            }
+        }
+        ksort($files, SORT_STRING);
+
+        return hash('sha256', serialize($files));
     }
 
     /**

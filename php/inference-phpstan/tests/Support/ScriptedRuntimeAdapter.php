@@ -8,6 +8,7 @@ use Closure;
 use Docuccino\Inference\PhpStan\Runtime\RuntimeAdapter;
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
+use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\Type;
 use RuntimeException;
@@ -44,10 +45,12 @@ final class ScriptedRuntimeAdapter implements RuntimeAdapter
     /**
      * @param  array<string, ScriptedPass>  $script  file → what its pass emits; an unscripted file emits nothing
      * @param  int  $analysedFiles  what `analysedFileCount()` reports; public so a test can grow the set
+     * @param  ReflectionProvider|null  $reflection  what `reflectionProvider()` hands out, where a test has one
      */
     public function __construct(
         private readonly array $script = [],
         public int $analysedFiles = 0,
+        private readonly ?ReflectionProvider $reflection = null,
     ) {
         $this->stabilised = new WeakMap;
     }
@@ -101,8 +104,13 @@ final class ScriptedRuntimeAdapter implements RuntimeAdapter
         throw new RuntimeException('the scripted adapter types no expression');
     }
 
+    public function columnFiles(ClassReflection $model): array
+    {
+        return [];
+    }
+
     public function reflectionProvider(): ReflectionProvider
     {
-        throw new RuntimeException('the scripted adapter resolves no reflection');
+        return $this->reflection ?? throw new RuntimeException('the scripted adapter resolves no reflection');
     }
 }
