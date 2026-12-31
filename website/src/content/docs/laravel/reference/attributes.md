@@ -1508,7 +1508,9 @@ from there rather than repeated; naming one the operation doesn't declare is rep
 `workflow.parameter-undeclared`. `parameters`, `body` and `outputs` all carry Arazzo's runtime
 expressions (`$inputs.x`, `$steps.<id>.outputs.<name>`, `$response.body#/pointer`), and a step reading
 an output no earlier step produces is reported with `workflow.output-unresolved` — the check that makes
-authoring a workflow across several controllers safe.
+authoring a workflow across several controllers safe. Where the configuration describes the workflow's
+[`inputs`](/laravel/reference/configuration/#workflows), reading one it doesn't describe is reported with
+`workflow.input-undeclared`.
 
 A step whose operation a given document doesn't publish is simply not part of that document's workflow,
 with nothing reported: splitting routes across documents is normal, and a warning there would fire on

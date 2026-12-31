@@ -268,7 +268,11 @@ under the workflow's id in `docuccino.yaml`:
 	</TabItem>
 </Tabs>
 
-`inputs` is a JSON Schema, and it is what documents the `$inputs.orderId` your steps read.
+`inputs` is a JSON Schema, and it is what documents the `$inputs.orderId` your steps read. Once you
+describe them, a step reading one that isn't there is reported with `workflow.input-undeclared`.
+
+`outputs` sits beside it and names what the whole workflow hands back, such as
+`{ payment: '$steps.pay.outputs.paymentId' }`.
 
 <Aside type="caution" title="Config enriches a workflow; it never creates one">
 An entry naming a workflow no operation declares a step of carries nothing, so it's reported instead
