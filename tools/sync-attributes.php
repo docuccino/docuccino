@@ -11,13 +11,17 @@ use Symfony\Component\Yaml\Yaml;
 
 require_once dirname(__DIR__).'/vendor/autoload.php';
 require_once __DIR__.'/conventional-commit.php';
+require_once __DIR__.'/go-attributes.php';
 
 /*
- * Writes the PHP attribute classes from attributes/catalogue.yaml.
+ * Writes the PHP attribute classes and the Go functions from attributes/catalogue.yaml.
  *
- *   composer sync-attributes         # write php/attributes/src
- *   composer sync-attributes:check   # fail (exit 1) where a class is not what a run would write
+ *   composer sync-attributes         # write php/attributes/src and go/docs/attributes.go
+ *   composer sync-attributes:check   # fail (exit 1) where a file is not what a run would write
  */
+
+/** Where the classes are. Every file there is one of them. */
+const ATTRIBUTE_CLASSES = 'php/attributes/src/';
 
 /** The `#[Attribute]` targets of each place, in the order PHP declares them. */
 const ATTRIBUTE_TARGETS = [
@@ -41,6 +45,7 @@ const ATTRIBUTE_TYPES = [
     'integer|string' => ['int|string'],
     'list<string>' => ['array', 'list<string>'],
     'list<string|number>' => ['array', 'list<string|int|float>'],
+    'list<scalar>' => ['array', 'list<string|int|float|bool|null>'],
     'map<string>' => ['array', 'array<string, string>'],
     'map<value>' => ['array', 'array<string, mixed>'],
 ];
@@ -64,7 +69,7 @@ function attribute_catalogue(string $yaml): array
 }
 
 /**
- * Every class the catalogue asks for, by its path under php/attributes/src.
+ * Every class the catalogue asks for, by its path under ATTRIBUTE_CLASSES.
  *
  * @param  array<string, array<string, mixed>>  $catalogue
  * @return array<string, string>
@@ -77,6 +82,20 @@ function attribute_classes(array $catalogue): array
     }
 
     return $classes;
+}
+
+/**
+ * Everything that is written, by its path in the repository.
+ *
+ * @param  array<string, string>  $classes
+ * @param  array<string, array<string, mixed>>  $catalogue
+ * @return array<string, string>
+ */
+function attribute_files(array $classes, array $catalogue): array
+{
+    $paths = array_map(static fn (string $class): string => ATTRIBUTE_CLASSES.$class, array_keys($classes));
+
+    return [...array_combine($paths, $classes), 'go/docs/attributes.go' => go_source($catalogue)];
 }
 
 /** @param  array<string, mixed>  $attribute */
@@ -168,17 +187,17 @@ function attribute_faults(array $classes): string
 }
 
 /**
- * Writes the classes, or only compares them, and answers what is wrong. A class with no entry is never deleted.
+ * Writes the files, or only compares them, and answers what is wrong. A class with no entry is never deleted.
  *
- * @param  array<string, string>  $classes
+ * @param  array<string, string>  $files  by path under `$folder`
  * @return list<string>
  */
-function attribute_sync(array $classes, string $folder, bool $check): array
+function attribute_sync(array $files, string $folder, bool $check): array
 {
     $wrong = [];
-    foreach ($classes as $file => $source) {
+    foreach ($files as $file => $source) {
         if ($check && (! is_file($folder.'/'.$file) || file_get_contents($folder.'/'.$file) !== $source)) {
-            $wrong[] = $file.' is not what the catalogue says; edit attributes/catalogue.yaml and not the class, run `composer sync-attributes`, and update the attribute on the website\'s attributes page';
+            $wrong[] = $file.' is not what the catalogue says; edit attributes/catalogue.yaml and not the file, run `composer sync-attributes`, and update the attribute on the website\'s attributes page';
         }
         if (! $check) {
             is_dir(dirname($folder.'/'.$file)) || mkdir(dirname($folder.'/'.$file), 0755, true);
@@ -186,9 +205,9 @@ function attribute_sync(array $classes, string $folder, bool $check): array
         }
     }
 
-    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS)) as $path => $_) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder.'/'.ATTRIBUTE_CLASSES, FilesystemIterator::SKIP_DOTS)) as $path => $_) {
         $file = str_replace(DIRECTORY_SEPARATOR, '/', substr((string) $path, strlen($folder) + 1));
-        if (! isset($classes[$file])) {
+        if (! isset($files[$file])) {
             $wrong[] = $file.' has no entry in the catalogue; add one or delete it';
         }
     }
@@ -205,9 +224,10 @@ if (conventional_is_entry_script(__FILE__)) {
 
     $root = dirname(__DIR__);
     try {
-        $classes = attribute_classes(attribute_catalogue((string) file_get_contents($root.'/attributes/catalogue.yaml')));
+        $catalogue = attribute_catalogue((string) file_get_contents($root.'/attributes/catalogue.yaml'));
+        $classes = attribute_classes($catalogue);
         $faults = attribute_faults($classes);
-        $wrong = $faults === '' ? attribute_sync($classes, $root.'/php/attributes/src', $arguments !== []) : [$faults];
+        $wrong = $faults === '' ? attribute_sync(attribute_files($classes, $catalogue), $root, $arguments !== []) : [$faults];
     } catch (RuntimeException $exception) {
         $wrong = [$exception->getMessage()];
     }

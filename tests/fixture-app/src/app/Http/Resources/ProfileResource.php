@@ -12,7 +12,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * A resource with request-dependent branches (two return sites — Wave C item 6) and a nested object
  * carrying a `when(...)` conditional (item 7). Idiomatic: a magic-attribute model via `@mixin`, real
  * conditional helpers — the real engine types the two sites as distinct array shapes and the nested
- * `role` as `string|MissingValue` (the ConditionallyLoadsAttributes stub).
+ * `role` as `string|MissingValue`.
  *
  * @mixin User
  */

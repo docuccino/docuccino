@@ -345,6 +345,10 @@ Consequences:
 - Improving `inference-phpstan`'s *measurable* line coverage means adding **in-process**
   unit tests for its pure classes (translators, registries, config objects) — not more
   subprocess fixture tests.
+- A class whose answer is PHPStan's as much as its own can be tested in-process too:
+  `php/inference-phpstan/tests/Support/RealScope` hands a test each expression a snippet returns, with
+  its scope and reflection, from PHPStan's bare container — no Larastan, no application. What the engine
+  makes of an application stays the fixture group's.
 
 ### Why the fixture script does not fail on an empty suite
 
@@ -394,7 +398,7 @@ would sit too close to the figure for an ordinary change to survive it (see `lar
 |---------------------|------------|-------|--------------------------------------------------|
 | `core`              | **98.12%** | 97    | fully in-process-measurable; 1.12pp above it, ~249 statements |
 | `laravel`           | **97.42%** | 97    | ratcheted 95 → 96 → 97, the last once the figure cleared 97.20%, see below; 0.42pp above it, ~76 statements |
-| `inference-phpstan` | **58.55%** | 58    | real path is subprocess-only → `fixture`-proven; ratcheted 49 → 51 → 53 → 54 → 55 → 56 → 58; 0.55pp, ~33 statements |
+| `inference-phpstan` | **61.63%** | 58    | real path is subprocess-only → `fixture`-proven; ratcheted 49 → 51 → 53 → 54 → 55 → 56 → 58; 3.63pp, ~233 statements |
 | `attributes`        | —          | —     | dep-free attribute classes, not in `<source>`    |
 | Overall             | 92.78%     | —     | informational only; no longer a gate (statement sum of the rows above) |
 

@@ -25,7 +25,7 @@ final readonly class Example
      * @param  string|null  $description  More about a named example
      * @param  string|null  $file  A JSON or YAML file under the application root
      * @param  int|string|null  $status  The response it illustrates
-     * @param  string|null  $mediaType  The media type it illustrates, or null for the first
+     * @param  string|null  $mediaType  The media type it illustrates; not stated, the first
      * @param  string|null  $parameter  The parameter it illustrates
      * @param  bool  $request  Whether it illustrates the request body
      */

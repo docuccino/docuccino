@@ -196,6 +196,28 @@ jobs:
       - name: Published schemas are what the generator writes (embed guard)
         run: composer sync-schema:check
 
+  go:
+    name: Go package
+    runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        working-directory: go/docs
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+
+      # That attributes.go is what the catalogue says is `AttributeCatalogueTest`'s to check.
+      - name: Format, vet and test
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
+
   coverage:
     name: Coverage gate (PHP 8.4)
     runs-on: ubuntu-24.04-arm
@@ -369,7 +391,7 @@ jobs:
   gate:
     name: CI gate
     runs-on: ubuntu-24.04-arm
-    needs: [lint, quality, schema-copies, coverage, types, fixture]
+    needs: [lint, quality, schema-copies, go, coverage, types, fixture]
     # The ONLY status check main's ruleset requires. Requiring the individual jobs
     # by name would couple the ruleset to the matrix: every leg is a separate check
     # name carrying a version string (`Quality PHP 8.4 (phpstan ~2.2.0)`), so adding
@@ -390,6 +412,7 @@ jobs:
           echo "::error::CI gate failed — lint=${{ needs.lint.result }}" \
                "quality=${{ needs.quality.result }}" \
                "schema-copies=${{ needs['schema-copies'].result }}" \
+               "go=${{ needs.go.result }}" \
                "coverage=${{ needs.coverage.result }}" \
                "types=${{ needs.types.result }}" \
                "fixture=${{ needs.fixture.result }}"

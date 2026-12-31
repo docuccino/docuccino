@@ -16,7 +16,7 @@ final readonly class IgnoreParam
 {
     /**
      * @param  string  $name  The parameter's name, as the request spells it
-     * @param  string|null  $in  `query`, `path`, `header` or `cookie`, or null for wherever it appears
+     * @param  string|null  $in  `query`, `path`, `header` or `cookie`; not stated, wherever it appears
      */
     public function __construct(
         public string $name,

@@ -17,6 +17,13 @@
             "properties": {
                 "package": { "description": "The sub-package it is in, or the main one where left out.", "enum": ["Versioning"] },
                 "description": { "description": "What it does, in one line. The reference page lists it by this.", "$ref": "#/$defs/line", "pattern": "\\.$" },
+                "names": {
+                    "description": "What a language calls it, where an option of another attribute has the name there.",
+                    "type": "object",
+                    "minProperties": 1,
+                    "propertyNames": { "enum": ["go"] },
+                    "additionalProperties": { "type": "string", "pattern": "^[A-Z][A-Za-z]+$" }
+                },
                 "details": { "description": "The rest of its documentation, true in every language.", "$ref": "#/$defs/prose" },
                 "php": { "description": "What is true in PHP only.", "$ref": "#/$defs/prose" },
                 "places": {
@@ -77,7 +84,7 @@
                 "name": { "type": "string", "pattern": "^[a-z][A-Za-z]*$" },
                 "type": {
                     "oneOf": [
-                        { "enum": ["string", "integer", "number", "boolean", "integer|string", "list<string>", "list<string|number>", "map<string>", "map<value>"] },
+                        { "enum": ["string", "integer", "number", "boolean", "integer|string", "list<string>", "list<string|number>", "list<scalar>", "map<string>", "map<value>"] },
                         { "const": "scalar", "description": "A string, a number or a boolean." },
                         { "const": "value", "description": "Anything JSON can hold." },
                         { "const": "type", "description": "A type of the language, unions and lists included." },
@@ -91,6 +98,7 @@
                 },
                 "assumed": { "description": "What null is read as, where every reader takes the same.", "type": "string" },
                 "unread": { "description": "Whether nothing reads it. PHP has it until its next major version, and no other language does.", "const": true },
+                "positional": { "description": "Whether it is an argument and not a named option in a language without named arguments, as one without a default is.", "const": true },
                 "rest": { "description": "Whether it takes any number of values. Only the last option can.", "const": true },
                 "description": { "$ref": "#/$defs/line" }
             }

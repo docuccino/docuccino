@@ -9,11 +9,9 @@ Response:
   details: |
     Repeat it to document several statuses.
 
-    Which attribute names what: `ErrorComponent` names an error where the error is defined, `errorComponent`
-    here names one status of one operation, `SchemaName` names a type's schema, `schemaName` here names the
-    schema of the body this declares (the one name a union, or a body the application wraps, can be given,
-    since neither is a type to annotate), and `type` points at the type. Nothing below 400 shares an error
-    body, so an `errorComponent` there names nothing.
+    `ErrorComponent` on the error itself names it wherever it is sent; an `errorComponent` here names it at one
+    status of one operation, and nothing below 400. `SchemaName` on a type names its schema; a `schemaName` here
+    names that of the body, for a union or a body the application wraps, where there is no type to write it on.
 
     On a webhook only `status`, `type`, `description` and `mediaType` are read; the others are ignored without a
     report.
@@ -28,8 +26,8 @@ Response:
     - type.component
     - type.description
   options:
-    - { name: status, type: integer, default: 200, description: "The HTTP status" }
-    - { name: type, type: type, default: null, description: "The type of the body" }
+    - { name: status, type: integer, default: 200, positional: true, description: "The HTTP status" }
+    - { name: type, type: type, default: null, positional: true, description: "The type of the body" }
     - { name: description, type: string, default: null, description: "What the response means, for the consumer" }
     # Null and not the media type itself, so a reader can tell one the author named from one nobody mentioned.
     - { name: mediaType, type: string, default: null, assumed: application/json, description: "The media type of the body" }
@@ -47,10 +45,10 @@ ResponseHeader:
   facts: [response.status, response.headers]
   options:
     - { name: name, type: string, description: "The header's name" }
-    - { name: type, type: type, default: null, description: "The type of its value" }
+    - { name: type, type: type, default: null, positional: true, description: "The type of its value" }
     - { name: description, type: string, default: null, description: "What it holds, for the consumer" }
     - { name: status, type: integer, default: 200, description: "The status it is sent with" }
-    - { name: required, type: boolean, default: null, description: "Whether every response at that status has it; null says nothing" }
+    - { name: required, type: boolean, default: null, description: "Whether every response at that status has it; not stated, what is known stays" }
 
 ResponseLink:
   description: Link a response to the operation a client can call next.
@@ -65,14 +63,14 @@ ResponseLink:
   facts: [links.declared]
   options:
     - { name: operation, type: string, description: "The operation it leads to: an operation id, or `GET /api/things/{thing}`" }
-    - { name: parameters, type: "map<value>", default: {}, description: "The target's parameter, as `id` or `path.id` => a runtime expression such as `$response.body#/data/id`, or a literal" }
+    - { name: parameters, type: "map<value>", default: {}, description: "For each parameter of the target, as `id` or `path.id`, a runtime expression such as `$response.body#/data/id`, or a literal" }
     - { name: name, type: string, default: "", description: "The link's name, or empty for the target's operation id" }
-    - { name: status, type: integer, default: null, description: "The response it sits on, or null for the first success response" }
+    - { name: status, type: integer, default: null, description: "The response it sits on; not stated, the first success response" }
     - { name: description, type: string, default: "", description: "What following the link does, for the consumer" }
 
 QueryParameter:
   description: Add or patch a query parameter.
-  details: |
+  php: |
     `name` may be left out only on a filter class, whose parameter is named where the filter is registered.
     On an operation a declaration without one is reported and not applied.
 
@@ -90,15 +88,16 @@ QueryParameter:
     - parameter.default
     - parameter.examples
   options:
-    - { name: name, type: string, default: null, description: "The parameter's name, as the request spells it; required on an operation" }
-    - { name: type, type: type, default: null, description: "The type of its value" }
+    - { name: name, type: string, default: null, positional: true, description: "The parameter's name, as the request spells it; required on an operation" }
+    - { name: type, type: type, default: null, positional: true, description: "The type of its value" }
     - { name: description, type: string, default: null, description: "What it does, for the consumer" }
     - { name: format, type: string, default: null, description: "The JSON Schema format, such as `date-time`" }
     # Three-valued, here and on its siblings, so a declaration written to document a type never makes optional
     # what the server was proved to insist on.
-    - { name: required, type: boolean, default: null, description: "Whether the server insists on it; null says nothing" }
+    - { name: required, type: boolean, default: null, description: "Whether the server insists on it; not stated, what is known stays" }
     - { name: default, type: value, default: null, description: "What the server uses where it is not sent" }
     - { name: example, type: value, default: null, description: "An example value" }
+    - { name: enum, type: "list<scalar>", default: null, description: "Every value the server takes; where no type is stated, it is that of the values" }
 
 PathParameter:
   description: Refine a path parameter (type, format, example).
@@ -109,10 +108,11 @@ PathParameter:
   facts: [parameter.name, parameter.type, parameter.description, parameter.constraints, parameter.examples]
   options:
     - { name: name, type: string, description: "The parameter's name in the path" }
-    - { name: type, type: type, default: null, description: "The type of its value" }
+    - { name: type, type: type, default: null, positional: true, description: "The type of its value" }
     - { name: description, type: string, default: null, description: "What it identifies, for the consumer" }
     - { name: format, type: string, default: null, description: "The JSON Schema format, such as `uuid`" }
     - { name: example, type: value, default: null, description: "An example value" }
+    - { name: enum, type: "list<scalar>", default: null, description: "Every value the server takes; where no type is stated, it is that of the values" }
 
 HeaderParameter:
   description: Add or patch a request header parameter.
@@ -127,11 +127,12 @@ HeaderParameter:
     - parameter.examples
   options:
     - { name: name, type: string, description: "The header's name" }
-    - { name: type, type: type, default: null, description: "The type of its value" }
+    - { name: type, type: type, default: null, positional: true, description: "The type of its value" }
     - { name: description, type: string, default: null, description: "What it does, for the consumer" }
     - { name: format, type: string, default: null, description: "The JSON Schema format, such as `uuid`" }
-    - { name: required, type: boolean, default: null, description: "Whether the server insists on it; null says nothing" }
+    - { name: required, type: boolean, default: null, description: "Whether the server insists on it; not stated, what is known stays" }
     - { name: example, type: value, default: null, description: "An example value" }
+    - { name: enum, type: "list<scalar>", default: null, description: "Every value the server takes; where no type is stated, it is that of the values" }
 
 CookieParameter:
   description: Add or patch a cookie parameter.
@@ -140,11 +141,12 @@ CookieParameter:
   facts: *parameterWithoutDefault
   options:
     - { name: name, type: string, description: "The cookie's name" }
-    - { name: type, type: type, default: null, description: "The type of its value" }
+    - { name: type, type: type, default: null, positional: true, description: "The type of its value" }
     - { name: description, type: string, default: null, description: "What it does, for the consumer" }
     - { name: format, type: string, default: null, description: "The JSON Schema format, such as `uuid`" }
-    - { name: required, type: boolean, default: null, description: "Whether the server insists on it; null says nothing" }
+    - { name: required, type: boolean, default: null, description: "Whether the server insists on it; not stated, what is known stays" }
     - { name: example, type: value, default: null, description: "An example value" }
+    - { name: enum, type: "list<scalar>", default: null, description: "Every value the server takes; where no type is stated, it is that of the values" }
 
 BodyParameter:
   description: Add or patch one property of the request body.
@@ -156,11 +158,12 @@ BodyParameter:
   facts: [body.schema, field.name, field.type, field.description, field.constraints, field.presence, field.examples]
   options:
     - { name: name, type: string, description: "The property's name; `meta.source` and `lines.*.quantity` reach inside" }
-    - { name: type, type: type, default: null, description: "The type of its value" }
+    - { name: type, type: type, default: null, positional: true, description: "The type of its value" }
     - { name: description, type: string, default: null, description: "What it holds, for the consumer" }
     - { name: format, type: string, default: null, description: "The JSON Schema format, such as `date`" }
-    - { name: required, type: boolean, default: null, description: "Whether the server insists on it; null says nothing" }
+    - { name: required, type: boolean, default: null, description: "Whether the server insists on it; not stated, what is known stays" }
     - { name: example, type: value, default: null, description: "An example value" }
+    - { name: enum, type: "list<scalar>", default: null, description: "Every value the server takes; in a list, every value of an item" }
 
 RuleSchema:
   description: Document what a custom validation rule accepts.
@@ -172,7 +175,7 @@ RuleSchema:
   places: [rule]
   facts: [field.type, field.constraints, field.description, field.examples]
   options:
-    - { name: type, type: string, default: null, description: "A JSON Schema type name, or a type rule's name such as `email`" }
+    - { name: type, type: string, default: null, positional: true, description: "A JSON Schema type name, or a type rule's name such as `email`" }
     - { name: format, type: string, default: null, description: "The JSON Schema format" }
     - { name: pattern, type: string, default: null, description: "A regular expression the value matches" }
     - { name: enum, type: "list<string|number>", default: null, description: "The allowed values" }
@@ -182,10 +185,10 @@ RuleSchema:
     - { name: example, type: scalar, default: null, description: "A value the rule accepts" }
 
 Hidden:
-  description: Remove properties from a type's schema, or from a Data class's output only.
+  description: Remove properties from a type's schema.
   details: |
     On a field it removes that field. On a type it removes the fields it names.
-
+  php: |
     Only a Data class still takes the field in a request. Any other type loses it there too.
   places: [type, field]
   effect: The field is left out of the type; of a Data class, only as a response has it.
@@ -201,6 +204,8 @@ HiddenFromRequest:
   # data-leakage lint is there to show.
   places: [field]
   effect: The field is left out of the Data class as a request takes it.
+  not:
+    go: Only a Data class has a request of its own.
 
 ExcludeFromDocs:
   description: Drop an operation from the docs.
@@ -231,7 +236,7 @@ IgnoreParam:
   effect: The parameter is left out, whatever stated it.
   options:
     - { name: name, type: string, description: "The parameter's name, as the request spells it" }
-    - { name: in, type: string, default: null, description: "`query`, `path`, `header` or `cookie`, or null for wherever it appears" }
+    - { name: in, type: string, default: null, description: "`query`, `path`, `header` or `cookie`; not stated, wherever it appears" }
 
 IgnoreResponse:
   description: Drop an inferred response by status.
@@ -253,6 +258,7 @@ Summary:
 
 Description:
   description: Set the `description`, inline or from a Markdown file.
+  names: { go: Describe }
   details: |
     It takes exactly one of `text` and `file`; both, or neither, is reported and says nothing. An operation may
     have one that describes it and one with `request`, which describes how to fill in its body.
@@ -260,7 +266,7 @@ Description:
   repeats: true
   facts: [operation.description, operation.requestDescription, type.description, field.description, error.componentDescription]
   options:
-    - { name: text, type: string, default: null, description: "The description itself" }
+    - { name: text, type: string, default: null, positional: true, description: "The description itself" }
     - { name: file, type: string, default: null, description: "A Markdown file under the application root; only on an operation" }
     - { name: request, type: boolean, default: false, description: "Describe the request body and not the operation; only on an operation" }
 
@@ -358,6 +364,7 @@ ErrorComponent:
 
 Example:
   description: Pin example payloads — one, or several named ones — on a response, the request body or a parameter.
+  names: { go: ExamplePayload }
   details: |
     The value comes from exactly one of `value`, `file` and `externalValue`. At most one of `status`, `request`
     and `parameter` says what it illustrates; without one it is the success response. A field takes only `value`.
@@ -366,14 +373,14 @@ Example:
   repeats: true
   facts: [response.examples.example, response.examples.examples, parameter.examples, field.examples]
   options:
-    - { name: value, type: value, default: null, description: "The example itself" }
+    - { name: value, type: value, default: null, positional: true, description: "The example itself" }
     - { name: name, type: string, default: null, description: "Its name, where there are several" }
     - { name: summary, type: string, default: null, description: "One line about a named example" }
     - { name: externalValue, type: string, default: null, description: "A URL the example is served from" }
     - { name: description, type: string, default: null, description: "More about a named example" }
     - { name: file, type: string, default: null, description: "A JSON or YAML file under the application root" }
     - { name: status, type: "integer|string", default: null, description: "The response it illustrates" }
-    - { name: mediaType, type: string, default: null, description: "The media type it illustrates, or null for the first" }
+    - { name: mediaType, type: string, default: null, description: "The media type it illustrates; not stated, the first" }
     - { name: parameter, type: string, default: null, description: "The parameter it illustrates" }
     - { name: request, type: boolean, default: false, description: "Whether it illustrates the request body" }
 
@@ -385,6 +392,17 @@ CaseDescription:
     go: A constant takes no tag, and its doc comment says the same.
   options:
     - { name: description, type: string, description: "What the case means, for the consumer" }
+
+Enum:
+  description: State every value a property takes.
+  details: |
+    For a closed list that the property's type does not show, such as a string with four values. The list is the
+    author's word: a value missing from it is one the document calls invalid. In a list property it is what each item
+    takes. A property that can be null still can.
+  places: [field]
+  facts: [field.type, field.constraints]
+  options:
+    - { name: values, type: "list<scalar>", description: "The values, as they are sent" }
 
 Mock:
   description: Hint how a mock server should fake a property.
@@ -400,7 +418,7 @@ Mock:
     - { name: property, type: string, default: null, description: "The published property it applies to; required on a type" }
 
 Webhook:
-  description: Publish a class as a webhook your API delivers.
+  description: Publish a type as a webhook your API delivers.
   details: |
     The type it is on is the payload, unless `payload` names another. `Group`, `Response`, `DeprecatedOperation`,
     `Internal`, `InDocs` and `ExcludeFromDocs` can stand beside it.
@@ -409,7 +427,7 @@ Webhook:
   options:
     - { name: name, type: string, description: "The key it is published under" }
     - { name: method, type: string, default: post, description: "The HTTP method the receiving endpoint implements" }
-    - { name: payload, type: type, default: null, description: "The type of the body, or null for the type it is on" }
+    - { name: payload, type: type, default: null, description: "The type of the body; not stated, the type it is on" }
     - { name: mediaType, type: string, default: application/json, description: "The media type the body is delivered as" }
 
 WorkflowStep:
@@ -437,10 +455,10 @@ WorkflowStep:
     - { name: order, type: integer, description: "Where the step runs, low to high" }
     - { name: id, type: string, default: "", description: "What later steps call this one, or empty to make one from the operation id" }
     - { name: description, type: string, default: "", description: "What the step does, for the consumer" }
-    - { name: parameters, type: "map<value>", default: {}, description: "Parameter, as the operation names it => a literal or a runtime expression" }
+    - { name: parameters, type: "map<value>", default: {}, description: "For each parameter, as the operation names it, a literal or a runtime expression" }
     - { name: body, type: "map<value>", default: {}, description: "The request payload, its members literals or runtime expressions" }
     - { name: contentType, type: string, default: application/json, description: "The media type the body is sent as" }
-    - { name: outputs, type: "map<string>", default: {}, description: "Name => the runtime expression that reads it" }
+    - { name: outputs, type: "map<string>", default: {}, description: "For each name, the runtime expression that reads it" }
 
 # The code is always the newest version, so each of these is applied in reverse to make an older version's
 # document. Their options are never null: a declaration has to be readable without running the application.
@@ -537,7 +555,7 @@ RemovedResponseField:
   options:
     - { name: schema, type: class, description: "The type that makes the response" }
     - { name: field, type: string, description: "The field's name before the change" }
-    - { name: type, type: string, default: "", description: "The type of its value, or empty where nobody knows" }
+    - { name: type, type: string, default: "", positional: true, description: "The type of its value, or empty where nobody knows" }
     # Two-valued: the field is not in the code, so nothing else can have found whether it was required.
     - { name: required, type: boolean, default: false, description: "Whether older versions always sent it" }
     - { name: description, type: string, default: "", description: "What the field held, for the consumer" }

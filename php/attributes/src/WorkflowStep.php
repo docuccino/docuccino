@@ -25,10 +25,10 @@ final readonly class WorkflowStep
      * @param  int  $order  Where the step runs, low to high
      * @param  string  $id  What later steps call this one, or empty to make one from the operation id
      * @param  string  $description  What the step does, for the consumer
-     * @param  array<string, mixed>  $parameters  Parameter, as the operation names it => a literal or a runtime expression
+     * @param  array<string, mixed>  $parameters  For each parameter, as the operation names it, a literal or a runtime expression
      * @param  array<string, mixed>  $body  The request payload, its members literals or runtime expressions
      * @param  string  $contentType  The media type the body is sent as
-     * @param  array<string, string>  $outputs  Name => the runtime expression that reads it
+     * @param  array<string, string>  $outputs  For each name, the runtime expression that reads it
      */
     public function __construct(
         public string $workflow,

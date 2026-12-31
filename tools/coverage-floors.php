@@ -151,11 +151,11 @@ const FLOORS = [
     // private guards a declaring callee calls to be read (`PrivateHelpers`, unit-tested in process); the
     // closures a declaring callee writes are read only under real analysis, the fixture group's. 59 would
     // leave 45.16 statements of margin; the floor is left at 58 here.
-    // Measured 58.55% (3520/6012): 58% of it is 3486.96 statements, 33.04 of margin.
+    // Measured 61.63% (3955/6417): 58% of it is 3721.86 statements, 233.14 of margin.
     // The record leaves out the rows that only run on the newest PHP (clone-with), which the
     // coverage job's PHP 8.4 skips; a run on 8.5 reads 3 statements higher. Read the same way as
     // before: mostly proven out-of-process, never untested.
-    'inference-phpstan' => ['floor' => 58, 'measured' => 58.55],
+    'inference-phpstan' => ['floor' => 58, 'measured' => 61.63],
 ];
 
 /*

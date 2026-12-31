@@ -415,7 +415,7 @@ it reads only what the kind actually exposes:
 | `scope('popular')` | The `scopePopular` scope's **value parameter** type — a native scalar, or a backed enum (values + descriptions). | Type the scope parameter; or `#[QueryParameter]`. |
 | `callback('active', fn)` | The column of a single `$query->where('active', $value)` in the closure, then that column's cast. | Comment above the entry, or `#[QueryParameter]`. |
 | `custom('flag', new F)` | A `#[QueryParameter]` on the filter class `F`, else the column of a single `where` in `F::__invoke`. | See [custom filter classes](#custom-filter-classes). |
-| `operator('score', FilterOperator::EQUAL)` | The internal column's cast — equality operators (`EQUAL`, `DYNAMIC`) only. | `#[QueryParameter]`. |
+| `operator('score', FilterOperator::EQUAL)` | The internal column's cast — `EQUAL` only. | `#[QueryParameter]`. |
 | `beginsWith('name')` / `endsWith('name')` | A begins-with / ends-with substring match — documented as a string. | Comment, docblock, or `#[QueryParameter]`. |
 | `groupOr('search', [...])` / `groupAnd('search', [...])` | One key whose value every grouped member applies — documented as a string. | Comment, docblock, or `#[QueryParameter]`. |
 | `belongsTo('team')` | A relationship filter — documented as a string. | Comment, docblock, or `#[QueryParameter]`. |
@@ -433,8 +433,8 @@ conditions on that key, not parameters of their own. The kind is read from the f
 same way on an older install.
 
 Anything Docuccino can't reduce to one column or a known type is documented at exactly the certainty
-that remains. It never guesses. A kind whose value is a string by construction — a non-equality
-operator (`GREATER_THAN`), a dotted relation path (`customer.name`) — stays a plain string. A
+that remains. It never guesses. A kind whose value is a string by construction — an
+operator other than `EQUAL` (`DYNAMIC` takes `>10`, which no number type allows), a dotted relation path (`customer.name`) — stays a plain string. A
 multi-clause closure or `__invoke` is different: a `callback` or `custom` filter takes whatever its
 own code takes, so its parameter publishes an explicit **empty schema** — unconstrained, rather than
 pinned to a `type` the filter's code could contradict. Each one the finished document still
@@ -725,6 +725,9 @@ Chained modifiers are recovered too:
 AllowedFilter::exact('status')->default('sent')->nullable();
 ```
 
+- `->ignore('any')` allows `any` beside the values of the column, and the description says that sending it
+  applies no filter. Where one of the ignored values isn't a constant, the filter is documented as a string.
+
 Spatie applies a default exactly as if it had been sent, and a `default` must be a value its schema
 allows, so the default takes the parameter's shape. On an enum filter's
 [array](#typed-filters-from-your-model) it is a list: `->default(Status::Sent)` documents `["sent"]`,
@@ -918,7 +921,10 @@ Spatie Query Builder runs in **strict mode by default** — an unknown filter, s
 `InvalidQuery` (HTTP `400`). Docuccino documents that `400` on every Query Builder operation, rendered
 in the same style as the document's other errors (your own handler's shape where it renders one, else
 the framework default), so consumers know a
-mistyped parameter is rejected rather than silently ignored:
+mistyped parameter is rejected rather than silently ignored. A handler that tells `InvalidFilterQuery`,
+`InvalidSortQuery`, `InvalidIncludeQuery` and `InvalidFieldQuery` apart is followed for each list the action declares,
+an empty one included, and for `UnknownIncludedFieldsQuery` where relations may be included but no fields are allowed.
+A list whose `disable_invalid_*_query_exception` is on isn't one of them:
 
 ```json
 "400": {
@@ -939,6 +945,23 @@ strict mode fully off. "Fully" is the operative word — Docuccino treats strict
 Spatie renamed that last key in v7 — it was `disable_invalid_includes_query_exception`, plural, up to
 v6. Docuccino reads whichever spelling the installed version reads, so a published config file left
 un-renamed by an upgrade documents the `400` the server will still throw.
+
+### Entries only some callers get
+
+An entry behind a condition is documented like any other. Whoever may send it needs to know it exists,
+and an enum without it would call their request invalid:
+
+```php
+QueryBuilder::for(Invoice::class)
+    ->allowedFilters(...array_filter([
+        AllowedFilter::exact('status'),
+        $user->isStaff() ? AllowedFilter::exact('customer') : null, // → filter[customer]
+    ]))
+    ->allowedSorts(array_merge(['issued_at'], $user->isStaff() ? ['margin'] : []));
+```
+
+Docuccino reads both sides of a `? :`, and through `array_filter()`, `array_values()`, `array_merge()` and
+spreads. Say who may use the entry in a comment above it.
 
 ## Query objects (allow-lists in a separate class)
 

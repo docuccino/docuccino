@@ -469,4 +469,155 @@ class RespondCallbacks
         $response->setStatusCode(503);
         $response->headers->set('Retry-After', '60');
     }
+
+    /** Old clients get their own body in the variable the response arrived in; every error goes out uncached. */
+    public function legacyRebound(): callable
+    {
+        return function (Response $response, Throwable $e, Request $request) {
+            if ($request->is('api/legacy/*') && $response instanceof JsonResponse) {
+                $response = response()->json([
+                    'ok' => false,
+                    'code' => $response->getStatusCode(),
+                    'error' => data_get($response->getData(), 'message'),
+                ]);
+            }
+            $response->headers->set('Cache-Control', 'no-store');
+
+            return $response;
+        };
+    }
+
+    /** The same choice as a ternary assigned back to the variable. */
+    public function legacyReboundTernary(): callable
+    {
+        return function (Response $response, Throwable $e, Request $request): Response {
+            $response = $request->is('api/legacy/*') ? response()->json(['ok' => false]) : $response;
+            $response->headers->set('Cache-Control', 'no-store');
+
+            return $response;
+        };
+    }
+
+    /** Validation errors rebuilt, then given a status and a media type of their own; the rest as they are. */
+    public function validationRebound(): callable
+    {
+        return function (Response $response, Throwable $e): Response {
+            if ($e instanceof ValidationException) {
+                $response = response()->json(['fields' => $e->errors()]);
+                $response->setStatusCode(422);
+                $response->headers->set('Content-Type', 'application/problem+json');
+            }
+
+            return $response;
+        };
+    }
+
+    /** JSON errors handed back by the call that adds their headers. */
+    public function headersChained(): callable
+    {
+        return function (Response $response): Response {
+            if ($response instanceof JsonResponse) {
+                return $response->withHeaders(['X-Error' => 'true', 'Cache-Control' => 'no-store']);
+            }
+
+            return $response;
+        };
+    }
+
+    /** The body is chosen first, and changed through the variable it was built in after it was handed over. */
+    public function aliasRebound(): callable
+    {
+        return function (Response $response, Throwable $e, Request $request): Response {
+            $legacy = response()->json(['ok' => false], $response->getStatusCode());
+            if ($request->is('api/*')) {
+                $response = $legacy;
+            }
+            $legacy->setData(['error' => $e->getMessage()]);
+
+            return $response;
+        };
+    }
+
+    /** The same through a call that hands the response on. */
+    public function aliasChained(): callable
+    {
+        return function (Response $response, Throwable $e, Request $request): Response {
+            $legacy = response()->json(['ok' => false], $response->getStatusCode());
+            if ($request->is('api/*')) {
+                $response = $legacy->header('X-Legacy', '1');
+            }
+            $legacy->setData(['error' => $e->getMessage()]);
+
+            return $response;
+        };
+    }
+
+    /** Named a second time once it is chosen, and changed through that name. */
+    public function aliasTaken(): callable
+    {
+        return function (Response $response, Throwable $e, Request $request): Response {
+            if ($request->is('api/*')) {
+                $response = $legacy = response()->json(['ok' => false], $response->getStatusCode());
+                $legacy->setData(['error' => $e->getMessage()]);
+            }
+
+            return $response;
+        };
+    }
+
+    /** Named a second time after it is chosen, and changed through that name. */
+    public function aliasCopied(): callable
+    {
+        return function (Response $response, Throwable $e, Request $request): Response {
+            if ($request->is('api/*')) {
+                $response = response()->json(['ok' => false], $response->getStatusCode());
+            }
+            $sent = $response;
+            $sent->setData(['error' => $e->getMessage()]);
+
+            return $response;
+        };
+    }
+
+    /** One of two bodies, by the exception, where the error was going to be JSON. */
+    public function matchRebound(): callable
+    {
+        return function (Response $response, Throwable $e, Request $request): Response {
+            if ($response instanceof JsonResponse) {
+                $response = match (true) {
+                    $e instanceof ValidationException => response()->json(['fields' => $e->errors()], 404),
+                    default => response()->json(['error' => $e->getMessage()], 404),
+                };
+            }
+
+            return $response;
+        };
+    }
+
+    /** A rewrite whose own status picks the next one. */
+    public function statusRebound(): callable
+    {
+        return function (Response $response, Throwable $e, Request $request): Response {
+            if ($response->getStatusCode() === 404) {
+                $response = response()->json(['first' => true], 503);
+            }
+            if ($response->getStatusCode() === 503) {
+                $response = response()->json(['second' => true], 404);
+            }
+
+            return $response;
+        };
+    }
+
+    /** A body of its own for clients that ask for JSON. */
+    public function askedRebound(): callable
+    {
+        return function (Response $response, Throwable $e, Request $request): Response {
+            if ($request->expectsJson()) {
+                $response = response()->json(['error' => $e->getMessage()], $response->getStatusCode());
+            }
+
+            return $response;
+        };
+    }
 }

@@ -88,6 +88,8 @@ use Docuccino\Laravel\Config\DeclaredSettings;
 use Docuccino\Laravel\Config\DocumentConfigFactory;
 use Docuccino\Laravel\Config\ViewerConfig;
 use Docuccino\Laravel\Extensions\AttributeParametersExtension;
+use Docuccino\Laravel\Extensions\EnumerableTypeToSchema;
+use Docuccino\Laravel\Integrations\ApiResources\JsonResourceSchema;
 use Docuccino\Laravel\Integrations\Eloquent\ModelSchema;
 use Docuccino\Laravel\Integrations\InferredHandler\HandlerReflector;
 use Docuccino\Laravel\Integrations\InferredHandler\ReceivedException;
@@ -110,6 +112,7 @@ use Docuccino\Laravel\Registry\DefaultExtensions;
 use Docuccino\Laravel\Registry\ExtensionRegistry;
 use Docuccino\Laravel\Routing\LaravelRouteResolver;
 use Docuccino\Laravel\Testing\ApiContract;
+use Docuccino\Laravel\Tests\Fixtures\ApiResources\MultiShapeResource;
 use Docuccino\Laravel\Tests\Fixtures\Authorization\Member;
 use Docuccino\Laravel\Tests\Fixtures\Eloquent\Almanac;
 use Docuccino\Laravel\Tests\Fixtures\ExcludedFields\StorePaymentRequest;
@@ -3073,6 +3076,26 @@ function fragmentAcrossDependencyEdit(array $dependencies, string $editedRelativ
     } finally {
         removeFragmentCacheDir($dir);
     }
+}
+
+/**
+ * The object published for a resource of the fixture app, by what the real engine reads of its `toArray()`.
+ *
+ * @return array<string, mixed>
+ */
+function conditionalResource(string $resource): array
+{
+    ensureFixtureAvailable(FixtureRunner::available());
+    $analysis = ActionAnalysis::fromArray(FixtureRunner::analyze(
+        'app/Http/Resources/'.$resource.'.php',
+        'App\\Http\\Resources\\'.$resource,
+        'toArray',
+    ));
+    $components = new ComponentRegistry;
+    $converter = new SchemaConverter([new JsonResourceSchema, new EnumerableTypeToSchema, ...DefaultTypeMappers::all()], new StubTypeEngine(analyses: [MultiShapeResource::class.'::toArray' => $analysis]), $components);
+    $converter->toSchema(new ClassT(MultiShapeResource::class));
+
+    return $components->schemas()['MultiShapeResource'];
 }
 
 /**
