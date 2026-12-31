@@ -464,7 +464,7 @@ examples.
 
 ### `workflows`
 
-Prose and inputs for the workflows your [`#[WorkflowStep]`](/laravel/reference/attributes/#workflowstep)
+Prose, inputs and outputs for the workflows your [`#[WorkflowStep]`](/laravel/reference/attributes/#workflowstep)
 attributes declare, keyed by workflow id.
 
 ```yaml
@@ -473,6 +473,7 @@ attributes declare, keyed by workflow id.
 #     summary: 'Take payment for a basket'
 #     description: 'Reserve the basket, take payment, then confirm.'
 #     inputs: {}
+#     outputs: {} # e.g. { receipt: '$steps.pay.outputs.receiptId' }
 ```
 
 | Key | Default | What it does |
@@ -480,6 +481,7 @@ attributes declare, keyed by workflow id.
 | `<workflow id>.summary` | none | One line saying what the workflow achieves, for the consumer following it. |
 | `<workflow id>.description` | none | The longer form, CommonMark. |
 | `<workflow id>.inputs` | none | A JSON Schema describing the values the workflow is started with, published as the Arazzo workflow's `inputs`. |
+| `<workflow id>.outputs` | none | What the workflow hands back: a name of yours, and the [runtime expression](/laravel/documenting/workflows/) that reads it from a step's output. Published as the Arazzo workflow's `outputs`. |
 
 **Enrichment only.** Config never *creates* a workflow, the way `tags.definitions` never creates a tag —
 the attributes declare it and a document with no configuration publishes it fine. An entry naming a

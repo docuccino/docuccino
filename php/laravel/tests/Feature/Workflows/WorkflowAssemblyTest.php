@@ -190,6 +190,7 @@ it('says nothing about the configuration a workflow author writes', function ():
                     'properties' => ['basketId' => ['type' => 'string']],
                     'required' => ['basketId'],
                 ],
+                'outputs' => ['hold' => '$steps.reserve.outputs.holdId'],
             ],
             'placeOrder' => ['description' => 'An ID no operation declares is its own report.'],
         ],
@@ -209,6 +210,7 @@ it('says nothing about the configuration a workflow author writes', function ():
         // The other half of why that report was false: the settings under the ID really are read.
         ->and($workflows[0]['summary'])->toBe('Take payment for a basket')
         ->and($workflows[0]['inputs']['required'])->toBe(['basketId'])
+        ->and($workflows[0]['outputs'])->toBe(['hold' => '$steps.reserve.outputs.holdId'])
         // …and the unclaimed ID keeps the report that IS about it, so the silence above is this
         // report standing down on the KEY rather than on the mistake.
         ->and($codes)->toContain('workflow.describes-nothing');
