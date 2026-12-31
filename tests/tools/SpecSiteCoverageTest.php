@@ -143,6 +143,19 @@ it('links every schema the host publishes from the documentation site', function
         ->and(schemaUrlsMissingFromMarkdown(schemaHostingDocsPage(), publishedSchemaUrls()))->toBe([]);
 });
 
+it('links the pack schema from the page a reader of packs is on, and from the host', function (): void {
+    $root = dirname(__DIR__, 2);
+    $urls = array_map(static fn (string $name): string => '/pack/'.$name, array_keys(schemaFilesUnder($root.'/spec/pack')));
+
+    expect($urls)->not->toBe([])
+        ->and(schemaUrlsMissingFrom(specLandingPage(), $urls))->toBe([]);
+
+    foreach ($urls as $url) {
+        expect((string) file_get_contents($root.'/spec/README.md'))->toContain('https://spec.docuccino.app'.$url)
+            ->and((string) file_get_contents($root.'/website/src/content/docs/extending/packs.mdx'))->toContain('https://spec.docuccino.app'.$url);
+    }
+});
+
 it('marks exactly one version current, and it is the newest published', function (): void {
     $versions = [];
     foreach (publishedSchemaUrls() as $url) {
