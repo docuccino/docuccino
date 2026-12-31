@@ -88,6 +88,32 @@ A pack is taken at its word. If it says `maxLength: 22` and the rule accepts 34 
 clients will refuse values your server takes. When you aren't sure of a limit, leave it out.
 </Aside>
 
+## Let your coding agent write it
+
+`docuccino/laravel` ships a skill that teaches a coding agent the whole job: find the rules and exceptions
+Docuccino couldn't read, read their source, write only what the code proves, check the pack, and show you
+what changed in the document. Nothing in it runs in your application.
+
+With [Laravel Boost](https://laravel.com/docs/boost), run its installer, choose skills, and pick
+`docuccino/laravel` from the packages it offers:
+
+```bash
+php artisan boost:install
+```
+
+Boost only offers packages your own `composer.json` requires. If Docuccino comes with another package, require
+`docuccino/laravel` yourself, or copy the skill.
+
+Without Boost, copy the skill to where your agent looks for them. For Claude Code that is `.claude/skills`:
+
+```bash
+mkdir -p .claude/skills
+cp -R vendor/docuccino/laravel/resources/boost/skills/docuccino-packs .claude/skills/
+```
+
+Then ask for what you want: "Write a pack for the rules Docuccino can't read." Read the limits it wrote
+against the class before you commit them. They become part of your API's contract.
+
 ## What wins
 
 A pack fills a gap, so anything closer to your code is used before it:
@@ -99,6 +125,9 @@ A pack fills a gap, so anything closer to your code is used before it:
 | Your exception handler, where Docuccino can read it | Yes |
 | A `RuleTransformer` or `ExceptionToResponse` you registered | Yes |
 | Your own pack, over one a package ships | Yes, rule by rule |
+
+A package's pack can't change how Laravel's own errors are documented. Yours can, with an entry for
+`Illuminate\Auth\AuthenticationException`, say.
 
 Two packs from the same place that describe one rule are an error, and neither is used for it. If two
 packages disagree, describe the rule in your own pack.
