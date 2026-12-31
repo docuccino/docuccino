@@ -9,6 +9,7 @@ use Docuccino\Laravel\Facades\Docuccino;
 use Docuccino\Laravel\Integrations\InferredHandler\HandlerDeferralReport;
 use Docuccino\Laravel\Tests\Fixtures\InferredHandler\DeferralCarrierController;
 use Docuccino\Laravel\Tests\Fixtures\InferredHandler\PortableCallbackLabels;
+use Docuccino\Laravel\Tests\Support\BundledBuild;
 use Docuccino\Laravel\Tests\Support\RouteNoteRecorder;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Routing\Router;
@@ -46,7 +47,9 @@ it('emits the callback diagnostics byte-identical to their committed golden', fu
 
     $emitted = (new UirEmitter)->emit(UirDocument::fromArray($document));
 
-    assertGolden('handler-diagnostics.uir.json', $emitted);
+    // Changed since it was built, so it is no document of a bundle's.
+    assertGoldenAt(golden('handler-diagnostics.uir.json'), $emitted);
+    BundledBuild::holdLast();
 
     // What the golden is for, said out loud: neither the app's base path nor the checkout above it
     // may appear anywhere in those bytes, and both labels still name a file and a line.

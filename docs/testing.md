@@ -92,6 +92,10 @@ coverage locally and the ratchet policy for the CI gate.
   (`DownlevelPositionsTest`), and the shared fixture carries the half every version spells the same
   way (a Link's `requestBody`, which is `Any` everywhere). Narrowing the fixture instead would pin
   the emitter against a document the product is not entitled to assume it gets.
+- **Every golden is also made from its facts bundle.** `assertGolden()` writes the bundle of the build, hands the core
+  its text, the settings and the content, and compares the document and the diagnostics. A golden built another way
+  than with `generateDocument()` or `BundledBuild::generate()` fails, and the ones no bundle makes yet are listed with
+  the reason in `BundledBuild::NOT_YET`.
 - **A round trip through a lossy reader proves nothing about what it cannot see.** `Yaml::parse()`
   answers a PHP array for a mapping AND for a sequence, so every YAML assertion in the suite was blind
   to map-vs-sequence — the exact axis the bug was on. When a reader collapses a distinction the format

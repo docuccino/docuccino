@@ -25,7 +25,7 @@ use stdClass;
  * What cannot be read is left out and named in {@see problems()}, and reading never throws.
  * Its size is limited here, and what each type may spell by {@see TypeReader}.
  *
- * @phpstan-type Entry array{facts: array<array-key, Fact>, unread: list<string>, group: string|null, name: string|null, links: OperationLinks|null, steps: list<array{workflow: string, step: array<string, mixed>}>}
+ * @phpstan-type Entry array{facts: array<array-key, Fact>, unread: list<string>, group: string|null, name: string|null, route: string|null, links: OperationLinks|null, steps: list<array{workflow: string, step: array<string, mixed>}>}
  *
  * @internal
  */
@@ -150,7 +150,7 @@ final class FactsBundle
     /**
      * Each operation {@see facts()} answers for, by method, path and host, whatever order they were sent in.
      *
-     * @return list<array{method: string, path: string, host: string|null, name: string|null, facts: list<Fact>}>
+     * @return list<array{method: string, path: string, host: string|null, name: string|null, route: string|null, facts: list<Fact>}>
      */
     public function operations(): array
     {
@@ -159,7 +159,7 @@ final class FactsBundle
             foreach ($paths as $path => $hosts) {
                 foreach ($hosts as $host => $operation) {
                     if ($operation !== null && str_starts_with($path, '/')) {
-                        $operations["{$method} {$path}\0{$host}"] = ['method' => $method, 'path' => $path, 'host' => $host === '' ? null : (string) $host, 'name' => $operation['name'], 'facts' => array_values($operation['facts'])];
+                        $operations["{$method} {$path}\0{$host}"] = ['method' => $method, 'path' => $path, 'host' => $host === '' ? null : (string) $host, 'name' => $operation['name'], 'route' => $operation['route'], 'facts' => array_values($operation['facts'])];
                     }
                 }
             }
@@ -466,7 +466,7 @@ final class FactsBundle
         }
 
         ValueReader::required($operation, ['method', 'path', 'handler', 'security', 'authorization', 'facts'], $at);
-        $this->reader->reportUnread($operation, ['method', 'path', 'host', 'name', 'handler', 'group', 'security', 'authorization', 'links', 'workflowSteps', 'source', 'dependencies', 'facts'], $at);
+        $this->reader->reportUnread($operation, ['method', 'path', 'host', 'name', 'route', 'handler', 'group', 'security', 'authorization', 'links', 'workflowSteps', 'source', 'dependencies', 'facts'], $at);
 
         // Nothing is made of either yet.
         if (array_key_exists('source', $operation)) {
@@ -524,7 +524,7 @@ final class FactsBundle
 
         // One that cannot be told by its name may still be about the one its name would be without what is wrong with it.
         $meant = is_string($webhook['name'] ?? null) ? $name ?? trim((string) preg_replace('/[\x00-\x1F\x7F]/', '', $webhook['name'])) : null;
-        $read = $facts === null || $name === null || $method === null ? null : ['facts' => $facts, 'unread' => $unread, 'group' => null, 'name' => null, 'links' => null, 'steps' => []];
+        $read = $facts === null || $name === null || $method === null ? null : ['facts' => $facts, 'unread' => $unread, 'group' => null, 'name' => null, 'route' => null, 'links' => null, 'steps' => []];
         $this->place('webhook', $webhook, $meant === null ? null : self::WEBHOOK.$meant, '', $read, $at);
     }
 
@@ -578,7 +578,7 @@ final class FactsBundle
             $this->reader->report($at.'.host', 'is not published, as no `operation` fact states the `servers` it is on');
         }
 
-        return ['facts' => $this->withPathsRequired($facts, $at.'.facts'), 'unread' => $unread, 'group' => $this->reader->optionalText($operation, 'group', $at),
+        return ['facts' => $this->withPathsRequired($facts, $at.'.facts'), 'unread' => $unread, 'group' => $this->reader->optionalText($operation, 'group', $at), 'route' => $this->reader->optionalText($operation, 'route', $at),
             'name' => $this->reader->optionalText($operation, 'name', $at),
             'links' => array_key_exists('links', $operation) ? OperationLinksReader::read($operation['links'], $at.'.links', $this->reader) : null,
             'steps' => array_key_exists('workflowSteps', $operation) ? WorkflowStepReader::read($operation['workflowSteps'], $at.'.workflowSteps', $this->reader) : []];
