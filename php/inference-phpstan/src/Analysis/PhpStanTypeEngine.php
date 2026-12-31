@@ -36,8 +36,8 @@ use Docuccino\Inference\PhpStan\Runtime\FileWalks;
 use Docuccino\Inference\PhpStan\Runtime\RuntimeAdapter;
 use Docuccino\Inference\PhpStan\Support\ConstantFiles;
 use Docuccino\Inference\PhpStan\Support\ProjectFilter;
+use Docuccino\Inference\PhpStan\Support\ReadClassFiles;
 use Docuccino\Inference\PhpStan\Support\SourceOrder;
-use Docuccino\Inference\PhpStan\Support\WrappedModelFiles;
 use Docuccino\Inference\PhpStan\Throwing\AnalyzedBodies;
 use Docuccino\Inference\PhpStan\Throwing\CarriedResponses;
 use Docuccino\Inference\PhpStan\Throwing\CaseStatus;
@@ -127,7 +127,7 @@ final class PhpStanTypeEngine implements TypeEngine
 
     private ?ConstantFiles $constantFiles = null;
 
-    private ?WrappedModelFiles $wrappedModels = null;
+    private ?ReadClassFiles $readClassFiles = null;
 
     /**
      * The helpers a narrowed harvest is inside, outermost first: how deep it has followed the exception, and
@@ -248,7 +248,7 @@ final class PhpStanTypeEngine implements TypeEngine
             returns: $returns,
             throws: $throws,
             diagnostics: $truncation === null ? $diagnostics : [...$diagnostics, $truncation],
-            dependencyFiles: $this->constantFiles()->with([$action->file, ...$harvest['files'], ...$throwAnalyzer->visitedFiles(), ...$this->drainRefinerFiles(), ...$this->wrappedModels()->of($action->class)]),
+            dependencyFiles: $this->dependencies([$action->file, ...$harvest['files'], ...$throwAnalyzer->visitedFiles(), ...$this->drainRefinerFiles()]),
         );
     }
 
@@ -427,9 +427,18 @@ final class PhpStanTypeEngine implements TypeEngine
         return $this->constantFiles ??= new ConstantFiles($this->adapter, $this->appFilter);
     }
 
-    private function wrappedModels(): WrappedModelFiles
+    /**
+     * The files an analysis was read from, and those of the classes the bodies in them read through.
+     *
+     * @param  list<string>  $files
+     * @return list<string>
+     */
+    private function dependencies(array $files): array
     {
-        return $this->wrappedModels ??= new WrappedModelFiles($this->adapter->reflectionProvider(), $this->appFilter);
+        $this->readClassFiles ??= new ReadClassFiles($this->adapter->reflectionProvider(), $this->appFilter);
+        $read = array_map(fn (string $file): array => $this->readClassFiles->of($this->fileAnalyzer->classesRead($file)), array_unique($files));
+
+        return $this->constantFiles()->with(array_merge($files, ...array_values($read)));
     }
 
     /**
@@ -547,13 +556,12 @@ final class PhpStanTypeEngine implements TypeEngine
                 : array_map(static fn (ReturnSite $site): ReturnSite => $site->withComponent($entry), $returned['returns']),
             throws: $returned['throws'],
             diagnostics: [...$narrowed['diagnostics'], ...$returned['diagnostics'], ...($truncation === null ? [] : [$truncation])],
-            dependencyFiles: $this->constantFiles()->with([
+            dependencyFiles: $this->dependencies([
                 $callable->file,
                 ...($entryFile === null ? [] : [$entryFile]),
                 ...$narrowed['files'],
                 ...$returned['files'],
                 ...$this->drainRefinerFiles(),
-                ...$this->wrappedModels()->of($callable->class),
             ]),
         );
     }

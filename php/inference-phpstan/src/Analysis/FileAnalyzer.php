@@ -43,6 +43,7 @@ use Throwable;
  *     members: array<int, true>,
  *     written: array<int, true>,
  *     handed: array<int, array{Node\Expr\CallLike, ?Node\Arg, Scope}>,
+ *     read: list<array{Node\Expr|Node\Name, Scope}>,
  * }
  *
  * @internal
@@ -51,6 +52,9 @@ final class FileAnalyzer
 {
     /** @var array<string, FileHarvest> */
     private array $cache = [];
+
+    /** @var array<string, list<string>> by normalised file, {@see classesRead()} */
+    private array $classesRead = [];
 
     /** @var array<string, array<int, list<int>>> by normalised file, {@see closureLines()} */
     private array $declared = [];
@@ -113,6 +117,36 @@ final class FileAnalyzer
         return $callee->class === null
             ? $this->harvest($callee->file)['functions'][strtolower($callee->method)] ?? null
             : $this->method($callee->file, $callee->class, $callee->method);
+    }
+
+    /**
+     * The classes the file's bodies read a member of or call and those that gives, with what a generic one is
+     * of: a collection's models. Empty for a file no body has been read from, which is not walked only for this.
+     *
+     * @return list<string>
+     */
+    public function classesRead(string $file): array
+    {
+        $normalised = $this->adapter->normalize($file);
+        if (isset($this->classesRead[$normalised]) || ! isset($this->cache[$normalised])) {
+            return $this->classesRead[$normalised] ?? [];
+        }
+
+        $classes = [];
+        foreach ($this->cache[$normalised]['read'] as [$on, $scope]) {
+            try {
+                $named = $on instanceof Node\Name ? [$scope->resolveName($on)] : $scope->getType($on)->getReferencedClasses();
+            } catch (Throwable) {
+                continue; // a type nothing could be read off either
+            }
+            // `parent::toArray()` runs on the class it is written in.
+            foreach ([...$named, (string) $scope->getClassReflection()?->getName()] as $class) {
+                $classes[$class] = true;
+            }
+        }
+        $this->cache[$normalised]['read'] = [];
+
+        return $this->classesRead[$normalised] = array_keys($classes);
     }
 
     /**
@@ -452,8 +486,10 @@ final class FileAnalyzer
         $written = [];
         /** @var array<int, array{Node\Expr\CallLike, ?Node\Arg, Scope}> $handed offsets of a variable a call is made on with arguments, or handed to */
         $handed = [];
+        /** @var list<array{Node\Expr|Node\Name, Scope}> $read what a member is read off or called on, and what it gives */
+        $read = [];
 
-        $this->walks->walk($file, function (Node $node, Scope $scope) use (&$methods, &$functions, &$closures, &$arrows, &$arrays, &$locals, &$calls, &$assigned, &$opaque, &$evaluated, &$ternaries, &$mentions, &$members, &$written, &$handed): void {
+        $this->walks->walk($file, function (Node $node, Scope $scope) use (&$methods, &$functions, &$closures, &$arrows, &$arrays, &$locals, &$calls, &$assigned, &$opaque, &$evaluated, &$ternaries, &$mentions, &$members, &$written, &$handed, &$read): void {
             // Watching for these virtual nodes is the sanctioned way to pair returns with refined scope.
             // Collected first and outside the guard below, so that a reader wanting only a method body — the
             // throw analyzer, the tracer descending into a callee — never pays for the write half's failures.
@@ -502,6 +538,12 @@ final class FileAnalyzer
                 if ($node instanceof Node\Expr\Ternary && $node->if !== null) {
                     $ternaries[] = $node;
                 }
+            }
+
+            if ($node instanceof Node\Expr\PropertyFetch || $node instanceof Node\Expr\NullsafePropertyFetch || $node instanceof Node\Expr\MethodCall || $node instanceof Node\Expr\NullsafeMethodCall) {
+                array_push($read, [$node->var, $scope], [$node, $scope]);
+            } elseif ($node instanceof Node\Expr\StaticCall || $node instanceof Node\Expr\StaticPropertyFetch) {
+                array_push($read, [$node->class, $scope], [$node, $scope]);
             }
 
             $key = null;
@@ -590,6 +632,7 @@ final class FileAnalyzer
             'members' => $members,
             'written' => $written,
             'handed' => $handed,
+            'read' => $read,
         ];
     }
 
