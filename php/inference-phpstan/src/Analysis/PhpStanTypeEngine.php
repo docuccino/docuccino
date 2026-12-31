@@ -37,6 +37,7 @@ use Docuccino\Inference\PhpStan\Runtime\RuntimeAdapter;
 use Docuccino\Inference\PhpStan\Support\ConstantFiles;
 use Docuccino\Inference\PhpStan\Support\ProjectFilter;
 use Docuccino\Inference\PhpStan\Support\SourceOrder;
+use Docuccino\Inference\PhpStan\Support\WrappedModelFiles;
 use Docuccino\Inference\PhpStan\Throwing\AnalyzedBodies;
 use Docuccino\Inference\PhpStan\Throwing\CarriedResponses;
 use Docuccino\Inference\PhpStan\Throwing\CaseStatus;
@@ -124,6 +125,8 @@ final class PhpStanTypeEngine implements TypeEngine
     private ?CalleeResolver $callees = null;
 
     private ?ConstantFiles $constantFiles = null;
+
+    private ?WrappedModelFiles $wrappedModels = null;
 
     /**
      * The helpers a narrowed harvest is inside, outermost first: how deep it has followed the exception, and
@@ -244,7 +247,7 @@ final class PhpStanTypeEngine implements TypeEngine
             returns: $returns,
             throws: $throws,
             diagnostics: $truncation === null ? $diagnostics : [...$diagnostics, $truncation],
-            dependencyFiles: $this->constantFiles()->with([$action->file, ...$harvest['files'], ...$throwAnalyzer->visitedFiles(), ...$this->drainRefinerFiles()]),
+            dependencyFiles: $this->constantFiles()->with([$action->file, ...$harvest['files'], ...$throwAnalyzer->visitedFiles(), ...$this->drainRefinerFiles(), ...$this->wrappedModels()->of($action->class)]),
         );
     }
 
@@ -375,6 +378,11 @@ final class PhpStanTypeEngine implements TypeEngine
         return $this->constantFiles ??= new ConstantFiles($this->adapter, $this->appFilter);
     }
 
+    private function wrappedModels(): WrappedModelFiles
+    {
+        return $this->wrappedModels ??= new WrappedModelFiles($this->adapter->reflectionProvider(), $this->appFilter);
+    }
+
     /**
      * @return list<string>
      */
@@ -496,6 +504,7 @@ final class PhpStanTypeEngine implements TypeEngine
                 ...$narrowed['files'],
                 ...$returned['files'],
                 ...$this->drainRefinerFiles(),
+                ...$this->wrappedModels()->of($callable->class),
             ]),
         );
     }

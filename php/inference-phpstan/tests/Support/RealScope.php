@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Docuccino\Inference\PhpStan\Tests\Support;
 
 use Composer\Autoload\ClassLoader;
+use Docuccino\Inference\PhpStan\Extensions\ConditionalAttributeReturnTypeExtension;
+use Docuccino\Inference\PhpStan\Extensions\WrappedAttributeReturnTypeExtension;
 use Docuccino\Inference\PhpStan\Runtime\PhpDocParserCopy;
 use Illuminate\Filesystem\Filesystem;
 use PhpParser\Node;
@@ -94,8 +96,16 @@ final class RealScope
         register_shutdown_function(static fn (): bool => $files->deleteDirectory($directory));
 
         $stubs = glob(dirname(__DIR__, 2).'/stubs/*.stub') ?: [];
+        $services = '';
+        foreach ([
+            ConditionalAttributeReturnTypeExtension::class => 'phpstan.broker.dynamicMethodReturnTypeExtension, phpstan.broker.dynamicStaticMethodReturnTypeExtension',
+            WrappedAttributeReturnTypeExtension::class => 'phpstan.broker.dynamicStaticMethodReturnTypeExtension',
+        ] as $extension => $tags) {
+            $services .= "    -\n        class: {$extension}\n        tags: [{$tags}]\n";
+        }
         file_put_contents($directory.'/scope.neon', "parameters:\n    level: 9\n    tmpDir: '{$directory}'\n    stubFiles:\n"
-            .implode('', array_map(static fn (string $stub): string => "        - '{$stub}'\n", $stubs)));
+            .implode('', array_map(static fn (string $stub): string => "        - '{$stub}'\n", $stubs))
+            ."services:\n".$services);
 
         PhpDocParserCopy::complete();
         $root = dirname(__DIR__, 4);
