@@ -231,6 +231,10 @@ the same invariant: what a worker leaves unbuilt, the build makes itself, so a w
 - The adapter closes its database and Redis connections before forking, since two processes on one socket
   corrupt both. A host that cannot settle the process that way, and a machine that refuses a fork
   (`EAGAIN` warns, and Laravel makes a warning an exception), leave the build to work alone.
+- PHP keeps a phar open while any file inside it is, and a fork shares the open archive's read position, so
+  two processes loading a class from it at once get each other's bytes. PHPStan runs from a phar, and up to
+  2.3.2 it never closes the grammar it reads regular expressions by, so the engine has it loaded and closed
+  as it boots (`Runtime\RegexGrammar`). Core forks nothing while any file in a phar is open.
 - A worker whose build has gone — killed by a timeout, `docuccino:watch`'s among them — stops at its next
   operation rather than finishing the cold build, and takes the claims and the scratch store with it.
 
