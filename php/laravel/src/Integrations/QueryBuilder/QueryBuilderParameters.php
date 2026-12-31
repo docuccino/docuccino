@@ -579,6 +579,20 @@ final class QueryBuilderParameters
         return $values;
     }
 
+    /** Whether a request may include a relation, rather than only a count of one or whether it exists. */
+    public static function includesRelation(QueryBuilderFacts $facts, QueryBuilderConfig $config): bool
+    {
+        $suffixes = array_filter([$config->countSuffix, $config->existsSuffix], static fn (string $suffix): bool => $suffix !== '');
+        foreach ($facts->includes as $include) {
+            $suffixed = array_filter($suffixes, static fn (string $suffix): bool => str_ends_with($include->name, $suffix));
+            if ($include->kind === 'relationship' || ($include->kind === 'default' && $suffixed === [])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * What one allow-list entry legalizes, with each name's provenance — the description sources
      * hang off it. A bare-string entry is expanded exactly as Spatie's
