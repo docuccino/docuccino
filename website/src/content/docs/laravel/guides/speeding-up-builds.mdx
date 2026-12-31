@@ -77,6 +77,23 @@ the process already has more or you set `engine.memory_limit` — so in a contai
 more workers start than fit in it at that ceiling each, and none beside the build where `memory_limit` is
 `-1`. Windows always builds in one process, and so does a viewer request that builds the document.
 
+## Coverage drivers are left behind
+
+pcov and Xdebug slow every line PHP runs, and a build can take twice as long with one on. Neither can be
+switched off once PHP has started, so a Docuccino command that finds pcov on, or Xdebug left in its `develop`
+or `coverage` mode by `php.ini`, starts again without it — in the same process, with the same arguments and
+PHP options, and before your application boots. The rebuilds `docuccino:watch` runs do the same.
+
+A driver you're using stays on: under a test runner, when Xdebug is set to debug or profile, when
+`XDEBUG_MODE` is set, and when you name it yourself, as in `php -d pcov.enabled=1 artisan docuccino:export`.
+Restarting also needs the `pcntl` extension, so it doesn't happen on Windows. Whenever a build runs with a
+driver on, the command prints one notice naming it. Switch it off for that run:
+
+```bash
+php -d pcov.enabled=0 artisan docuccino:export   # pcov
+XDEBUG_MODE=off php artisan docuccino:export     # Xdebug
+```
+
 ## What makes a fragment rebuild
 
 A fragment is keyed on everything that could change its output, and checked against the files that
