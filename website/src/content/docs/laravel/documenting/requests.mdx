@@ -857,10 +857,9 @@ That is also the whole story of when a property gets nothing:
 
 - **the rules pin only a type.** A bare `string` or `integer` gets no example: `"type": "string"`
   already tells a generator that much, and `"string"` as a value would be bytes without a fact.
-- **the constraint lives outside the schema.** `decimal:2` cannot be met by any JSON number (they
-  carry no trailing zeros); `before:tomorrow` and `gt:other_field` are settled at request time; a
-  `file` upload's bytes are not an illustration. Each of those withdraws the example rather than
-  guessing.
+- **the constraint lives outside the schema.** `before:tomorrow` and `gt:other_field` are settled at
+  request time; a `file` upload's bytes are not an illustration. Each of those withdraws the example
+  rather than guessing.
 - **the value contradicts the schema.** `date_format:d/m/Y` publishes `"format": "date"`, so the
   `01/01/2024` the endpoint actually wants would sit beside a keyword it fails. Nothing is published,
   and the description still names the format.
@@ -1249,7 +1248,10 @@ byte. See [Dates and timestamps](/laravel/packages/spatie-data/#dates-and-timest
 | `gte:n`, `lte:n` | `minimum` / `maximum`. |
 | `gt:other_field` (any comparison against a field) | A description note — it's a runtime relationship, not a bound. |
 | `multiple_of:n` | `multipleOf` |
-| `decimal:2`, `decimal:1,4` | `number`, plus a note ("Must have 2 decimal places." / "Must have between 1 and 4 decimal places.") — JSON Schema has no decimal-places keyword. |
+| `decimal:2`, `decimal:1,4` | `[string, number]`, `format: decimal`, with a `pattern` for the places of the string and a note ("Must have 2 decimal places."). The example is a string: a JSON number drops its last zero, so `12.50` arrives as `12.5` and Laravel refuses it. |
+| `decimal:0` | `[string, integer]`, with the same `pattern` and note. |
+| `decimal:2` beside `string` | Only `string`. |
+| `min:n`, `gt:n` and the other bounds, beside `decimal` | A note, since no keyword bounds the value of a string, and the keyword where a number is taken too. |
 | `digits:8`, `digits_between:2,4`, `min_digits:n`, `max_digits:n` | An anchored digit `pattern` — `^\d{8}$`, `^\d{2,4}$`, `^\d{n,}$`, `^\d{1,n}$`. |
 
 ### Dates and comparisons
