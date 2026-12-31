@@ -58,4 +58,32 @@ class RenderCallbacks
             return response()->json(['error' => $e->getMessage()], 409);
         };
     }
+
+    /** One variable written in each branch on the exception, then a header for them all. */
+    public function assignedPerType(): callable
+    {
+        return function (\Throwable $e): JsonResponse {
+            if ($e instanceof OutOfStockException) {
+                $response = response()->json(['error' => 'out_of_stock', 'retry' => true], 409);
+            } else {
+                $response = response()->json(['error' => 'conflict'], 423);
+            }
+            $response->header('X-Error', 'true');
+
+            return $response;
+        };
+    }
+
+    /** One variable written on a condition only the request answers. */
+    public function assignedPerRequest(): callable
+    {
+        return function (OutOfStockException $e, \Illuminate\Http\Request $request): JsonResponse {
+            $response = response()->json(['error' => 'out_of_stock'], 409);
+            if ($request->has('verbose')) {
+                $response = response()->json(['error' => 'out_of_stock', 'message' => $e->getMessage()], 409);
+            }
+
+            return $response;
+        };
+    }
 }

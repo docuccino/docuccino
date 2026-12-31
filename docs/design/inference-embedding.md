@@ -626,6 +626,14 @@ callback's only return unreachable. A rebound parameter narrows nothing, so its 
 A write through the value is not a rebinding: PHPStan forgets a call's remembered answer once another call
 may have written to its receiver. A callee taking an argument by reference is not seen, as in `LocalWrites`.
 
+A returned VARIABLE assigned on some paths is as many answers as values it may hold (`HeldValues`): each value
+assigned to it, read in the scope it was assigned in with the statements run on it since laid over it
+(`LocalRestatements`, `ContentTypeLabel`), and the parameter as it was handed where a path assigns none. Each
+carries the guards that choose it, so the callback above is a rebuilt response where the guard holds and a
+hand-back where it does not. Statement lists, `if` chains and assigned ternaries are followed; a write in a
+loop, a `switch` or a `try`, or through a reference, leaves the one joined site. A render callback, which is
+read for one answer, is given one only where the narrowed type leaves a single value.
+
 `CallableRef::$narrowProperty` narrows a property of `$this` in place of a parameter, through the same
 harvest: a ternary expands, a `match (true)` arm's `instanceof` conditions on `$this->{property}` form its
 guard, and PHPStan's type for the property fetch at each site decides reachability. The adapter reads a
@@ -658,8 +666,9 @@ amount to — stays the adapter's (`InferredHandler\ExceptionMapTranslator`).
 `ParameterUse` judges "unchanged" off the AST, over every use of the parameter that can run before the
 return. A use is a TOUCH unless it is the receiver of a reader (`get*`/`is*`/`has*` other than
 `isNotModified()`, which rewrites a response whose validators match into a 304 — the prefix rule is held to
-every such method of the framework's response classes by calling each; a header-bag reader; or a header
-write naming a literal header other than `Content-Type`), an `instanceof` operand, or the value itself
+every such method of the framework's response classes by calling each; a header-bag reader; a header
+write naming literal headers other than `Content-Type`; or a link `FluentResponseChain` documents nothing of,
+`->setPrivate()` say, alone or in the chain that is returned), an `instanceof` operand, or the value itself
 handed out by a `return` through ternary/`match` branches. Everything else — reassignment, a write through
 it, any other call on it, and ANY other appearance (an argument to a function, static or method call, a
 constructor, an alias, a closure capture, `extract()`) — is a touch, because an object is a handle and code
