@@ -915,12 +915,13 @@ resolves the media type in this order:
    `streamJson()` always sends `application/json`;
 3. a well-known extension on a literal file path — `.pdf`, `.csv`, `.zip`, `.xlsx`, and so on.
    Laravel's path helpers (`storage_path()`, `public_path()`, …) are seen through;
-4. otherwise `application/octet-stream` for a body read from a **file**, which is the fallback the server
-   itself sends when its own lookup comes up empty.
+4. otherwise the `*/*` range, which is any type. A stored photo is sent as `image/png` or `image/jpeg`,
+   whichever it is, so there is no one type to promise. Where every file is of one type, state it with
+   `#[Response(type: …, mediaType: 'image/png')]`.
 
-A body written by a **callback** — `stream()`, `streamDownload()` — is the one case with no honest
-fallback: nothing sets a `Content-Type`, so the framework ends up labeling it `text/html`. Docuccino
-documents it as the `*/*` range and raises an `inferred-response.payload-unrecoverable` info diagnostic,
+A body written by a **callback** — `stream()`, `streamDownload()` — is different: nothing sets a
+`Content-Type`, so the framework ends up labeling it `text/html`. Docuccino documents it as `*/*` too, and
+raises an `inferred-response.payload-unrecoverable` info diagnostic,
 because that one is worth fixing. What the stream lost is its media type, so that is what settles it —
 `#[Response(type: …, mediaType: 'text/csv')]` names both, and naming the media type **retires** the `*/*`
 range rather than publishing it beside the type, since a range that accepts anything would subsume it.
