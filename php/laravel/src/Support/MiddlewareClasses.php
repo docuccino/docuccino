@@ -35,8 +35,10 @@ final class MiddlewareClasses
      * The entry as the framework resolves it: its alias's class with the arguments kept, or the entry
      * itself where no alias answers. What a reader of an entry's spelling reads it from where the
      * application named the middleware under an alias of its own.
+     *
+     * @param  ?RouteContext  $context  null where the answer reaches no route
      */
-    public function resolve(RouteContext $context, string $middleware): string
+    public function resolve(?RouteContext $context, string $middleware): string
     {
         return MiddlewareResolution::resolve($middleware, $this->aliasMap($context, $middleware));
     }
@@ -46,7 +48,7 @@ final class MiddlewareClasses
      *
      * @return array<string, string>
      */
-    private function aliasMap(RouteContext $context, string $middleware): array
+    private function aliasMap(?RouteContext $context, string $middleware): array
     {
         $registered = $this->router->getMiddleware();
         if ($this->aliases === null || $registered !== $this->read) {
@@ -58,7 +60,7 @@ final class MiddlewareClasses
         // The route's own spelling is keyed already; an alias's class is what the answer was read from.
         $resolved = MiddlewareResolution::className($middleware, $aliases);
         if ($resolved !== MiddlewareName::name($middleware)) {
-            $context->recordDependencyFiles(DeclarationFiles::of($resolved));
+            $context?->recordDependencyFiles(DeclarationFiles::of($resolved));
         }
 
         return $aliases;

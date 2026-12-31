@@ -47,6 +47,7 @@ use Docuccino\Laravel\Routing\LaravelRouteResolver;
 use Docuccino\Laravel\Routing\OasPath;
 use Docuccino\Laravel\Routing\RouteContextBuilder;
 use Docuccino\Laravel\Routing\ServedForms;
+use Docuccino\Laravel\Support\OwnMiddleware;
 use Docuccino\Laravel\Support\RouteAuthentication;
 use Docuccino\Laravel\Support\UnreadAccess;
 use Docuccino\Laravel\Webhooks\WebhookCollector;
@@ -453,6 +454,7 @@ final class DocumentGenerator
 
         /** @var array<string, list<array{RouteDescriptor, string}>> $units */
         $units = [];
+        $middleware = [];
         $operations = 0;
         foreach ($descriptors as $descriptor) {
             if ($descriptor->fallback) {
@@ -472,6 +474,7 @@ final class DocumentGenerator
                 }
 
                 $units[self::unitOf($descriptor)][] = [$descriptor, $method];
+                array_push($middleware, ...$descriptor->middleware);
                 $operations++;
             }
         }
@@ -488,6 +491,10 @@ final class DocumentGenerator
         }
         if (self::degraded($engine)) {
             return $cache;
+        }
+
+        if ($document->errorResponses !== 'none') {
+            $this->container->make(OwnMiddleware::class)->prepare($engine, array_values(array_unique($middleware)));
         }
 
         $target = $cache;

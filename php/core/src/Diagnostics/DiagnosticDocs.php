@@ -48,6 +48,7 @@ final class DiagnosticDocs
         'integration' => 'configuration',
         'json-api-paginate' => 'package-integrations',
         'lint' => 'lint-rules',
+        'middleware' => 'responses-recovered-from-your-code',
         'overlay' => 'overlays',
         'postman' => 'postman-collections',
         'query-builder' => 'package-integrations',

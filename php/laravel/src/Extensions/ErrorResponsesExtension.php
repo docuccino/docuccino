@@ -18,6 +18,7 @@ use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Extensions\Schema\DeclarationFiles;
 use Docuccino\Core\Extensions\Validation\ResponseDraftApplier;
 use Docuccino\Core\Facts\ErrorName;
+use Docuccino\Core\Inference\ActionAnalysis;
 use Docuccino\Core\Inference\SourceLocation;
 use Docuccino\Core\Inference\ThrowDisposition;
 use Docuccino\Core\Inference\ThrownException;
@@ -26,10 +27,12 @@ use Docuccino\Core\Provenance\Source;
 use Docuccino\Laravel\Exceptions\DeclaredErrorComponent;
 use Docuccino\Laravel\Support\ErrorComponentDiagnostic;
 use Docuccino\Laravel\Support\IgnoredResponses;
+use Docuccino\Laravel\Support\OwnMiddleware;
 use Docuccino\Laravel\Support\SubclassAnswers;
 
 /**
- * Turns the action's signalled exceptions into error responses (design §Errors): each runs through the
+ * Turns the exceptions signalled by the action, and by the application's own middleware in front of it
+ * ({@see OwnMiddleware}), into error responses (design §Errors): each runs through the
  * resolved {@see ExceptionToResponse} chain (first supports() wins) and merges in via
  * {@see ResponseDraftApplier}. Skipped when `error_responses => 'none'`.
  *
@@ -47,6 +50,7 @@ final class ErrorResponsesExtension implements OperationExtension
 {
     public function __construct(
         private readonly SubclassAnswers $subclassAnswers,
+        private readonly OwnMiddleware $middleware,
         private readonly ResponseDraftApplier $applier = new ResponseDraftApplier,
     ) {}
 
@@ -122,7 +126,11 @@ final class ErrorResponsesExtension implements OperationExtension
     private function answers(RouteContext $context): array
     {
         $sent = [];
-        foreach ($context->analysis()->throws as $throw) {
+        $middleware = array_map(static fn (ActionAnalysis $read): array => $read->throws, $this->middleware->read($context));
+        $throws = $context->analysis()->throws;
+        $ownThrows = count($throws);
+
+        foreach (array_merge($throws, ...array_values($middleware)) as $position => $throw) {
             // An assertion is mapped too: the application's exception handling may render it at a status of
             // its own, and only the mapping says whether it does ({@see AssertedThrows}).
             if ($throw->disposition !== ThrowDisposition::Signal && $throw->disposition !== ThrowDisposition::Assertion) {
@@ -135,12 +143,11 @@ final class ErrorResponsesExtension implements OperationExtension
             // a different name from a cold one.
             $context->recordDependencyFiles(DeclarationFiles::of($throw->exceptionFqcn));
 
-            // Mapped through the ignore reader, so a status the route drops is neither published nor left
-            // holding the components its body hoisted ({@see IgnoredResponses::mapThrow()}).
-            $answers = [IgnoredResponses::mapThrow($context, $throw)];
+            $isMiddleware = $position >= $ownThrows;
+            $answers = [$this->answer($context, $throw, $isMiddleware)];
             // One translated first is rendered as what it became, whichever class it was.
             if ($answers[0]?->translated === null && $this->subclassAnswers->differ($throw, $context->engine)) {
-                $answers[] = IgnoredResponses::mapThrow($context, $throw->exactly());
+                $answers[] = $this->answer($context, $throw->exactly(), $isMiddleware);
             }
 
             foreach (array_filter($answers) as $mapped) {
@@ -156,6 +163,28 @@ final class ErrorResponsesExtension implements OperationExtension
         }
 
         return $sent;
+    }
+
+    /**
+     * Mapped through the ignore reader, so a status the route drops is neither published nor left holding the
+     * components its body hoisted ({@see IgnoredResponses::mapThrow()}).
+     */
+    private function answer(RouteContext $context, ThrownException $throw, bool $isMiddleware): ?MappedResponse
+    {
+        [$components, $notes] = [$context->components()->snapshot(), $context->notes()->snapshot()];
+        $mapped = IgnoredResponses::mapThrow($context, $throw);
+
+        // On every route behind the middleware, a status that only stands in for one nobody read would
+        // promise an error none of them sends.
+        if ($isMiddleware && $mapped?->draft->statusIsUnplaced() === true) {
+            $context->components()->restore($components);
+            $context->notes()->restore($notes);
+            $this->reportUnread($context, $throw);
+
+            return null;
+        }
+
+        return $mapped;
     }
 
     /** Whether one statement throws both, as a class or a subclass of it: `abort($gone ? 404 : 403)` does. */
@@ -253,6 +282,25 @@ final class ErrorResponsesExtension implements OperationExtension
             new SourceLocation($declaration->file ?? '', $declaration->line),
             $declaration->declaredBy,
         );
+    }
+
+    /** A middleware's refusal at a status nobody read, where the code that states it is the application's. */
+    private function reportUnread(RouteContext $context, ThrownException $throw): void
+    {
+        $source = $this->throwSource($context, $throw);
+        $frame = $throw->callChain === [] ? null : $throw->callChain[count($throw->callChain) - 1];
+        if ($source === null || $frame === null || str_contains(str_replace('\\', '/', $frame->location->file), '/vendor/')) {
+            return;
+        }
+
+        // It names no route, so a build says it once however many the middleware is on.
+        $context->components->addDiagnostic(new Diagnostic(
+            severity: Severity::Info,
+            code: 'middleware.status-unread',
+            message: sprintf('%s refuses a request at %s:%d with a status that could not be read, so no response is documented for it.', $throw->callChain[0]->symbol, $source->file, $frame->location->line ?? 0),
+            source: $source,
+            help: 'Write the status as a literal or a class constant where the request is refused, or document it with #[Response] on the actions behind the middleware.',
+        ));
     }
 
     /**

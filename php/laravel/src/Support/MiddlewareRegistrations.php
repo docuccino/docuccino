@@ -84,6 +84,25 @@ final class MiddlewareRegistrations
         return $this->failure !== null;
     }
 
+    /**
+     * The middleware every request goes through whatever its route, in order; none where the kernel cannot
+     * be resolved, which {@see read()} reports.
+     *
+     * @return list<string>
+     */
+    public function global(): array
+    {
+        $this->fill();
+        if ($this->app === null || $this->failure !== null || ! $this->app->bound(Kernel::class)) {
+            return [];
+        }
+
+        $kernel = $this->app->make(Kernel::class);
+        $middleware = method_exists($kernel, 'getGlobalMiddleware') ? $kernel->getGlobalMiddleware() : [];
+
+        return array_values(array_filter(is_array($middleware) ? $middleware : [], is_string(...)));
+    }
+
     /** Resolve the HTTP kernel once, for the registrations its construction writes to the router. */
     private function fill(): void
     {

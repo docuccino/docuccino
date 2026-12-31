@@ -56,6 +56,7 @@ use Docuccino\Laravel\Integrations\Validation\ValidationIntegration;
 use Docuccino\Laravel\Links\ResponseLinkFacts;
 use Docuccino\Laravel\Routing\LaravelRouteResolver;
 use Docuccino\Laravel\Support\GatePoliciesDigestContributor;
+use Docuccino\Laravel\Support\GlobalMiddlewareDigestContributor;
 use Docuccino\Laravel\Support\LeakageDigestContributor;
 use Docuccino\Laravel\Versioning\ApiVersionTransformer;
 use Docuccino\Laravel\Workflows\WorkflowStepExtension;
@@ -106,6 +107,8 @@ final class DefaultExtensions
             // reads them off the booted app rather than off any file a route records. What the reading
             // does and does not run is stated in GateInternals.
             GatePoliciesDigestContributor::class,
+            // The global stack is read off the booted kernel, and no route names it.
+            GlobalMiddlewareDigestContributor::class,
             // The leakage safelist decides whether a recorded example is published at all, and it is
             // Docuccino's own top-level config: no document's config bag holds it, so nothing else keys
             // a fragment on it.

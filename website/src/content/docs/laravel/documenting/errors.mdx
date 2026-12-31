@@ -896,6 +896,32 @@ One reading survives a body that would not fold: a handler that named a content 
 your code rather than from a classification of the exception, so the response states that media type, with
 a schema constraining nothing — "a problem+json body, shape unread" rather than a shape nobody saw.
 
+## Your own middleware
+
+Docuccino reads the `handle()` method of every middleware you wrote yourself, whether it's on the route, in
+a group, behind an alias or in the global stack. What it aborts with or throws is documented on each route
+it guards, exactly as if the action had thrown it:
+
+```php
+public function handle(Request $request, Closure $next): Response
+{
+    abort_unless($request->user()?->isStaff(), 403); // → 403 on every route behind it
+
+    if ($request->user()->needsPasswordReset()) {
+        return response()->json(['reason' => 'password_expired'], 409); // → 409 with this body
+    }
+
+    return $next($request);
+}
+```
+
+The condition itself isn't weighed, so a refusal is documented on every route the middleware is on, one behind
+`$request->isMethod('post')` on its `GET` routes too. Drop a status a route can't meet with
+[`#[IgnoreResponse]`](/laravel/reference/attributes/#ignoreresponse). A response the middleware returns is
+documented where its status is a literal `300` or above, and one it aborts with where the status can be
+read; a `middleware.status-unread` diagnostic names those that can't. A package's middleware, and one
+written as a closure, isn't read this way.
+
 ## Implicit responses (middleware, bindings & validation)
 
 Some error responses never appear as a `throw` in your action — the framework produces them from
@@ -919,9 +945,9 @@ reason and its rate-limit headers and says nothing about the body, exactly as th
 `error_responses` to `none` to turn all of this off.
 
 :::note
-CSRF (`419`), maintenance mode (`503`), and exceptions thrown from arbitrary custom middleware are
-deliberately not inferred — a middleware's name doesn't tell Docuccino what status it produces.
-Declare those with a [`#[Response]`](/laravel/reference/attributes/#response) attribute.
+CSRF (`419`), maintenance mode (`503`), and exceptions thrown from a package's middleware that has no
+integration are deliberately not inferred — a middleware's name doesn't tell Docuccino what status it
+produces. Declare those with a [`#[Response]`](/laravel/reference/attributes/#response) attribute.
 :::
 
 ### A form request's own answer
