@@ -156,3 +156,11 @@ it('reads a query class written as an application would, on the real engine', fu
     'after a property of such a class' => ['named', ['status' => 'status'], ['title'], ['employer'], 'per_page'],
     'with a page size such a class gives' => ['sized', ['status' => 'status'], ['title'], ['employer'], null],
 ])->group('fixture');
+
+it('keeps the filters beside one whose enum cannot be loaded, on the real engine', function (): void {
+    // The server never loads the enum to take `filter[id]`.
+    $harvest = FixtureRunner::traceQbEnrich('app/Http/Controllers/ListingQueryClassController.php', 'App\\Http\\Controllers\\ListingQueryClassController', 'graded');
+
+    expect(array_column($harvest['filters'], 'name'))->toBe(['title', 'views', 'id'])
+        ->and($harvest['unresolved'])->toBe([]);
+})->group('fixture');
