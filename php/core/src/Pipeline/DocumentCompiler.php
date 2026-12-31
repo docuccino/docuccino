@@ -21,6 +21,7 @@ use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Facts\Fact;
 use Docuccino\Core\Facts\FactsBundle;
+use Docuccino\Core\Facts\OpenApiFact;
 use Docuccino\Core\Facts\OperationFact;
 use Docuccino\Core\Facts\ResponseFact;
 use Docuccino\Core\Facts\SecurityFact;
@@ -214,9 +215,12 @@ final readonly class DocumentCompiler
                         $components->registerSecurityScheme($name, $scheme);
                     }
                 }
-            } elseif ($fact instanceof ResponseFact && $fact->reference !== null) {
-                $key = substr($fact->reference, strlen(ResponseFact::SHARED));
-                $components->registerResponse($key, ComponentNames::rename($bundle->sharedResponse($key) ?? [], $slots));
+            }
+            foreach ($fact instanceof ResponseFact || $fact instanceof OpenApiFact ? $fact->sharedResponses() : [] as $key) {
+                $response = $bundle->sharedResponse($key);
+                if ($response !== null) {
+                    $components->registerResponse($key, ComponentNames::rename($response, $slots));
+                }
             }
 
             $draft->state($fact instanceof TypedFact

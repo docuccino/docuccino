@@ -55,6 +55,9 @@ final class FactsBundle
     /** @var array<array-key, TypeDeclaration> by the key references name them by */
     private array $types = [];
 
+    /** @var array<string, true> what refers to each type and each shared response that was sent, read or not */
+    private array $sent = [];
+
     /** @var array<array-key, array<string, mixed>> the shared responses, by the key a fact names each by */
     private array $responses = [];
 
@@ -119,6 +122,11 @@ final class FactsBundle
             $bundle->securitySchemes($root['securitySchemes']);
         }
 
+        foreach (['types' => TypeReferences::to(''), 'responses' => ResponseFact::SHARED] as $member => $prefix) {
+            foreach (is_array($root[$member] ?? null) ? array_keys($root[$member]) : [] as $key) {
+                $bundle->sent[$prefix.Pointer::escape((string) $key)] = true;
+            }
+        }
         if (array_key_exists('types', $root)) {
             $bundle->types = TypeReader::read($root['types'], $reader, $enumNaming);
         }
@@ -343,7 +351,11 @@ final class FactsBundle
         }
         foreach ($this->typedFacts() as $at => [$fact]) {
             foreach ($fact->schemas() as $part => $schema) {
-                $schemas[self::partOf($at, $part)] = $schema;
+                // An extension may write a reference to nothing, which is published as in a normal build. One to a
+                // type the bundle does have is lost with it.
+                $schemas[self::partOf($at, $part)] = $fact instanceof OpenApiFact
+                    ? ['allOf' => array_map(static fn (string $key): array => ['$ref' => TypeReferences::to($key)], array_filter(ComponentNames::referenced($schema), fn (string $key): bool => $this->isSent(TypeReferences::to($key))))]
+                    : $schema;
             }
         }
 
@@ -362,9 +374,14 @@ final class FactsBundle
 
             $this->operations[$method][$path][$host]['facts'][$at] = $fact->withSchemas(array_map(static fn (): array => [], $gone));
             // Its body was to go over the ones that ranked below it, so they are no more certain than it is.
-            if ($fact instanceof ResponseFact && isset($gone[''])) {
-                $this->reader->report($at, "is about an answer, so `{$fact->status}` is published with a body of any shape");
-                $this->operations[$method][$path][$host]['unread'][] = $fact->status;
+            $status = match (true) {
+                $fact instanceof ResponseFact && isset($gone['']) => $fact->status,
+                $fact instanceof OpenApiFact => $fact->status(),
+                default => null,
+            };
+            if ($status !== null) {
+                $this->reader->report($at, "is about an answer, so `{$status}` is published with a body of any shape");
+                $this->operations[$method][$path][$host]['unread'][] = $status;
             }
         }
 
@@ -377,6 +394,12 @@ final class FactsBundle
                 }
             }
         }
+    }
+
+    /** Whether the bundle has what `$reference` names, read or not. */
+    private function isSent(string $reference): bool
+    {
+        return isset($this->sent[$reference]);
     }
 
     /** @param  array<string, string>  $lost  what {@see TypeReferences::lost()} answers */
@@ -554,7 +577,7 @@ final class FactsBundle
             }
         }
 
-        if ($host !== null && array_filter($facts, static fn (Fact $fact): bool => $fact instanceof OperationFact && $fact->servers !== null) === []) {
+        if ($host !== null && array_filter($facts, static fn (Fact $fact): bool => ($fact instanceof OperationFact && $fact->servers !== null) || ($fact instanceof OpenApiFact && $fact->target === '/servers')) === []) {
             $this->reader->report($at.'.host', 'is not published, as no `operation` fact states the `servers` it is on');
         }
 
@@ -640,12 +663,14 @@ final class FactsBundle
         $leftOut = false;
         foreach ($value as $index => $sent) {
             $fact = FactReader::read($sent, "{$at}[{$index}]", $this->reader);
-            $shared = $fact instanceof ResponseFact && $fact->reference !== null ? substr($fact->reference, strlen(ResponseFact::SHARED)) : null;
-            if ($shared !== null && ! isset($this->responses[$shared])) {
-                $this->reader->report("{$at}[{$index}].sharedResponse", "names `{$shared}`, which is no response that was read");
-                $fact = null;
+            foreach ($fact instanceof ResponseFact || $fact instanceof OpenApiFact ? $fact->sharedResponses() : [] as $shared) {
+                if (! isset($this->responses[$shared]) && ($fact instanceof ResponseFact || $this->isSent(ResponseFact::SHARED.$shared))) {
+                    $this->reader->report("{$at}[{$index}].".($fact instanceof ResponseFact ? 'sharedResponse' : 'value'), "names `{$shared}`, which is no response that was read");
+                    $fact = null;
+                }
             }
-            if (! $isCalled && ($fact instanceof SecurityFact || $fact instanceof AuthorizationFact || ($fact instanceof ParameterFact && $fact->in === 'path'))) {
+            if (! $isCalled && ($fact instanceof SecurityFact || $fact instanceof AuthorizationFact || ($fact instanceof ParameterFact && $fact->in === 'path')
+                || ($fact instanceof OpenApiFact && in_array(OpenApiFact::affects($fact->target), ['path', 'security'], true)))) {
                 $this->reader->report("{$at}[{$index}]", 'is about who calls it or the path it is at, and a webhook has neither');
                 $fact = null;
             }
@@ -717,7 +742,11 @@ final class FactsBundle
         // And the other way about: the body a stand-in hands to a status is one the lost fact could have replaced.
         $doubtful = array_merge($statuses, ...array_map(OperationDraft::standInsFor(...), $statuses));
 
-        $facts = array_filter($facts, static fn (Fact $fact): bool => ! $fact instanceof ResponseExamplesFact || ! in_array($fact->status, $doubtful, true));
+        $facts = array_filter($facts, static fn (Fact $fact): bool => match (true) {
+            $fact instanceof ResponseExamplesFact => ! in_array($fact->status, $doubtful, true),
+            $fact instanceof OpenApiFact => ! in_array($fact->status(), $doubtful, true) || ! str_starts_with($fact->target, "/responses/{$fact->status()}/content"),
+            default => true,
+        });
         $facts = array_map(static fn (Fact $fact): Fact => $fact instanceof ResponseFact && in_array($fact->status, $doubtful, true) ? self::widened($fact) : $fact, $facts);
         foreach ($statuses as $status) {
             $facts[] = new ResponseFact($status, Contribution::fallback(), description: ReasonPhrase::of($status), mediaType: '*/*', schema: []);

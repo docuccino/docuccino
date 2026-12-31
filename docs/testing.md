@@ -396,7 +396,7 @@ would sit too close to the figure for an ordinary change to survive it (see `lar
 
 | Package             | Measured   | Floor | Why                                              |
 |---------------------|------------|-------|--------------------------------------------------|
-| `core`              | **98.17%** | 97    | fully in-process-measurable; 1.17pp above it, ~268 statements |
+| `core`              | **98.22%** | 97    | fully in-process-measurable; 1.22pp above it, ~288 statements |
 | `laravel`           | **97.50%** | 97    | ratcheted 95 → 96 → 97, the last once the figure cleared 97.20%, see below; 0.50pp above it, ~91 statements |
 | `inference-phpstan` | **61.93%** | 58    | real path is subprocess-only → `fixture`-proven; ratcheted 49 → 51 → 53 → 54 → 55 → 56 → 58; 3.93pp, ~254 statements |
 | `attributes`        | —          | —     | dep-free attribute classes, not in `<source>`    |

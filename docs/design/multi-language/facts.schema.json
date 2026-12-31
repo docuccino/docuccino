@@ -169,7 +169,10 @@
       }
     },
     "spelling": { "description": "Ends up in an id or a name, so no control characters.", "type": "string", "maxLength": 512, "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$" },
-    "layer": { "enum": ["fallback", "inference", "integration", "docblock", "attribute"] },
+    "layer": {
+      "description": "What makes one statement win over another, the lowest first. `fallback`: nothing is known, and this stands until something is. `inference`: worked out from the code. `integration`: known from a framework or a package the code uses. `docblock`: a comment on the code. `attribute`: an annotation, a decorator or a struct tag, which somebody wrote for the document.",
+      "enum": ["fallback", "inference", "integration", "docblock", "attribute"]
+    },
     "status": { "oneOf": [{ "type": "integer", "minimum": 100, "maximum": 599 }, { "enum": ["1XX", "2XX", "3XX", "4XX", "5XX", "default"] }] },
     "label": { "description": "Free text with no control characters.", "type": "string", "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$" },
     "componentKey": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
@@ -415,8 +418,11 @@
       "properties": {
         "fact": { "enum": ["operation", "parameter", "body", "response", "error", "response.examples", "response.settled", "security", "authorization", "native", "openapi"] },
         "affects": { "description": "What an older core must stop being certain about when it does not know this fact.", "type": "string", "pattern": "^(path|query|header|cookie|body|security|operation|response(:([1-5](XX|[0-9]{2})|default))?)$" },
-        "producer": { "type": "string", "pattern": "^(inference|attribute|docblock|fallback|integration:[a-z0-9]([a-z0-9-]*[a-z0-9])?)$" },
-        "layer": { "$ref": "#/$defs/layer" },
+        "producer": { "$ref": "#/$defs/label" },
+        "layer": {
+          "description": "As in `#/$defs/layer`, and for the write of an application's own extension `overlay` and `config` above those. The core itself applies docuccino.yaml and the overlay files, so no adapter sends what they say.",
+          "enum": ["fallback", "inference", "integration", "docblock", "attribute", "overlay", "config"]
+        },
         "source": { "$ref": "#/$defs/source" },
         "specificity": { "description": "Which of two facts in one layer wins: the higher, or the first stated where they are equal. 0 when left out.", "type": "integer" },
         "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
@@ -579,7 +585,91 @@
         { "if": { "properties": { "fact": { "const": "native" } } }, "then": { "required": ["native"], "properties": { "native": { "$ref": "#/$defs/native" } } } },
         {
           "if": { "properties": { "fact": { "const": "openapi" } } },
-          "then": { "required": ["target", "value"], "properties": { "target": { "description": "JSON Pointer inside the operation.", "type": "string", "pattern": "^/" }, "value": true } }
+          "then": {
+            "description": "One extension's write, so it may name itself anything and take any layer.",
+            "required": ["target", "value"],
+            "properties": {
+              "target": {
+                "description": "JSON Pointer inside the operation. A parameter is named `in:name` in place of its number, and a member of a schema's `required` by its own name. `x-docuccino/facts/<key>` of a parameter or a schema is something found out about it that OpenAPI has no member for, published under that name as `x-docuccino.facts`.",
+                "type": "string",
+                "pattern": "^(/[^/]+|/parameters/(path|query|header|cookie):[^/]*(/[^/]+|/examples/[^/]*|/x-docuccino/facts/[^/]+|/schema(/properties/[^/]*)*(/[^/]+|/required/[^/]*|/x-docuccino/(mock|facts/[^/]+))?)?|/responses/([1-5](XX|[0-9]{2})|default)(/[^/]+|/content/[^/]*(/schema(/properties/[^/]*)*(/[^/]+|/required/[^/]*|/x-docuccino/(mock|facts/[^/]+))?)?|/x-docuccino/facts/(component|statusUnplaced|schemaDescriptions/[^/]*))?|/requestBody/content/[^/]*/(example|examples/[^/]*))$"
+              },
+              "value": { "description": "Null takes away what is there, except as an example or what was found out." },
+              "isWhole": { "description": "Whether the schema at `target` is the whole shape, not something to add to a lower layer's.", "type": "boolean" },
+              "isNote": { "description": "Whether the text goes beneath whatever description wins.", "type": "boolean" },
+              "inDescription": { "description": "Whether the description of the same producer says that note already.", "type": "boolean" }
+            },
+            "dependentRequired": { "inDescription": ["isNote"] },
+            "allOf": [
+              {
+                "description": "A part of the operation: `{}` says that it is there.",
+                "if": { "properties": { "target": { "pattern": "^(/parameters/[^/]+|/responses/[^/]+(/content/[^/]*)?|(/parameters/[^/]+|/responses/[^/]+/content/[^/]*)/schema(/properties/[^/]*)*)$" }, "isWhole": { "const": false } } },
+                "then": { "properties": { "value": { "type": ["object", "null"], "maxProperties": 0 } } }
+              },
+              {
+                "if": { "required": ["isWhole"], "properties": { "isWhole": { "const": true } } },
+                "then": { "properties": { "target": { "pattern": "^(/parameters/[^/]+|/responses/[^/]+/content/[^/]*)/schema(/properties/[^/]*)*$" }, "value": { "type": "object" } } }
+              },
+              {
+                "if": { "required": ["isNote"], "properties": { "isNote": { "const": true } } },
+                "then": { "properties": { "target": { "pattern": "^(/description|/parameters/[^/]+/description|(/parameters/[^/]+|/responses/[^/]+/content/[^/]*)/schema(/properties/[^/]*)*/description)$" }, "value": { "type": "string" } } }
+              },
+              {
+                "if": { "properties": { "target": { "pattern": "^(/(operationId|summary|description)|/parameters/[^/]+/description|/responses/[^/]+/(description|[$]ref)|(/parameters/[^/]+|/responses/[^/]+/content/[^/]*)/schema(/properties/[^/]*)*/description)$" } } },
+                "then": { "properties": { "value": { "description": "Text.", "type": ["string", "null"] } } }
+              },
+              {
+                "if": { "properties": { "target": { "pattern": "^(/deprecated|/parameters/[^/]+/(required|deprecated))$" } } },
+                "then": { "properties": { "value": { "description": "Yes or no.", "type": ["boolean", "null"] } } }
+              },
+              {
+                "if": { "properties": { "target": { "pattern": "^(/tags|(/parameters/[^/]+|/responses/[^/]+/content/[^/]*)/schema(/properties/[^/]*)*/required)$" } } },
+                "then": { "properties": { "value": { "description": "Names.", "type": ["array", "null"], "items": { "type": "string" } } } }
+              },
+              {
+                "if": { "properties": { "target": { "pattern": "^(/parameters/[^/]+|/responses/[^/]+/content/[^/]*)/schema(/properties/[^/]*)*/required/[^/]*$" } } },
+                "then": { "properties": { "value": { "description": "Whether a schema requires the member. Null does not take it away: false does.", "type": "boolean" } } }
+              },
+              {
+                "if": { "properties": { "target": { "pattern": "^/security$" } } },
+                "then": { "properties": { "value": { "description": "Security Requirement Objects.", "type": ["array", "null"], "items": { "type": "object" } } } }
+              },
+              {
+                "if": { "properties": { "target": { "pattern": "^(/requestBody/content/[^/]*|/parameters/[^/]+)/examples/[^/]*$" } } },
+                "then": { "properties": { "value": { "description": "A named Example Object.", "type": ["object", "array"] } } }
+              },
+              {
+                "if": { "properties": { "target": { "pattern": "^/responses/[^/]+/headers$" } } },
+                "then": { "properties": { "value": { "description": "Header name => Header Object.", "type": ["object", "null"] } } }
+              },
+              {
+                "if": { "properties": { "target": { "pattern": "^(/parameters/[^/]+|/responses/[^/]+/content/[^/]*)/schema(/properties/[^/]*)*/x-docuccino/mock$" } } },
+                "then": { "properties": { "value": { "description": "How a made-up value is chosen, for a mock server: published as `x-docuccino.mock` of the schema. Null takes it away.", "type": ["object", "null"] } } }
+              },
+              {
+                "if": { "properties": { "target": { "pattern": "^/responses/[^/]+/x-docuccino/facts/statusUnplaced$" } } },
+                "then": { "properties": { "value": { "description": "Whether the status only stands in for one that could not be read.", "type": "boolean" } } }
+              },
+              {
+                "if": { "properties": { "target": { "pattern": "^/responses/[^/]+/x-docuccino/facts/schemaDescriptions/[^/]*$" } } },
+                "then": { "properties": { "value": { "description": "What the type a body refers to says of itself, by media type, for where the response has no better words.", "type": "string" } } }
+              },
+              {
+                "if": { "properties": { "target": { "pattern": "^/responses/[^/]+/x-docuccino/facts/component$" } } },
+                "then": { "properties": { "value": { "description": "What the error is called, in the members a `response` fact says it in.", "type": "object", "required": ["component"] } } }
+              }
+            ]
+          }
+        },
+        {
+          "description": "An extension that names a status itself settles what stood in for it, so that fact may name any producer and layer too.",
+          "if": { "properties": { "fact": { "enum": ["openapi", "response.settled"] } } },
+          "else": {
+            "properties": {
+              "producer": { "pattern": "^(inference|attribute|docblock|fallback|integration:[a-z0-9]([a-z0-9-]*[a-z0-9])?)$" },
+              "layer": { "$ref": "#/$defs/layer" }
+            }
+          }
         }
       ],
       "unevaluatedProperties": false
