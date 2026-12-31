@@ -286,6 +286,9 @@ bare `DateTimeInterface`, which any of them satisfies — is documented as an un
 than as a guess a client would validate against and fail. Pin it with `#[Response]`, a return docblock,
 or an overlay, and the document says what your class really sends.
 
+Any other object whose `jsonSerialize()` declares a `string`, `int`, `float` or `bool` return type is
+documented as that value: what `str()` returns, a decimal, your own `Iban`. A uuid or ulid gets its `format`.
+
 **Custom date serialization.** A model that overrides `serializeDate()` chooses its own wire format for
 every date attribute the hook reaches, which can't be known statically — so the shape recovered for those
 date and datetime columns is a plain `string` (no `format`), with an info diagnostic noting the format is
