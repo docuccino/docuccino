@@ -466,6 +466,14 @@ Literal values in the payload survive as JSON Schema `const`s, so `'accepted'` i
 only value that status returns. Two return paths that share a status contribute one response whose
 schema is the union of their shapes.
 
+A `match` or `? :` that chooses between responses reads as one return path per arm:
+
+```php
+return $invoice->isPaid()
+    ? response()->noContent()                              // → 204
+    : response()->json(['due' => $invoice->due_on], 402); // → 402 with that body
+```
+
 A status that chooses between codes gets a response for each of them, the same as two return paths:
 
 ```php
