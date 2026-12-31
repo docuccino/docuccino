@@ -1866,6 +1866,8 @@ apart while the status is built (`SchemaDraft::throwing()`) and joined once, whe
 so the order they were found in says nothing. One that takes in another stands for both, and otherwise each is a
 branch of an `anyOf`. An error's component name goes with its own body, onto the branch, and its headers are not
 `required`, since the returned response has none. Whoever outranks inference states the whole body, as before.
+Several errors at one status are joined the same way with nothing returned beside them. Where more than one goes by
+the status's own name, it stays with the body stated with most authority, else with the response as a whole.
 A mapper that answers with a `$ref` to a shared response replaces the returned one: OpenAPI has no union of responses.
 
 Precedence & dedup: it writes at the integration layer and runs LATE, so a status the action ALSO
