@@ -464,6 +464,9 @@ there is one:
 return InvoiceData::from($invoice)->additional(['paid' => true]); // → { "allOf": [{ "$ref": "…" }, { "paid": … }] }
 ```
 
+Several calls are merged as Spatie merges them: the later value of a member counts, and a member that only one
+side of a ternary gives is documented as optional, with any value.
+
 Spatie adds the wrap only when the object itself is the response, returned as it is or through
 `->toResponse($request)`. `response()->json($data)` and `new JsonResponse($data)` send it without one, and are
 documented without one. A paginated collection keeps its envelope either way.

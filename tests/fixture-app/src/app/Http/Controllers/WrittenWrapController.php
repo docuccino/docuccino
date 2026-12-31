@@ -84,6 +84,13 @@ final class WrittenWrapController extends Controller
             ->additional(['role' => 'editor', 'editors' => AuthorData::collect([['name' => 'b', 'email' => 'b@example.com']])]);
     }
 
+    public function withMembersOnOnePath(Request $request): AuthorData
+    {
+        return AuthorData::from(['name' => 'a', 'email' => 'a@example.com'])
+            ->additional(['role' => 'author', 'articles' => 3])
+            ->additional($request->boolean('chief') ? ['role' => 'editor', 'desk' => 'news'] : []);
+    }
+
     public function computed(Request $request): AuthorData
     {
         return AuthorData::from(['name' => 'a', 'email' => 'a@example.com'])->wrap($request->string('key')->value());
