@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:docuccino:draft:facts",
   "title": "Docuccino facts bundle (DRAFT 0.1, unpublished)",
-  "description": "What a language adapter tells the core about an application. Strict on purpose: it is what an adapter is tested against. The core reads more leniently, see multi-language.md. A bundle has at most 16777216 bytes (16 MiB), which JSON Schema cannot say.",
+  "description": "What a language adapter tells the core about an application. Strict on purpose: it is what an adapter is tested against. The core reads more leniently, see multi-language.md. A bundle has at most 16777216 bytes (16 MiB) and nests at most 112 deep, which JSON Schema cannot say.",
   "type": "object",
   "required": ["facts", "adapter", "packages", "types", "operations"],
   "additionalProperties": false,
@@ -590,7 +590,7 @@
             "required": ["target", "value"],
             "properties": {
               "target": {
-                "description": "JSON Pointer inside the operation. A parameter is named `in:name` in place of its number, and a member of a schema's `required` by its own name. `x-docuccino/facts/<key>` of a parameter or a schema is something found out about it that OpenAPI has no member for, published under that name as `x-docuccino.facts`.",
+                "description": "JSON Pointer inside the operation. A parameter is named `in:name` in place of its number, and a member of a schema's `required` by its own name. `x-docuccino/facts/<key>` of a parameter or a schema is something found out about it that OpenAPI has no member for, published under that name as `x-docuccino.facts`. The target and what is inside the value nest at most 112 deep together.",
                 "type": "string",
                 "pattern": "^(/[^/]+|/parameters/(path|query|header|cookie):[^/]*(/[^/]+|/examples/[^/]*|/x-docuccino/facts/[^/]+|/schema(/properties/[^/]*)*(/[^/]+|/required/[^/]*|/x-docuccino/(mock|facts/[^/]+))?)?|/responses/([1-5](XX|[0-9]{2})|default)(/[^/]+|/content/[^/]*(/schema(/properties/[^/]*)*(/[^/]+|/required/[^/]*|/x-docuccino/(mock|facts/[^/]+))?)?|/x-docuccino/facts/(component|statusUnplaced|schemaDescriptions/[^/]*))?|/requestBody/content/[^/]*/(example|examples/[^/]*))$"
               },

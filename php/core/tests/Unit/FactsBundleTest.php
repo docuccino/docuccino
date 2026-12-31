@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Core\Facts\ParameterFact;
+use Docuccino\Core\Facts\UnreadableBundleException;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Patch\Layer;
 use Docuccino\Core\Provenance\Source;
@@ -192,34 +193,70 @@ it('tells operations apart by method, path and host', function () use ($bundle):
         ->and($read->problems())->toBe([]);
 });
 
-it('refuses a bundle it cannot read at all', function (string $json, string $problem): void {
-    $read = FactsBundle::read($json);
-
-    expect($read->facts('GET', '/links/{link}'))->toBeNull()
-        ->and($read->problems())->toBe([$problem]);
+/** Anything less than an error would be an empty document, or half of one, that a client is then generated from. */
+it('fails on a bundle it cannot read, and says what to do', function (string $json, string $problem, string $whatToDo = UnreadableBundleException::REWRITE): void {
+    expect(fn () => FactsBundle::read($json))->toThrow(new UnreadableBundleException(...explode(' ', $problem, 2), whatToDo: $whatToDo));
 })->with([
-    'nothing' => ['', 'bundle is not JSON, or is nested too deeply to read.'],
-    'half a bundle' => ['{"facts": "0.1"', 'bundle is not JSON, or is nested too deeply to read.'],
-    'bytes that are not text' => ["{\"facts\": \"\xFF\"}", 'bundle is not JSON, or is nested too deeply to read.'],
-    'a member name PHP cannot hold' => ['{"\u0000a": 1}', 'bundle is not JSON, or is nested too deeply to read.'],
-    'absurd nesting' => [str_repeat('[', 100_000).str_repeat(']', 100_000), 'bundle is not JSON, or is nested too deeply to read.'],
-    'a number PHP reads as infinite' => ['{"facts": "0.1", "types": {"a": {"schema": {"enum": [1, 1e999]}}}, "operations": []}', 'bundle.types.a.schema.enum[1] is a number too large to be written, so nothing is read.'],
-    'one below nothing, by a number' => ['{"facts": "0.1", "operations": [{"facts": [{"examples": [{"0": -1e999}]}]}]}', 'bundle.operations[0].facts[0].examples[0].0 is a number too large to be written, so nothing is read.'],
-    'a list' => ['[]', 'bundle is not an object.'],
-    'a word' => ['"0.1"', 'bundle is not an object.'],
-    'an empty object' => ['{}', 'bundle.facts is not a version this reads, which is 0.x.'],
-    'no operations' => ['{"facts": "0.1"}', 'operations is not a list.'],
-    'operations by name' => ['{"facts": "0.1", "operations": {"a": {}}}', 'operations is not a list.'],
-    'an operation that is a list' => ['{"facts": "0.1", "operations": [[1]]}', 'operations[0] is not an object.'],
+    'nothing' => ['', 'bundle is not JSON'],
+    'half a bundle' => ['{"facts": "0.1"', 'bundle is not JSON'],
+    'bytes that are not text' => ["{\"facts\": \"\xFF\"}", 'bundle is not JSON'],
+    'a member name PHP cannot hold' => ['{"\u0000a": 1}', 'bundle is not JSON'],
+    'absurd nesting' => [str_repeat('[', 100_000).str_repeat(']', 100_000), 'bundle nests more than 112 deep', 'Look there for a value inside a value inside a value, and say it another way.'],
+    'a number PHP reads as infinite' => ['{"facts": "0.1", "types": {"a": {"schema": {"enum": [1, 1e999]}}}, "operations": []}', 'bundle.types.a.schema.enum[1] is a number too large to be written'],
+    'one below nothing, by a number' => ['{"facts": "0.1", "operations": [{"facts": [{"examples": [{"0": -1e999}]}]}]}', 'bundle.operations[0].facts[0].examples[0].0 is a number too large to be written'],
+    'a list' => ['[]', 'bundle is not an object'],
+    'a word' => ['"0.1"', 'bundle is not an object'],
+    'an empty object' => ['{}', 'bundle has no `facts`'],
+    'a version of another kind' => ['{"facts": "1.0"}', 'bundle.facts is not a version this reads, which is 0.x', UnreadableBundleException::UPDATE],
+    'operations by name' => ['{"facts": "0.1", "adapter": {}, "packages": {}, "types": {}, "operations": {"a": {}}}', 'bundle.operations is not a list'],
 ]);
 
-it('refuses a major version it does not know, and reads a minor one', function (mixed $version, bool $reads) use ($bundle, $only): void {
-    $read = FactsBundle::read($bundle(static function (array &$bundle) use ($version): void {
-        $bundle['facts'] = $version;
-    }));
+it('reads a bundle right up to the bytes it may have, and fails on one past it', function () use ($bundle): void {
+    expect(FactsBundle::read(str_pad($bundle(), FactsBundle::MAX_BYTES))->problems())->toBe([])
+        ->and(fn () => FactsBundle::read(str_pad($bundle(), FactsBundle::MAX_BYTES + 1)))->toThrow(UnreadableBundleException::class, 'bundle has more than 16777216 bytes. Split the application over several documents.');
+});
 
-    expect($only($read) !== null)->toBe($reads)
-        ->and($read->problems())->toBe($reads ? [] : ['bundle.facts is not a version this reads, which is 0.x.']);
+it('fails on a bundle without a part it must have', function (array $within, string $member, string $at) use ($bundle): void {
+    $json = $bundle(static function (array &$bundle) use ($within, $member): void {
+        $bundle['webhooks'] = [['name' => 'a', 'method' => 'POST', 'facts' => []]];
+        $part = &$bundle;
+        foreach ($within as $step) {
+            $part = &$part[$step];
+        }
+        unset($part[$member]);
+    });
+
+    expect(fn () => FactsBundle::read($json))->toThrow(new UnreadableBundleException($at, "has no `{$member}`", UnreadableBundleException::REWRITE));
+})->with(static function (): iterable {
+    // The published schema says which those are, all but the version, whose absence is told as a wrong one.
+    $schema = json_decode((string) file_get_contents(dirname(__DIR__, 4).'/docs/design/multi-language/facts.schema.json'), true);
+    foreach ([
+        'bundle' => [[], array_diff($schema['required'], ['facts'])],
+        'operations[0]' => [['operations', 0], $schema['$defs']['operation']['required']],
+        'webhooks[0]' => [['webhooks', 0], $schema['$defs']['webhook']['required']],
+        'operations[0].facts[0]' => [['operations', 0, 'facts', 0], $schema['$defs']['fact']['required']],
+    ] as $at => [$within, $required]) {
+        foreach ($required as $member) {
+            yield "{$at} without {$member}" => [$within, $member, $at];
+        }
+    }
+});
+
+it('fails on a kind of fact nobody knows', function (mixed $kind, string $problem) use ($withFact): void {
+    expect(fn () => FactsBundle::read($withFact(['fact' => $kind])))->toThrow(new UnreadableBundleException('operations[0].facts[0]', $problem, UnreadableBundleException::UPDATE));
+})->with([
+    'a kind from a later version' => ['cookie.jar', 'is a `cookie.jar` fact, which this version of Docuccino does not know'],
+    'a kind that is no text' => [['parameter'], 'does not say what kind of fact it is'],
+]);
+
+it('fails on a major version it does not know, and reads a minor one', function (mixed $version, bool $reads) use ($bundle, $only): void {
+    $json = $bundle(static function (array &$bundle) use ($version): void {
+        $bundle['facts'] = $version;
+    });
+
+    $reads
+        ? expect($only(FactsBundle::read($json)))->not->toBeNull()->and(FactsBundle::read($json)->problems())->toBe([])
+        : expect(fn () => FactsBundle::read($json))->toThrow(UnreadableBundleException::class, 'bundle.facts is not a version this reads, which is 0.x. Update Docuccino and the adapter');
 })->with([
     'this one' => ['0.1', true],
     'a later minor one' => ['0.12', true],
@@ -235,9 +272,6 @@ it('leaves out a fact it cannot trust, and says which', function (array $members
     expect($only($read))->toBeNull()
         ->and($read->problems())->toContain('operations[0].facts[0]'.$problem);
 })->with([
-    'no kind' => [['fact' => null], '.fact is not text without control characters.'],
-    'a kind it does not know' => [['fact' => 'cookie.jar'], ' is a `cookie.jar` fact, which is not read.'],
-    'no location' => [['affects' => null], '.affects is not one this reads, which is path or query or header or cookie.'],
     'a location that is a list' => [['affects' => ['query']], '.affects is not one this reads, which is path or query or header or cookie.'],
     'another location' => [['affects' => 'body'], '.affects is not one this reads, which is path or query or header or cookie.'],
     'a header no client can send' => [['affects' => 'header', 'name' => 'two words'], '.name is not a name a header can have.'],
@@ -255,10 +289,8 @@ it('leaves out a fact it cannot trust, and says which', function (array $members
     'a scalar it does not know' => [['type' => ['kind' => 'scalar', 'scalar' => 'decimal']], '.type.scalar is not one this reads, which is string or int or float or bool.'],
     'a yes for a presence' => [['presence' => true], '.presence is not one this reads, which is required or optional.'],
     'a type and a schema' => [['schema' => ['type' => 'string']], ' has a `type` and a `schema`, which may say two things.'],
-    'no producer' => [['producer' => null], '.producer is not one an adapter may name.'],
     'a producer that is the core\'s own' => [['producer' => 'config'], '.producer is not one an adapter may name.'],
     'a producer spelled wrongly' => [['producer' => "integration:links\n"], '.producer is not one an adapter may name.'],
-    'no layer' => [['layer' => null], '.layer is not one an adapter may claim.'],
     'the overlay layer' => [['layer' => 'overlay'], '.layer is not one an adapter may claim.'],
     'the config layer' => [['layer' => 'config'], '.layer is not one an adapter may claim.'],
     'a specificity that is not a whole number' => [['specificity' => 1.5], '.specificity is not a whole number.'],
@@ -369,47 +401,44 @@ it('publishes a fact without the part of it that cannot be trusted', function (a
 
 it('reads the facts beside one it cannot', function () use ($bundle): void {
     $read = FactsBundle::read($bundle(static function (array &$bundle): void {
-        array_unshift($bundle['operations'][0]['facts'], ['fact' => 'cookie.jar', 'affects' => 'cookie'], ['fact' => 'webhook', 'affects' => 'body']);
-        array_unshift($bundle['operations'], ['method' => 'GET'], null);
+        $native = static fn (string $affects): array => ['fact' => 'native', 'affects' => $affects, 'producer' => 'inference', 'layer' => 'inference', 'native' => ['kind' => 'constraint', 'id' => 'iban']];
+        array_unshift($bundle['operations'][0]['facts'], $native('cookie'), $native('body'));
+        array_unshift($bundle['operations'], [...$bundle['operations'][0], 'path' => ''], null);
     }));
 
     expect(array_column($read->facts('GET', '/links/{link}'), 'name'))->toBe(['token'])
         ->and($read->problems())->toBe([
             'operations[0].path is not text without control characters.',
             'operations[1] is not an object.',
-            'operations[2].facts[0] is a `cookie.jar` fact, which is not read.',
-            'operations[2].facts[1] is a `webhook` fact, which is not read.',
+            'operations[2].facts[0] is something the adapter could not translate, and nothing here can either.',
+            'operations[2].facts[1] is something the adapter could not translate, and nothing here can either.',
         ]);
 });
 
 /** An operation with a fact missing looks like one that never had it, so what may restrict it takes it along. */
 it('leaves out an operation when it cannot tell who can use it', function (mixed $fact, bool $leftOut) use ($bundle): void {
     $read = FactsBundle::read($bundle(static function (array &$bundle) use ($fact): void {
-        $bundle['operations'][0]['facts'][] = $fact;
+        $bundle['operations'][0]['facts'][] = is_array($fact) ? ['affects' => 'query', 'producer' => 'inference', 'layer' => 'inference', ...$fact] : $fact;
     }));
 
     expect($read->problems())->not->toBe([])
         ->and($read->facts('GET', '/links/{link}') === null)->toBe($leftOut);
 })->with([
     'not an object' => ['nonsense', true],
-    'an empty object' => [new stdClass, true],
-    'no kind, and says it is about a header' => [['affects' => 'header'], false],
-    'a kind it does not know, about security' => [['fact' => 'acme.new', 'affects' => 'security'], true],
-    'a kind it does not know, that does not say what it is about' => [['fact' => 'acme.new'], true],
-    'a kind it does not know, about something nobody defined' => [['fact' => 'acme.new', 'affects' => "header\n"], true],
-    'a kind it does not know, about a response' => [['fact' => 'acme.new', 'affects' => 'response:5XX'], false],
-    'a kind it does not know, about the operation' => [['fact' => 'acme.new', 'affects' => 'operation'], true],
-    'something seen and not translated, about the operation' => [['fact' => 'native', 'affects' => 'operation', 'native' => ['kind' => 'middleware', 'id' => 'acme']], true],
+    'nothing' => [null, true],
+    'a body that is not whole' => [['fact' => 'body', 'affects' => 'body'], false],
+    'something seen and not translated, about security' => [['fact' => 'native', 'affects' => 'security'], true],
+    'something seen and not translated, about something nobody defined' => [['fact' => 'native', 'affects' => "header\n"], true],
+    'something seen and not translated, about a response' => [['fact' => 'native', 'affects' => 'response:5XX'], false],
+    'something seen and not translated, about the operation' => [['fact' => 'native', 'affects' => 'operation'], true],
     'something seen and not translated, about a parameter' => [['fact' => 'native', 'affects' => 'query', 'native' => ['kind' => 'constraint', 'id' => 'iban']], false],
-    'a fragment of the operation' => [['fact' => 'openapi', 'affects' => 'operation', 'target' => '/x-a', 'value' => 1], true],
-    'a fragment of a response' => [['fact' => 'openapi', 'affects' => 'response:200', 'target' => '/responses/200/links', 'value' => 1], false],
+    'a fragment of the operation' => [['fact' => 'openapi', 'affects' => 'operation', 'layer' => 'gossip', 'target' => '/x-a', 'value' => 1], true],
+    'a fragment of a response' => [['fact' => 'openapi', 'affects' => 'response:200', 'layer' => 'gossip', 'target' => '/responses/200/links', 'value' => 1], false],
     'a fragment that is not of what it says it is about' => [['fact' => 'openapi', 'affects' => 'query', 'target' => '/security', 'value' => []], true],
     'a fragment of nobody knows what' => [['fact' => 'openapi', 'affects' => 'query', 'value' => []], true],
-    'a body that is not whole' => [['fact' => 'body'], false],
     'a body that says it is about security' => [['fact' => 'body', 'affects' => 'security'], true],
     'a parameter that says it is about security' => [['fact' => 'parameter', 'affects' => 'security'], true],
     'a parameter that says it is about the operation' => [['fact' => 'parameter', 'affects' => 'operation'], true],
-    'a parameter that does not say where it goes' => [['fact' => 'parameter'], false],
     'an operation nobody may say is internal' => [['fact' => 'operation', 'affects' => 'operation', 'producer' => 'attribute', 'layer' => 'config', 'internal' => true], true],
     'an operation that is internal in words' => [['fact' => 'operation', 'affects' => 'operation', 'producer' => 'attribute', 'layer' => 'attribute', 'internal' => 'yes'], true],
     'an operation that says nothing of being internal' => [['fact' => 'operation', 'affects' => 'operation', 'producer' => 'attribute', 'layer' => 'config', 'summary' => 'Hi.'], true],
@@ -472,8 +501,6 @@ it('leaves out an operation whose facts are not what it says of itself', functio
     yield 'any ability for all of them' => [[$needs(['match' => 'any'] + $read)], null, [], [$read], $other('authorization')];
 
     // It does not say, or not so that it can be read.
-    yield 'no security' => [[], null, null, [], 'security is not a list of requirements.'];
-    yield 'no authorization' => [[], null, [], null, 'authorization is not a list of requirements.'];
     yield 'security in a word' => [[], null, 'open', [], 'security is not a list of requirements.'];
     yield 'authorization in a word' => [[], null, [], 'none', 'authorization is not a list of requirements.'];
     yield 'a grant nobody defined' => [[], null, [], [['grant' => 'guard'] + $edit], 'authorization[0].grant is not one this reads, which is permission or role or roleOrPermission or tokenAbility.'];
@@ -494,7 +521,7 @@ it('leaves out an operation with two entries', function (array $first, array $se
     }
 })->with([
     'alike' => [[], []],
-    'one that says more' => [[], ['facts' => [new stdClass]]],
+    'one that says more' => [[], ['facts' => [null]]],
     'one host, in two cases' => [['host' => 'a.example.com'], ['host' => 'A.example.com']],
 ]);
 
@@ -676,7 +703,7 @@ it('prints nothing a bundle sent as it was sent', function () use ($bundle): voi
 /** Many types can lead to one key of any length, and each says so. */
 it('keeps a problem short however much it quotes, and its end', function (): void {
     $key = str_repeat('é', 100_000);
-    $problems = FactsBundle::read((string) json_encode(['facts' => '0.1', 'operations' => [], $key => 1]))->problems();
+    $problems = FactsBundle::read((string) json_encode(['facts' => '0.1', 'adapter' => [], 'packages' => [], 'types' => new stdClass, 'operations' => [], $key => 1]))->problems();
 
     expect($problems)->toHaveCount(1)
         ->and(strlen($problems[0]))->toBeLessThan(600)
@@ -694,8 +721,8 @@ it('accepts anything where a type leads to one that was not read', function (arr
         ['fact' => 'parameter', 'affects' => 'query', 'producer' => 'fallback', 'layer' => 'fallback', 'name' => 'a', 'type' => ['kind' => 'scalar', 'scalar' => 'int'], 'constraints' => [['is' => 'minimum', 'value' => 5]], 'default' => 9],
         ['fact' => 'parameter', 'affects' => 'query', 'producer' => $layer, 'layer' => $layer, 'name' => 'a', 'presence' => 'required', ...$members],
     ];
-    $bundle = FactsBundle::read((string) json_encode(['facts' => '0.1', 'types' => (object) $types, 'operations' => [
-        ['method' => 'GET', 'path' => '/a', 'security' => [], 'authorization' => [], 'facts' => $facts],
+    $bundle = FactsBundle::read((string) json_encode(['facts' => '0.1', 'adapter' => [], 'packages' => [], 'types' => (object) $types, 'operations' => [
+        ['method' => 'GET', 'path' => '/a', 'handler' => 'a', 'security' => [], 'authorization' => [], 'facts' => $facts],
     ]]));
     $operation = new OperationDraft;
     foreach ($bundle->facts('GET', '/a') ?? [] as $fact) {
@@ -726,8 +753,8 @@ it('publishes a path parameter as required whether or not a fact says so', funct
         'fact' => 'parameter', 'affects' => 'path', 'producer' => 'inference', 'layer' => 'inference', 'name' => 'id',
         'type' => ['kind' => 'scalar', 'scalar' => 'int'], ...($presence === null ? [] : ['presence' => $presence]),
     ], $presences);
-    $bundle = FactsBundle::read((string) json_encode(['facts' => '0.1', 'operations' => [
-        ['method' => 'GET', 'path' => '/a/{id}', 'security' => [], 'authorization' => [], 'facts' => $facts],
+    $bundle = FactsBundle::read((string) json_encode(['facts' => '0.1', 'adapter' => [], 'packages' => [], 'types' => new stdClass, 'operations' => [
+        ['method' => 'GET', 'path' => '/a/{id}', 'handler' => 'a', 'security' => [], 'authorization' => [], 'facts' => $facts],
     ]]));
     $operation = new OperationDraft;
     foreach ($bundle->facts('GET', '/a/{id}') ?? [] as $fact) {

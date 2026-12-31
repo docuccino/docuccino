@@ -77,6 +77,8 @@ final class FactsBundle
      * @param  list<array<string, mixed>>|null  $documentSecurity  what the settings of the document ask of an operation
      *                                                             that names no requirement of its own
      * @param  string  $enumNaming  how the document spells the names of an enum
+     *
+     * @throws UnreadableBundleException where it is not a bundle of a version this knows, or a part it must have is missing
      */
     public static function read(string $json, ?array $documentSecurity = null, string $enumNaming = RepresentationPolicy::DEFAULT_ENUM_NAMING): self
     {
@@ -84,38 +86,30 @@ final class FactsBundle
         $bundle = new self($reader, $documentSecurity);
 
         if (strlen($json) > self::MAX_BYTES) {
-            $reader->report('bundle', 'has more than '.self::MAX_BYTES.' bytes');
-
-            return $bundle;
+            throw new UnreadableBundleException('bundle', 'has more than '.self::MAX_BYTES.' bytes', 'Split the application over several documents.');
         }
 
         try {
-            $sent = JsonValue::decode($json);
-        } catch (JsonException) {
-            $reader->report('bundle', 'is not JSON, or is nested too deeply to read');
-
-            return $bundle;
+            $sent = JsonValue::decode($json, UnreadableBundleException::MAX_NESTING);
+        } catch (JsonException $failure) {
+            throw $failure->getCode() === JSON_ERROR_DEPTH
+                ? UnreadableBundleException::tooDeep('bundle')
+                : new UnreadableBundleException('bundle', 'is not JSON', UnreadableBundleException::REWRITE);
         }
 
         $endless = self::endless($sent, 'bundle');
         if ($endless !== null) {
-            $reader->report($endless, 'is a number too large to be written, so nothing is read');
-
-            return $bundle;
+            throw new UnreadableBundleException($endless, 'is a number too large to be written', UnreadableBundleException::REWRITE);
         }
 
-        $root = $reader->object($sent, 'bundle');
-        if ($root === null) {
-            return $bundle;
-        }
-
-        $version = $root['facts'] ?? null;
+        $root = $reader->object($sent, 'bundle') ?? throw new UnreadableBundleException('bundle', 'is not an object', UnreadableBundleException::REWRITE);
+        ValueReader::required($root, ['facts'], 'bundle');
+        $version = $root['facts'];
         if (! is_string($version) || preg_match('/\A0\.\d+\z/', $version) !== 1) {
-            $reader->report('bundle.facts', 'is not a version this reads, which is 0.x');
-
-            return $bundle;
+            throw new UnreadableBundleException('bundle.facts', 'is not a version this reads, which is 0.x', UnreadableBundleException::UPDATE);
         }
 
+        ValueReader::required($root, ['adapter', 'packages', 'types', 'operations'], 'bundle');
         $reader->reportUnread($root, ['facts', 'adapter', 'packages', 'securitySchemes', 'responses', 'types', 'operations', 'webhooks', 'diagnostics'], 'bundle');
 
         if (array_key_exists('securitySchemes', $root)) {
@@ -127,15 +121,16 @@ final class FactsBundle
                 $bundle->sent[$prefix.Pointer::escape((string) $key)] = true;
             }
         }
-        if (array_key_exists('types', $root)) {
-            $bundle->types = TypeReader::read($root['types'], $reader, $enumNaming);
-        }
+        $bundle->types = TypeReader::read($root['types'], $reader, $enumNaming);
 
         if (array_key_exists('responses', $root)) {
             $bundle->responses($root['responses']);
         }
 
-        foreach ($reader->list($root['operations'] ?? null, 'operations') as $index => $operation) {
+        if (! is_array($root['operations']) || ! array_is_list($root['operations'])) {
+            throw new UnreadableBundleException('bundle.operations', 'is not a list', UnreadableBundleException::REWRITE);
+        }
+        foreach ($root['operations'] as $index => $operation) {
             $bundle->operation($operation, "operations[{$index}]");
         }
         if (array_key_exists('webhooks', $root)) {
@@ -470,6 +465,7 @@ final class FactsBundle
             return;
         }
 
+        ValueReader::required($operation, ['method', 'path', 'handler', 'security', 'authorization', 'facts'], $at);
         $this->reader->reportUnread($operation, ['method', 'path', 'host', 'name', 'handler', 'group', 'security', 'authorization', 'links', 'workflowSteps', 'source', 'dependencies', 'facts'], $at);
 
         // Nothing is made of either yet.
@@ -516,6 +512,7 @@ final class FactsBundle
             return;
         }
 
+        ValueReader::required($webhook, ['name', 'method', 'facts'], $at);
         $this->reader->reportUnread($webhook, ['name', 'method', 'facts'], $at);
         $name = $this->reader->spelling($webhook['name'] ?? null, $at.'.name');
         $method = $this->reader->oneOf($webhook, 'method', self::METHODS, $at);

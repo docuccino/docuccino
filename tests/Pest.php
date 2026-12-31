@@ -4118,7 +4118,7 @@ function operationExtensionsBesideStandIns(string $key, OperationPhase $phase): 
         app(ExtensionRegistry::class)->resolve(app(), DefaultExtensions::all($document), [])->operationExtensionsFor($phase),
     );
     $direct = $order();
-    BundledBuild::standIn(FactsBundle::read('{}'));
+    BundledBuild::standIn(FactsBundle::read('{"facts":"0.1","adapter":{},"packages":{},"types":{},"operations":[]}'));
 
     return [$direct, $order()];
 }

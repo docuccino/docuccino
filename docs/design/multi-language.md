@@ -164,11 +164,13 @@ object has, and a limit on the values of a map.
 ### Limits
 
 A bundle comes from another program, so the core reports what goes past one of these. A type past its own is left
-out, no type is read past their number and no workflow step past theirs, and nothing at all past the size:
+out, no type is read past their number and no workflow step past theirs, and nothing at all past the size or the nesting
+of the bundle:
 
 | | At most | Largest seen in PHP |
 |---|---|---|
 | Bytes of a bundle, asked before it is decoded | 16 MiB | 0.5 MB of types |
+| Nesting of a bundle, and of what an `openapi` fact writes with its `target` counted | 112 | 17 in our tests |
 | Types | 20,000 | 375 |
 | Nesting of the schema a type is published as | 64 | 12 |
 | Segments of a `namespace` | 32 | 10 |
@@ -275,19 +277,23 @@ has one.
 ### When the two sides are different versions
 
 The schema is strict, because it is what adapters are tested against: an unknown fact or member is refused.
-The core is lenient, and never rejects a bundle for one. Whatever it does without, it reports as a `facts.unread`
-warning:
+The core fails on a bundle it cannot be sure to have understood, with what to do about it, because a document made of
+half an application looks like a whole one:
 
-- **An unknown fact** is not applied, and the core reports it. `affects` says which part of the
-  operation it was about, so the core stops claiming certainty there. That is why `affects` is
-  required on every fact, known ones included.
+- **It is not a bundle**: broken JSON, more than 16 MiB, nested more than 112 deep, or a number too large to write.
+- **An unknown major version.** An unknown minor one is read.
+- **A part it must have is missing**, of the bundle, an operation, a webhook or a fact: whatever the schema requires of
+  those.
+- **A kind of fact nobody knows.** A `native` fact is one everybody knows, though so far nothing reads it.
+
+Anything else it cannot read it does without, and reports as a `facts.unread` warning:
+
 - **An answer that could not be read** may have been a status no other fact names, or a body unlike the one they
   give. The status it was about stays, or `default` where that is not known, and every body it could have been
   about becomes one of any shape. That goes for a fact of any kind that affects `response`, other than an example.
 - **An unknown member of a known fact** is reported and ignored. So a member that would change what the
   others mean may not be added: it has to be a new fact. A `security` or `authorization` fact with one is
   refused all the same, because ignoring a mistake there could publish an operation as easier to call.
-- **An unknown major version** is refused.
 - **A type the core refuses** is reported, and every type that leads to it, directly or through others, becomes
   `{}` whole, with a report naming what was lost. So does the type of a fact that leads to it. Widening only the
   reference would not do: under `not` or `oneOf`, accepting more in one place refuses more in another.
@@ -301,7 +307,7 @@ An operation published as open when it is not is the one mistake the core may ne
 operation and leaves it out of the document wherever it cannot be sure who may call it:
 
 - **A fact that could not be read may have said so.** It affects `security`, or the `operation` as a whole, or does
-  not say what it affects. That goes for a fact of any kind, `native` and `openapi` included, and for an `openapi`
+  not say so that it can be read what it affects. That goes for a fact of any kind, `native` and `openapi` included, and for an `openapi`
   fact whose `target` is outside the parameters, the body and the responses.
 - **It does not say who may call it, or its facts say otherwise.** Every entry states the `security` the operation
   ends up with, `[]` where that is none, and in `authorization` what a caller must have been granted beyond it. They

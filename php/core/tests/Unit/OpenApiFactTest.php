@@ -130,7 +130,7 @@ it('refuses one with nowhere to go, or that is not whole', function (array $with
         'a target with no slash' => [['target' => 'summary'], ' has no `target` that starts with a slash, or no `value` to put there.'],
         'no value' => [['value' => 'none'], ' has no `target` that starts with a slash, or no `value` to put there.'],
         'one that says it is about something else' => [['affects' => 'query'], '.affects is not what its `target` is part of.'],
-        'no producer' => [['producer' => 'none'], '.producer is not one an adapter may name.'],
+        'a producer of nothing' => [['producer' => ''], '.producer is not one an adapter may name.'],
         'a flag in words' => [['isWhole' => 'yes'], '.isWhole is not true or false.'],
         'the operation itself' => [$at('/', 'operation'), $nowhere],
         'inside a member' => [$at('/x-a/b', 'operation'), $nowhere],
