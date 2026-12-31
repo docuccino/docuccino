@@ -5,9 +5,8 @@ declare(strict_types=1);
 use Docuccino\Inference\PhpStan\Extensions\ConditionalAttributeReturnTypeExtension;
 use Docuccino\Inference\PhpStan\Extensions\MissingAttribute;
 use Docuccino\Inference\PhpStan\Support\ProjectFilter;
-use Docuccino\Inference\PhpStan\Support\WrappedModelFiles;
+use Docuccino\Inference\PhpStan\Support\ReadClassFiles;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Resources\ProbeAuthor;
-use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Resources\ProbeAuthorResource;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Resources\ProbeOwnHelpersResource;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Resources\ProbePost;
 use Docuccino\Inference\PhpStan\Tests\Support\Fixtures\Resources\ProbePostResource;
@@ -255,21 +254,20 @@ it('keeps that a key may be missing beside a type that covers it', function (Clo
     'anything' => [static fn () => [new MixedType, new ObjectType(ProbeAuthor::class)], 'mixed', false],
 ]);
 
-it('names the files of the models a resource is around, and of those their relations give', function (?string $class, array $models): void {
-    [$files] = RealScope::returned('return 1;', static fn (Node\Expr $expr, Scope $scope, ReflectionProvider $reflection): array => (new WrappedModelFiles(
+it('names the files of the classes read, and of the models a resource is around and their relations give', function (array $classes, array $written): void {
+    [$files] = RealScope::returned('return 1;', static fn (Node\Expr $expr, Scope $scope, ReflectionProvider $reflection): array => (new ReadClassFiles(
         $reflection,
         new ProjectFilter([dirname(__DIR__).'/Support/Fixtures/Resources'], static fn (string $file): string => $file),
-    ))->of($class));
+    ))->of(array_fill_keys($classes, [])));
 
-    expect(array_map(basename(...), $files))->toEqualCanonicalizing($models);
+    expect(array_map(basename(...), $files))->toEqualCanonicalizing($written);
 })->with([
-    'its mixin' => [ProbePostResource::class, ['ProbePost.php', 'ProbeAuthor.php']],
-    'a mixin of its parent' => [ProbeOwnHelpersResource::class, ['ProbePost.php', 'ProbeAuthor.php']],
-    'a model with no relation' => [ProbeAuthorResource::class, ['ProbeAuthor.php']],
-    'the tag of its resource' => [ProbeTaggedPropertyResource::class, ['ProbePost.php', 'ProbeAuthor.php']],
-    'the type of its resource' => [ProbeTypedPropertyResource::class, ['ProbeAuthor.php']],
-    'the framework\'s own' => [JsonResource::class, []],
-    'a class that is no resource' => [ProbePost::class, []],
-    'a class the analyser does not know' => ['App\\Nowhere', []],
-    'no class' => [null, []],
+    'its mixin' => [[ProbePostResource::class], ['ProbePostResource.php', 'ProbePost.php', 'ProbeAuthor.php']],
+    'a mixin of its parent' => [[ProbeOwnHelpersResource::class], ['ProbeOwnHelpersResource.php', 'ProbePostResource.php', 'ProbePost.php', 'ProbeAuthor.php']],
+    'the tag of its resource' => [[ProbeTaggedPropertyResource::class], ['ProbeTaggedPropertyResource.php', 'ProbePost.php', 'ProbeAuthor.php']],
+    'the type of its resource' => [[ProbeTypedPropertyResource::class], ['ProbeTypedPropertyResource.php', 'ProbeAuthor.php']],
+    'two models' => [[ProbePost::class, ProbeAuthor::class], ['ProbePost.php', 'ProbeAuthor.php']],
+    'the framework\'s own' => [[JsonResource::class], []],
+    'a class there is none of' => [['App\\Nowhere'], []],
+    'no class' => [[], []],
 ]);

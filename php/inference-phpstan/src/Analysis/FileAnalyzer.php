@@ -29,6 +29,7 @@ use Throwable;
  * assignments. Memoised per file so descent reuses one rich parse; the adapter's priming is what keeps the
  * bodies from being stripped.
  *
+ * @phpstan-type MemberRead Node\Expr\PropertyFetch|Node\Expr\NullsafePropertyFetch|Node\Expr\MethodCall|Node\Expr\NullsafeMethodCall|Node\Expr\StaticCall|Node\Expr\StaticPropertyFetch
  * @phpstan-type FileHarvest array{
  *     methods: array<string, MethodReturnStatementsNode>,
  *     functions: array<string, FunctionReturnStatementsNode>,
@@ -43,6 +44,7 @@ use Throwable;
  *     members: array<int, true>,
  *     written: array<int, true>,
  *     handed: array<int, array{Node\Expr\CallLike, ?Node\Arg, Scope}>,
+ *     read: list<array{Node\Expr|Node\Name, MemberRead, Scope}>,
  * }
  *
  * @internal
@@ -51,6 +53,9 @@ final class FileAnalyzer
 {
     /** @var array<string, FileHarvest> */
     private array $cache = [];
+
+    /** @var array<string, array<string, array<string, true>>> by normalised file, {@see classesRead()} */
+    private array $classesRead = [];
 
     /** @var array<string, array<int, list<int>>> by normalised file, {@see closureLines()} */
     private array $declared = [];
@@ -113,6 +118,43 @@ final class FileAnalyzer
         return $callee->class === null
             ? $this->harvest($callee->file)['functions'][strtolower($callee->method)] ?? null
             : $this->method($callee->file, $callee->class, $callee->method);
+    }
+
+    /**
+     * The classes the file's bodies read a member of or call, with what a generic one is of (a collection's
+     * models), each with those members: `name`, or `name()` for a call. What a member gives is left to its
+     * declaration, since typing every read costs far more than typing what it is read off. Empty for a file no
+     * body has been read from, which is not walked only for this.
+     *
+     * @return array<string, array<string, true>>
+     */
+    public function classesRead(string $file): array
+    {
+        $normalised = $this->adapter->normalize($file);
+        if (isset($this->classesRead[$normalised]) || ! isset($this->cache[$normalised])) {
+            return $this->classesRead[$normalised] ?? [];
+        }
+
+        $classes = [];
+        foreach ($this->cache[$normalised]['read'] as [$on, $read, $scope]) {
+            try {
+                $named = match (true) {
+                    $on instanceof Node\Name => [$scope->resolveName($on)],
+                    $on instanceof Node\Expr\Variable && $on->name === 'this' => [],
+                    default => $scope->getType($on)->getReferencedClasses(),
+                };
+            } catch (Throwable) {
+                continue; // a type nothing could be read off either
+            }
+            $member = $read->name instanceof Node\Identifier ? [$read->name.($read instanceof Node\Expr\CallLike ? '()' : '') => true] : [];
+            // `$this` is of the class it is written in, and `parent::toArray()` runs on it.
+            foreach ([...$named, (string) $scope->getClassReflection()?->getName()] as $class) {
+                $classes[$class] = ($classes[$class] ?? []) + $member;
+            }
+        }
+        $this->cache[$normalised]['read'] = [];
+
+        return $this->classesRead[$normalised] = $classes;
     }
 
     /**
@@ -452,8 +494,10 @@ final class FileAnalyzer
         $written = [];
         /** @var array<int, array{Node\Expr\CallLike, ?Node\Arg, Scope}> $handed offsets of a variable a call is made on with arguments, or handed to */
         $handed = [];
+        /** @var list<array{Node\Expr|Node\Name, MemberRead, Scope}> $read what a member is read off or called on, and the read */
+        $read = [];
 
-        $this->walks->walk($file, function (Node $node, Scope $scope) use (&$methods, &$functions, &$closures, &$arrows, &$arrays, &$locals, &$calls, &$assigned, &$opaque, &$evaluated, &$ternaries, &$mentions, &$members, &$written, &$handed): void {
+        $this->walks->walk($file, function (Node $node, Scope $scope) use (&$methods, &$functions, &$closures, &$arrows, &$arrays, &$locals, &$calls, &$assigned, &$opaque, &$evaluated, &$ternaries, &$mentions, &$members, &$written, &$handed, &$read): void {
             // Watching for these virtual nodes is the sanctioned way to pair returns with refined scope.
             // Collected first and outside the guard below, so that a reader wanting only a method body — the
             // throw analyzer, the tracer descending into a callee — never pays for the write half's failures.
@@ -502,6 +546,12 @@ final class FileAnalyzer
                 if ($node instanceof Node\Expr\Ternary && $node->if !== null) {
                     $ternaries[] = $node;
                 }
+            }
+
+            if ($node instanceof Node\Expr\PropertyFetch || $node instanceof Node\Expr\NullsafePropertyFetch || $node instanceof Node\Expr\MethodCall || $node instanceof Node\Expr\NullsafeMethodCall) {
+                $read[] = [$node->var, $node, $scope];
+            } elseif ($node instanceof Node\Expr\StaticCall || $node instanceof Node\Expr\StaticPropertyFetch) {
+                $read[] = [$node->class, $node, $scope];
             }
 
             $key = null;
@@ -590,6 +640,7 @@ final class FileAnalyzer
             'members' => $members,
             'written' => $written,
             'handed' => $handed,
+            'read' => $read,
         ];
     }
 
