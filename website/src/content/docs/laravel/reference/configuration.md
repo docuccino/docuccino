@@ -721,7 +721,8 @@ The data-leakage pass checks three things.
 
 **Property names.** A name that looks sensitive (`password`, `token`, `secret`, `api_key`, …) warns with
 its JSON pointer. Names normalize to lowercase alphanumerics, so `api_key`, `apiKey` and `API-KEY` are
-one token.
+one token. An input of a workflow warns only when it comes with a value of its own, such as a
+`default`: a client sends the others, and nothing answers with them.
 
 **Parameter names.** The same heuristics read the name of every parameter your document publishes — an
 operation's own, a path item's shared ones, and `components.parameters`. Only `query` and `path`
@@ -730,9 +731,10 @@ parameters are read: a URL is recorded in access logs, proxy logs, browser histo
 A `header` or `cookie` parameter is where a credential is *supposed* to travel, so neither warns. A
 parameter written as a `$ref` is reported once, at the component it points at.
 
-**Published values.** Every leaf under `example`, `examples`, `const`, `enum` and `default` is matched
-against known credential shapes — the check that catches a real secret folded out of a class constant
-under an innocent member name:
+**Published values.** Every leaf under `example`, `examples`, `const`, `enum` and `default`, and
+everything the steps and outputs of a workflow write down, is matched against known credential
+shapes — the check that catches a real secret folded out of a class constant under an innocent member
+name:
 
 | Recognized shape | Matches |
 | --- | --- |
