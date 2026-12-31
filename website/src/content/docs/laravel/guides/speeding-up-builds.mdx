@@ -27,7 +27,8 @@ bytes as a cold one, which is what makes the cache safe to leave on.
 
 Set `DOCUCCINO_FRAGMENT_CACHE=true` to turn it on for one run without editing the file — the only
 other way in, and how [`docuccino:watch`](/laravel/reference/commands/#docuccinowatch) turns it on for
-the builds it drives.
+the builds it drives. An environment variable may also spell a switch `1`, `on` or `yes`, and `0`, `off`
+or `no`; `docuccino.yaml` takes `true` and `false` only.
 
 <Aside type="note" title="Two different caches">
 `cache.enabled` is the build-time **fragment** cache described here, and it lives in `docuccino.yaml`
