@@ -17,7 +17,6 @@ use Docuccino\Laravel\Tests\Support\BundledHeadersExtension;
 use Docuccino\Laravel\Tests\Support\BundledRequestExtension;
 use Docuccino\Laravel\Tests\Support\BundledSecurityExtension;
 use Docuccino\Laravel\Tests\Support\FactsCollector;
-use Docuccino\Laravel\Tests\Support\FactsCollectorEnd;
 use Docuccino\Laravel\Tests\Support\WorkbenchEngine;
 use Illuminate\Routing\Router;
 use Laravel\Passport\Passport;
@@ -277,7 +276,6 @@ it('never publishes an operation differently because a fact is gone', function (
 it('writes a bundle of one document', function (): void {
     $collector = new FactsCollector;
     Docuccino::extend($collector);
-    Docuccino::extend(new FactsCollectorEnd($collector));
     BundledBuild::types(static fn (): GenerationResult => generateDocument(key: 'found'));
     $one = $collector->bundle();
     BundledBuild::types(static fn (): GenerationResult => generateDocument(key: 'configured'));

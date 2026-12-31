@@ -11,9 +11,9 @@ use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 
 /*
- * An operation is to be built from facts alone (docs/design/multi-language.md §4), and most built-in
- * extensions still write to the draft themselves. These are the ones that do, exactly: a new extension
- * states facts, and one that comes to state all it knows leaves the list.
+ * What an extension writes to the draft reaches a facts bundle as a literal piece of OpenAPI, which tells the core
+ * less than a fact with a meaning does (docs/design/multi-language.md §4). These are the built-in ones that do write,
+ * exactly: a new extension states facts, and one that comes to state all it knows leaves the list.
  */
 
 /** @return list<string> */

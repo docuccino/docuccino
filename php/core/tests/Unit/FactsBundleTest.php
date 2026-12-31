@@ -268,9 +268,11 @@ it('leaves out a fact it cannot trust, and says which', function (array $members
 
 /** An author's word is published whatever it is, but a `parameter` of that name is one no reader accepts. */
 it('sends a parameter no request can carry as what it publishes', function (ParameterFact $fact, string $name) use ($bundle): void {
-    $sent = $fact->toArray();
+    $stated = OperationDraft::keepingFacts();
+    $stated->state($fact);
+    $sent = $stated->factData();
     $read = FactsBundle::read($bundle(static function (array &$bundle) use ($sent): void {
-        $bundle['operations'][0]['facts'] = [$sent];
+        $bundle['operations'][0]['facts'] = $sent;
     }));
     $operation = new OperationDraft;
     foreach ($read->facts('GET', '/links/{link}') ?? [] as $fragment) {
@@ -279,7 +281,7 @@ it('sends a parameter no request can carry as what it publishes', function (Para
 
     expect($read->problems())->toBe([])
         ->and($operation->parameterKeys())->toBe([$fact->in.':'.$name])
-        ->and($operation->parameter($fact->in, $name)->schema()->resolvedField('type'))->toBe('string');
+        ->and($operation->freeze()->toArray())->toBe($stated->freeze()->toArray());
 })->with([
     'a header of two words' => [new ParameterFact('header', 'Bad Name', ['type' => 'string'], false, Contribution::attribute()), 'Bad Name'],
     'a query parameter with no name' => [new ParameterFact('query', '', ['type' => 'string'], false, Contribution::attribute()), ''],

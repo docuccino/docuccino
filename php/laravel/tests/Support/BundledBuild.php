@@ -60,7 +60,6 @@ final class BundledBuild
     {
         $collector = new FactsCollector;
         Docuccino::extend($collector);
-        Docuccino::extend(new FactsCollectorEnd($collector));
         [, $result, $kept] = self::types($build ?? static fn (): GenerationResult => generateDocument(key: $key), $key);
 
         return [$collector->bundle($kept), self::outcome($result)];

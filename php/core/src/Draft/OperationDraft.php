@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace Docuccino\Core\Draft;
 
 use Closure;
+use Docuccino\Core\Contract\Pointer;
 use Docuccino\Core\Document\NodeExtension;
 use Docuccino\Core\Document\Operation;
 use Docuccino\Core\Extensions\Context\RepresentationPolicy;
 use Docuccino\Core\Extensions\Validation\DeepObjectMembers;
 use Docuccino\Core\Extensions\Validation\FieldPath;
 use Docuccino\Core\Facts\Fact;
+use Docuccino\Core\Facts\FactLog;
+use Docuccino\Core\Facts\OpenApiFact;
+use Docuccino\Core\Facts\OperationFact;
 use Docuccino\Core\Facts\ParameterFact;
 use Docuccino\Core\Facts\ResponseExamplesFact;
 use Docuccino\Core\Facts\ResponseFact;
@@ -86,8 +90,8 @@ final class OperationDraft
 
     private readonly DescriptionNotes $descriptionNotes;
 
-    /** @var list<Fact>|null null where nobody asked for them, as in every build that writes no bundle */
-    private ?array $facts = null;
+    /** Null where nobody asked for them, as in every build that writes no bundle. */
+    private readonly ?FactLog $facts;
 
     private ?string $id = null;
 
@@ -96,8 +100,10 @@ final class OperationDraft
     /** @param  RepresentationPolicy  $representation  how the document publishes what is stated here */
     public function __construct(
         private readonly RepresentationPolicy $representation = new RepresentationPolicy,
+        bool $keepsFacts = false,
     ) {
-        $this->guard = new PatchGuard;
+        $this->facts = $keepsFacts ? new FactLog : null;
+        $this->guard = new PatchGuard($this->facts);
         $this->descriptionNotes = new DescriptionNotes;
     }
 
@@ -108,10 +114,7 @@ final class OperationDraft
      */
     public static function keepingFacts(RepresentationPolicy $representation = new RepresentationPolicy): self
     {
-        $operation = new self($representation);
-        $operation->facts = [];
-
-        return $operation;
+        return new self($representation, keepsFacts: true);
     }
 
     public function setOperationId(?string $value, Contribution $by): PatchResult
@@ -159,7 +162,13 @@ final class OperationDraft
     {
         $key = ParameterDraft::keyFor($in, $name);
 
-        return $this->parameters[$key] ??= new ParameterDraft($in, $name);
+        if (! isset($this->parameters[$key])) {
+            $log = $this->facts?->part('parameters', $key);
+            $this->parameters[$key] = $made = new ParameterDraft($in, $name, $log);
+            $log?->while(fn (): bool => in_array($made, $this->parameters, true));
+        }
+
+        return $this->parameters[$key];
     }
 
     public function hasParameter(string $in, string $name): bool
@@ -174,7 +183,14 @@ final class OperationDraft
 
         // What was stated about it goes too, or a replay of the facts would bring it back. So does what was stated
         // about its members, which had no parameter of their own and would now be given one.
-        $this->facts = $this->facts === null ? null : array_values(array_filter($this->facts, function (Fact $fact) use ($in, $name, $key): bool {
+        if ($this->facts === null) {
+            return;
+        }
+        $place = Pointer::of(['parameters', $key]);
+        $this->facts->facts = array_values(array_filter($this->facts->facts, function (Fact $fact) use ($in, $name, $key, $place): bool {
+            if ($fact instanceof OpenApiFact) {
+                return ! $fact->isIn($place);
+            }
             if (! $fact instanceof ParameterFact || $fact->in !== $in) {
                 return true;
             }
@@ -263,7 +279,13 @@ final class OperationDraft
      */
     public function response(string $status): ResponseDraft
     {
-        return $this->responses[$status] ??= new ResponseDraft($status);
+        if (! isset($this->responses[$status])) {
+            $log = $this->facts?->part('responses', $status);
+            $this->responses[$status] = $made = ResponseDraft::loggedAt($status, $log);
+            $log?->while(fn (): bool => in_array($made, $this->responses, true));
+        }
+
+        return $this->responses[$status];
     }
 
     public function hasResponse(string $status): bool
@@ -308,6 +330,21 @@ final class OperationDraft
         }
     }
 
+    /**
+     * Describe each response that nobody described, since OpenAPI requires a description. One whose description was
+     * taken away stays without.
+     *
+     * @internal
+     */
+    public function describeResponses(): void
+    {
+        foreach ($this->responses as $status => $response) {
+            if (! $response->guard()->has('description') && $response->resolvedField('$ref') === null) {
+                $this->state(new ResponseFact((string) $status, Contribution::fallback(), description: ReasonPhrase::of((string) $status)));
+            }
+        }
+    }
+
     public function removeResponse(string $status): void
     {
         if (! isset($this->responses[$status])) {
@@ -317,15 +354,22 @@ final class OperationDraft
 
         // What was stated about it goes too, or a replay of the facts would bring it back. That a stand-in for it
         // is settled holds whether or not it is still there.
+        if ($this->facts === null) {
+            return;
+        }
         $facts = [];
-        foreach ($this->facts ?? [] as $fact) {
+        foreach ($this->facts->facts as $fact) {
             if ($fact instanceof SettledStatusFact && $fact->status === $status) {
                 $facts[] = new SettledStatusFact($fact->standIn, null, $fact->by);
-            } elseif (! ($fact instanceof ResponseFact || $fact instanceof ResponseExamplesFact) || $fact->status !== $status) {
+            } elseif (match (true) {
+                $fact instanceof ResponseFact, $fact instanceof ResponseExamplesFact => $fact->status !== $status,
+                $fact instanceof OpenApiFact => $fact->status() !== $status,
+                default => true,
+            }) {
                 $facts[] = $fact;
             }
         }
-        $this->facts = $this->facts === null ? null : $facts;
+        $this->facts->facts = $facts;
     }
 
     /**
@@ -359,10 +403,13 @@ final class OperationDraft
             $found = null;
         }
 
-        // A range stood for one status, and an unread one for as many as are declared.
-        if ($isUnread) {
-            $found = $this->retiredUnread = $found ?? $this->retiredUnread;
+        // A range stood for one status, and an unread one for as many as are declared. What it found is copied, as
+        // whoever still holds it writes to nothing.
+        if ($isUnread && $found !== null) {
+            $this->retiredUnread = new ResponseDraft($standIn);
+            $this->retiredUnread->absorb($found);
         }
+        $found = $isUnread ? $this->retiredUnread : $found;
 
         if ($found !== null && $status !== null) {
             $declared = $this->response($status);
@@ -468,6 +515,14 @@ final class OperationDraft
      */
     public function declareRequestBodyExamples(string $mediaType, array $named, mixed $singular = null): void
     {
+        $log = $this->facts?->at('requestBody', 'content', $mediaType);
+        foreach ($log === null ? [] : $named as $name => $example) {
+            $log?->at('examples', (string) $name)->wrote($example);
+        }
+        if ($singular !== null) {
+            $log?->at('example')->wrote($singular);
+        }
+
         if ($named !== []) {
             $merged = ($this->requestExamples[$mediaType] ?? []) + $named;
             ksort($merged);
@@ -485,6 +540,7 @@ final class OperationDraft
      */
     public function declareRequestBodyDescription(string $description): void
     {
+        $this->facts?->keep(new OperationFact(Contribution::attribute(), requestDescription: $description));
         $this->requestDescription ??= $description;
     }
 
@@ -494,6 +550,7 @@ final class OperationDraft
      */
     public function declareDescriptionNote(string $note, Contribution $by): void
     {
+        $this->facts?->at('description')->wrote($note, $by, isNote: true);
         $this->descriptionNotes->declare($note, $by);
     }
 
@@ -639,10 +696,14 @@ final class OperationDraft
      */
     public function state(Fact $fact): void
     {
-        if ($this->facts !== null) {
-            $this->facts[] = $fact;
+        // A name no request can carry is in no `parameter` a bundle may have, so what it writes is kept instead.
+        if ($this->facts === null || ($fact instanceof ParameterFact && ! $fact->canBeSent())) {
+            $fact->applyTo($this);
+
+            return;
         }
-        $fact->applyTo($this);
+
+        $this->facts->keep($fact, fn () => $fact->applyTo($this));
     }
 
     /**
@@ -655,7 +716,7 @@ final class OperationDraft
      */
     public function facts(): ?array
     {
-        return $this->facts;
+        return $this->facts?->facts;
     }
 
     /**
@@ -667,7 +728,7 @@ final class OperationDraft
      */
     public function factData(): ?array
     {
-        return $this->facts === null ? null : array_map(static fn (Fact $fact): array => $fact->toArray(), $this->facts);
+        return $this->facts === null ? null : array_map(static fn (Fact $fact): array => $fact->toArray(), $this->facts->facts);
     }
 
     /**
