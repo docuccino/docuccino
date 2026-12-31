@@ -1025,7 +1025,7 @@ cache:
 
 | Key | Effect |
 | --- | --- |
-| `enabled` | Turns on the fragment cache for incremental builds. `DOCUCCINO_FRAGMENT_CACHE` overrides it, which is how [`docuccino:watch`](/laravel/reference/commands/#docuccinowatch) turns it on for the builds it drives without changing your config. The key hashes the tool/spec/identity-algo versions, the document it is being built for, doc config, the resolved extension list — each extension paired with its package version and a digest of the files it, its parents and its traits are written in, so editing your own extension rebuilds — route signature, the build environment, and every dependency file the engine reported — so invalidation is sound even for a Query class three calls deep. Assembly/canonicalize/validate always run fresh. A build whose routes are all warm never boots the analyzer at all; [Speeding up builds](/laravel/guides/speeding-up-builds/) covers when to turn this on. |
+| `enabled` | Turns on the fragment cache for incremental builds. `DOCUCCINO_FRAGMENT_CACHE` overrides it (`true`, `1`, `on` or `yes`, and their opposites), which is how [`docuccino:watch`](/laravel/reference/commands/#docuccinowatch) turns it on for the builds it drives without changing your config. The key hashes the tool/spec/identity-algo versions, the document it is being built for, doc config, the resolved extension list — each extension paired with its package version and a digest of the files it, its parents and its traits are written in, so editing your own extension rebuilds — route signature, the build environment, and every dependency file the engine reported — so invalidation is sound even for a Query class three calls deep. Assembly/canonicalize/validate always run fresh. A build whose routes are all warm never boots the analyzer at all; [Speeding up builds](/laravel/guides/speeding-up-builds/) covers when to turn this on. |
 | `path` | Fragment cache directory (defaults to `storage_path('docuccino/fragments')`). Docuccino drops a `.gitignore` into the directory it creates — the same `*` / `!.gitignore` pair Laravel ships inside `storage/` — so cached fragments stay out of your repository. An existing `.gitignore` is never overwritten. |
 
 The third member of the `cache` family, [`cache.store`](#boot-configuration), is not here: it names a
@@ -1099,7 +1099,7 @@ return [
 
 | Key | Default | Effect |
 | --- | --- | --- |
-| `enabled` | `env('DOCUCCINO_ENABLED', true)` | Master switch. When `false`, every command except `docuccino:clear` aborts with a notice and exits non-zero, **and** the runtime viewer endpoints (`/docs/*`) are not registered at all. Lets you disable generation and serving in an environment without removing config. |
+| `enabled` | `env('DOCUCCINO_ENABLED', true)` | Master switch. When `false`, every command except `docuccino:clear` aborts with a notice and exits non-zero, **and** the runtime viewer endpoints (`/docs/*`) are not registered at all. The variable may also be `1`/`0`, `on`/`off` or `yes`/`no`. Lets you disable generation and serving in an environment without removing config. |
 | `cache.store` | `null` | Laravel cache store name for the runtime document cache warmed by `docuccino:cache` and served to a viewer whose `source` is `cache`. `null` uses the application's default store. |
 
 The `documents` map here is keyed the way `docuccino.yaml` keys it, and holds nothing but each
