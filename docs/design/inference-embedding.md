@@ -63,7 +63,9 @@ an analysis, and several consumers want the SAME walk of it: the method/closure/
 the file holds. `FileWalks` runs `processFile` once per file, records the `(node, scope)` sequence in
 `NodeScopeResolver`'s own callback order, and replays it verbatim to every later ask. Measured on the fixture
 app: 313 passes over 30 files → 30, and ~28% off the analysis wall (pass count falls further than time
-because PHPStan's parser/reflection caches already made a repeat pass cheaper than a cold one).
+because PHPStan's parser/reflection caches already made a repeat pass cheaper than a cold one). A trace asks
+about one method, so `walkMethod()` groups a recording by method at the first such ask and replays that method's
+nodes alone, in the walk's order.
 
 The invariant it rests on: **a replay and the walk that recorded it are indistinguishable.** Every consumer,
 the recording one included, is handed the STABILISED scope (`stableScope()` → `toMutatingScope()`), deduped by
