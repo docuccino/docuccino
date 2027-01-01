@@ -63,6 +63,9 @@ php/attributes/         docuccino/attributes  — dep-free PHP attributes only. 
                                                      attributes/catalogue.yaml by
                                                      `composer sync-attributes`; never edit src/.
 go/docs/                the same attributes for Go, unpublished; attributes.go is generated too.
+rust/core/              the canonical form and every output format in Rust, not called yet. It writes
+                                                     what php/core writes, byte for byte
+                                                     (`composer compare:rust`, rust/README.md).
 php/inference-phpstan/  docuccino/inference-phpstan — PHPStan+Larastan engine behind
                                                      core's TypeEngine/TypeEngineBuilder contracts.
                                                      In-process, one container per build.
