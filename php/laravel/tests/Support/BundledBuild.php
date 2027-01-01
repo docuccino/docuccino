@@ -58,15 +58,13 @@ final class BundledBuild
      */
     public static function collect(string $key = 'default', ?Closure $build = null): array
     {
-        $collector = new FactsCollector;
-        Docuccino::extend($collector);
         [, $result, $kept] = self::types($build ?? static fn (): GenerationResult => generateDocument(key: $key), $key);
 
-        return [$collector->bundle($kept), self::outcome($result)];
+        return [$kept->bundle(), self::outcome($result)];
     }
 
     /**
-     * The types of one build, which are the same out of the cache or a worker, where {@see FactsCollector} sees nothing.
+     * The types of one build, and what it kept.
      *
      * @param  Closure(): GenerationResult  $build
      * @return array{array<string, array<string, mixed>>, GenerationResult, BundledTypes}
@@ -103,9 +101,7 @@ final class BundledBuild
             ->and(self::from($json, build: $build))->toBe($direct)
             ->and(self::from(self::withoutAnswers($json), build: $build)[0])->not->toBe($direct[0]);
 
-        // A bundle does not have what the adapter only reports once the document is assembled.
-        $reported = array_filter($direct[1], static fn (array $diagnostic): bool => $diagnostic['code'] !== 'inferred-handler.too-dynamic');
-        expect(self::compiled($json))->toBe([$direct[0], array_values($reported)]);
+        expect(self::compiled($json))->toBe($direct);
 
         if ($hasTypes) {
             $emptied->types = new stdClass;
@@ -163,7 +159,7 @@ final class BundledBuild
         return FactsBundle::read($json, $config->documentSecurity(), RepresentationPolicy::fromConfig($config->representation)->enumNaming);
     }
 
-    private static function config(string $key): DocumentConfig
+    public static function config(string $key): DocumentConfig
     {
         return app(DocumentConfigFactory::class)->make($key, documentSettings($key));
     }

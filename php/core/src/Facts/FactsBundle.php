@@ -568,8 +568,8 @@ final class FactsBundle
 
         // Both go through a draft, so what counts as the same is what publishes the same.
         $by = Contribution::integration('bundle');
-        $said = Access::of(self::draft([new SecurityFact($security, $by), new AuthorizationFact($requires, $by)]), null);
-        foreach (Access::of(self::draft($facts), $this->documentSecurity) as $member => $found) {
+        $said = Access::of(self::draft([new SecurityFact($security, $by), new AuthorizationFact($requires, $by)])->guard()->resolved(), null);
+        foreach (Access::of(self::draft($facts)->guard()->resolved(), $this->documentSecurity) as $member => $found) {
             if ($said[$member] !== $found) {
                 $this->reader->report("{$at}.{$member}", 'is not what the facts and the document\'s own security add up to, so the operation is left out');
 

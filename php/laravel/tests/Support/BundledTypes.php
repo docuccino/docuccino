@@ -83,10 +83,14 @@ final class BundledTypes
         return $types;
     }
 
-    /** @return list<array<string, mixed>> */
-    public function webhooks(): array
+    /** What the build found, as a bundle. */
+    public function bundle(): string
     {
-        return FactsWriter::webhooks($this->fragments, $this->components ?? new ComponentRegistry);
+        $problems = new ValueReader;
+        $json = FactsWriter::write($this->fragments, $this->components ?? new ComponentRegistry, BundledBuild::config($this->key), app(MessagePaths::class), $this->reported, $problems);
+        expect($problems->problems())->toBe([]);
+
+        return WrittenBundle::checked($json);
     }
 
     /**
@@ -108,20 +112,6 @@ final class BundledTypes
 
             return new OperationFragment($name, strtolower($method), (new OperationIdentities)->stamp($draft->freeze(), $id), "{$method} webhooks.{$name}", webhook: true);
         }, $bundle->webhooks());
-    }
-
-    /**
-     * What the build reported of the application, before anything was assembled.
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function diagnostics(): array
-    {
-        $problems = new ValueReader;
-        $diagnostics = FactsWriter::diagnostics($this->reported, app(MessagePaths::class), $problems);
-        expect($problems->problems())->toBe([]);
-
-        return $diagnostics;
     }
 
     /**

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Diagnostics\Severity;
+use Docuccino\Core\Extensions\Validation\UnreadRuleNotices;
 use Docuccino\Core\Provenance\Source;
 use Docuccino\Laravel\Integrations\Validation\UnreadRule;
-use Docuccino\Laravel\Integrations\Validation\UnreadRuleNotices;
 
 /**
  * Annotating a rule class with `#[RuleSchema]` answers every field it is on, so the notices one class raises

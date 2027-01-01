@@ -19,6 +19,7 @@ use Docuccino\Core\Extensions\Contracts\DocumentTransformer;
 use Docuccino\Core\Extensions\Contracts\RouteNoteCollector;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Extensions\Schema\ComponentRegistry;
+use Docuccino\Core\Extensions\Validation\UnreadRuleNotices;
 use Docuccino\Core\Facts\Fact;
 use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Core\Facts\OpenApiFact;
@@ -102,7 +103,8 @@ final readonly class DocumentCompiler
         // Last, since it waits for the lints running beside everything above; the bag sorts what it holds.
         $bag->addAll($assembly->diagnostics());
 
-        return new GenerationResult($published, $bag->sorted(), $assembly->schemaSources);
+        // A rule class on many fields is one remedy, read across every route's notices once all are in.
+        return new GenerationResult($published, UnreadRuleNotices::grouped($bag->sorted()), $assembly->schemaSources);
     }
 
     /**
