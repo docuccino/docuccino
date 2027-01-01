@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Draft\ParameterDraft;
 use Docuccino\Core\Draft\ResponseDraft;
@@ -13,6 +14,7 @@ use Docuccino\Core\Facts\ValueReader;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Patch\Layer;
 use Docuccino\Core\Patch\Remove;
+use Docuccino\Core\Provenance\Source;
 use Docuccino\Core\Support\JsonValue;
 
 /*
@@ -200,4 +202,34 @@ it('describes a response that nobody did, once', function (): void {
     expect(array_map(static fn (array $response): ?string => $response['description'] ?? null, $responses))
         ->toBe(['404' => 'Not Found', '409' => 'Taken.', '410' => null, '424' => null])
         ->and($operation->factData())->toEqual($kept);
+});
+
+it('has no answer at a key that is no status, and says once who gave it', function () use ($acme): void {
+    $operation = OperationDraft::keepingFacts();
+    $operation->response('200')->setDescription('Fine.', $acme());
+    $operation->response('4xx')->content('application/json')->property('a')->set('type', 'string', $acme());
+    $operation->response('4xx')->setDescription('Odd.', Contribution::inference());
+    $operation->state(new ResponseFact('999', Contribution::attribute(new Source('app/A.php', 3)), description: 'Odd.'));
+    $operation->response('abc');
+    $operation->response('600');
+    $operation->removeResponse('600');
+
+    expect($operation->responseStatuses())->toBe(['200'])
+        ->and($operation->hasResponse('4xx'))->toBeFalse()
+        ->and(array_keys($operation->freeze()->responses))->toBe([200])
+        ->and(json_encode($operation->factData()))->not->toContain('Odd', '4xx', '999', 'abc')
+        ->and(array_map(static fn (Diagnostic $report): array => [$report->message, $report->source?->file], $operation->refusedStatuses('GET /a')))->toBe([
+            ['`Acme Docs` gives an answer at `4xx`, which is no status, so it is left out.', null],
+            ['`attribute` gives an answer at `999`, which is no status, so it is left out.', 'app/A.php'],
+            ['Something that did not say what it is gives an answer at `abc`, which is no status, so it is left out.', null],
+        ]);
+});
+
+it('knows every key an answer can have', function (): void {
+    foreach (['100', '204', '599', '1XX', '5XX', 'default'] as $key) {
+        expect(OperationDraft::isStatus($key))->toBeTrue($key);
+    }
+    foreach (['099', '600', '4xx', '4Xx', '6XX', '0XX', "200\n", ' 200', '2000', '', 'Default'] as $key) {
+        expect(OperationDraft::isStatus($key))->toBeFalse($key);
+    }
 });

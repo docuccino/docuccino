@@ -346,7 +346,7 @@ final class ValueReader
     /** Text short enough to become part of an id or a name. */
     public function spelling(mixed $value, string $at): ?string
     {
-        if (is_string($value) && $this->isSpelling($value)) {
+        if (is_string($value) && self::isSpelling($value)) {
             return $value;
         }
 
@@ -355,7 +355,7 @@ final class ValueReader
         return null;
     }
 
-    public function isSpelling(string $value): bool
+    public static function isSpelling(string $value): bool
     {
         // Bytes first, as no character takes more than four, so a huge one is refused without being read.
         return strlen($value) <= self::MAX_SPELLING * 4

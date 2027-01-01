@@ -404,7 +404,7 @@ own their own guarded writes:
 | `setDeprecated(?bool, $by)` / `setOperationId(?string, $by)` | Deprecation flag, `operationId`. |
 | `set(string $field, mixed $value, $by)` | Any other top-level operation field. |
 | `parameter(string $in, string $name): ParameterDraft` | Get (or create) a parameter draft, keyed by `(in, name)`. |
-| `response(string $status): ResponseDraft` | Get (or create) a response draft, keyed by status. |
+| `response(string $status): ResponseDraft` | Get (or create) a response draft, keyed by status: `'404'`, a class such as `'4XX'`, or `'default'`. What you write at any other key is left out and reported. |
 | `hasParameter` / `removeParameter`, `hasResponse` / `removeResponse` | Test or drop a child draft. |
 | `resolvedField(string $field): mixed` | Read the field's current winning value — how you branch on what inference already set. |
 | `producerFor(string $field): ?string` | Which producer currently owns that field (`inference`, `attribute`, `integration:sanctum`…). |

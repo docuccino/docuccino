@@ -4,6 +4,20 @@ One section per release that asks something of you, newest first. A release not 
 nothing but the version bump — the [changelog](https://docs.docuccino.app/changelog/) carries the
 full record either way.
 
+## v0.26.0
+
+### An answer at a key that is no status
+
+Only if an extension of your own, or a `#[Response]`, gives an answer at something else than a status.
+
+- **It is no longer published.** A key is a status from `100` to `599`, a whole class from `1XX` to `5XX` in
+  capitals, or `default`. Anything else, such as `4xx` in lower case, `600` or `teapot`, is no response any client
+  can match, and it used to go into the document without a word. It is now left out and reported as
+  [`response.status-invalid`](https://docs.docuccino.app/laravel/reference/diagnostics/), a warning, so a build
+  that fails on warnings fails until you correct it.
+- **Write the range in capitals.** `$operation->response('4xx')` becomes `$operation->response('4XX')`. Nothing
+  reads the one as the other for you, and `hasResponse('4xx')` is always false.
+
 ## v0.25.0
 
 One change, for anyone whose document publishes a `500`, and a last part on what a diff across the
