@@ -18,6 +18,22 @@ Only if an extension of your own, or a `#[Response]`, gives an answer at somethi
 - **Write the range in capitals.** `$operation->response('4xx')` becomes `$operation->response('4XX')`. Nothing
   reads the one as the other for you, and `hasResponse('4xx')` is always false.
 
+### The `operationId` of a `PATCH` beside a `PUT`
+
+Only if one route answers several methods, as the update route of every `Route::apiResource()` does.
+
+- **Each method now has an id of its own.** `PUT` keeps the id, such as `posts.update`, and `PATCH` becomes
+  `posts.update.patch`. Both used to publish `posts.update`, which OpenAPI forbids, and a generated client lost one
+  of them. On any other route of several methods, the first of `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and
+  `OPTIONS` it is registered with keeps the id.
+- **A generated client gets a second method.** Where your generator had kept the `PATCH` one under the shared
+  name, that name now sends a `PUT`, so look at the calls to it when you regenerate.
+- **The diff reports it** as `operation.operationId-changed` on each `PATCH`. Anything that names such an operation by
+  its id, an Arazzo workflow, an overlay, a `lint` allow list or an `::operation` directive, now means the `PUT`. An
+  `#[AppliesTo('posts.update')]` still means both.
+- **New links appear.** A response is now linked to the update operations it has the key for. A link names its target by
+  id, so these were left out while two operations had one.
+
 ## v0.25.0
 
 One change, for anyone whose document publishes a `500`, and a last part on what a diff across the

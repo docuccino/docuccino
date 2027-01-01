@@ -712,7 +712,9 @@ configurable strategy — and where the strategy has nothing to read (an unnamed
 it is minted from the operation's own method and path (`RouteOperationId`). The mint spells both out
 rather than reducing them — `.` between the parts, `@` in front of a parameter, `_` in front of an
 escape — so the path can be read back off the name, which is what makes one name mean one operation
-and leaves no contest between routes to settle. Identical tuples (two routes claiming `GET /x`) = error diagnostic.
+and leaves no contest between routes to settle. A name or an attribute is shared by every method of its
+route, so the first of them in a fixed order keeps it and the others are named after it
+(`posts.update.patch`). Identical tuples (two routes claiming `GET /x`) = error diagnostic.
 
 **An id travels in two forms, and every reader owes both.** UIR carries it nested, under the
 `x-docuccino` object that also carries provenance. An OpenAPI export has nowhere to put that object,
@@ -1445,6 +1447,11 @@ name the schema does not publish is dropped (`attribute.mock-unknown-property`).
 the `faker` half onto `export.mock_faker_key` (conventionally `x-faker`) or drop it; that key lives under
 `export` so it stays out of `configHash`.
 All other `x-*` members pass through untouched.
+
+A route's shared id: `x-docuccino.facts.routeOperationId` = the `operationId` another method of the same
+route keeps, on an operation named after it (`posts.update` on the one named `posts.update.patch`). The
+build records it because the ids cannot say it: two routes may be named exactly so. An API version's
+`#[AppliesTo]` reads it, so the id of a route reaches all its methods.
 
 Blank readings: `x-docuccino.facts.blankAsNull` = a pattern, on a request field's schema (a body member
 or a query parameter's `schema`), where the server reads a blank string there as the null the field
@@ -2637,7 +2644,8 @@ push.
 
 The route cache-signature (`RouteDescriptor::cacheSignature()`) is method + URI + NAME + resolved
 action + normalised middleware + any scalar `cacheInputs` a resolver folds in — the name is in
-because it is the default `operationId` and a rename touches no file the fragment depends on. The
+because it is the default `operationId` and a rename touches no file the fragment depends on — and,
+for a route of several, every method it was registered with, which decides the ids they have. The
 build fingerprint (`Laravel\Pipeline\BuildFingerprint`) is the environment the engine runs in:
 which engine resolved, whether the engine package is installed, the output-shaping half of
 the `engine` config (everything but `memory_limit`, a process ceiling that reaches no emitted byte),
