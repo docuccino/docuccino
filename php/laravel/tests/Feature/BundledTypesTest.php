@@ -71,7 +71,7 @@ it('leaves out a type named after a file of this machine, and says so', function
     $components->registerSchema('Order', ['properties' => ['value' => ['$ref' => '#/components/schemas/Value']]], 'App\Order');
     $problems = new ValueReader;
 
-    $json = FactsWriter::write([], $components, new DocumentConfig('default', []), app(MessagePaths::class), problems: $problems);
+    $json = FactsWriter::write([], $components, $components, new DocumentConfig('default', []), app(MessagePaths::class), problems: $problems);
 
     expect($json)->not->toContain(basename(__FILE__))
         ->and($problems->problems())->toBe(['types.Value.identity is not text of 1 to 512 characters, none of them a control character.'])

@@ -132,6 +132,43 @@ $writes = [
     },
 ];
 
+/** A stand-in that was retired and is written to again says nothing more, to the next declared status either. */
+$retired = static function (Closure $late): Closure {
+    return static function (OperationDraft $on) use ($late): void {
+        $standIn = $on->response('default');
+        $standIn->recordStatusPlacement(true);
+        $standIn->setDescription('Any.', Contribution::fallback());
+        $standIn->content('application/json')->set('type', 'object', Contribution::fallback());
+        $held = $standIn->content('application/json');
+        $on->supersedeUnreadStatus('201', Contribution::attribute());
+        $late($standIn, $held);
+        $on->supersedeUnreadStatus('202', Contribution::attribute());
+    };
+};
+$writes = [
+    'late' => $retired(static function (ResponseDraft $standIn): void {
+        $standIn->setDescription('Late.', Contribution::inference());
+        $standIn->set('x-late', true, Contribution::inference());
+    }),
+    'late, to the body it had' => $retired(static function (ResponseDraft $standIn, SchemaDraft $held): void {
+        $held->set('maxProperties', 3, Contribution::inference());
+        $held->property('late')->set('type', 'string', Contribution::inference());
+    }),
+    'late, to a body fetched again and to a new one' => $retired(static function (ResponseDraft $standIn): void {
+        $standIn->content('application/json')->set('maxProperties', 3, Contribution::inference());
+        $standIn->content('text/csv')->set('type', 'string', Contribution::inference());
+    }),
+    'late, to a redirect range it held' => static function (OperationDraft $on): void {
+        $range = $on->response('3XX');
+        $range->setDescription('Moved.', Contribution::fallback());
+        $range->content('application/json')->set('type', 'object', Contribution::fallback());
+        $on->supersedeStatusRange('302', Contribution::attribute());
+        $range->content('application/json')->set('maxProperties', 3, Contribution::inference());
+        $range->set('x-late', true, Contribution::inference());
+    },
+    ...$writes,
+];
+
 it('makes the same operation of its facts alone', function (Closure $write) use ($found): void {
     [$written, $before, $read] = [OperationDraft::keepingFacts(), new OperationDraft, new OperationDraft];
     $found($written);
@@ -173,7 +210,7 @@ it('has a row above for all that an application can write', function () use ($wr
     $public = array_filter($public, static fn (string $method): bool => ! in_array(explode('::', $method)[1], $asks, true));
 
     expect(array_values(array_diff($public, array_keys($writes))))->toBe([])
-        ->and(array_values(array_diff(array_keys($writes), $public)))->toBe([])
+        ->and(array_values(array_diff(array_filter(array_keys($writes), static fn (string $row): bool => ! str_starts_with($row, 'late')), $public)))->toBe([])
         ->and(count($public))->toBeGreaterThan(35);
 });
 

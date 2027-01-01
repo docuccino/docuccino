@@ -23,10 +23,13 @@ final class UnreadableBundleException extends RuntimeException
     /** How deep a bundle nests, or writes with a `target`. A document may nest 128 deep, and puts some levels around a fact. */
     public const int MAX_NESTING = 112;
 
+    /** What is wrong with one that nests deeper. */
+    public const string TOO_DEEP = 'nests more than '.self::MAX_NESTING.' deep';
+
     /** One that would take more than there is to read, or nest a document past what can be written. */
     public static function tooDeep(string $at): self
     {
-        return new self($at, 'nests more than '.self::MAX_NESTING.' deep', 'Look there for a value inside a value inside a value, and say it another way.');
+        return new self($at, self::TOO_DEEP, 'Look there for a value inside a value inside a value, and say it another way.');
     }
 
     public function __construct(string $at, string $problem, string $whatToDo)

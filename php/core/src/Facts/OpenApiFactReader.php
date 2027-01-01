@@ -23,8 +23,7 @@ final class OpenApiFactReader
 
             return null;
         }
-        $left = UnreadableBundleException::MAX_NESTING - substr_count($target, '/');
-        if ($left < 1 || TypeReader::nestsPast([$fact['value']], $left + 1)) {
+        if (self::isTooDeep($target, $fact['value'])) {
             throw UnreadableBundleException::tooDeep($at);
         }
         if (($fact['affects'] ?? null) !== OpenApiFact::affects($target)) {
@@ -59,5 +58,13 @@ final class OpenApiFactReader
         }
 
         return $read;
+    }
+
+    /** Whether a value would nest its operation past what is read, each step of its target counted. */
+    public static function isTooDeep(string $target, mixed $value): bool
+    {
+        $left = UnreadableBundleException::MAX_NESTING - substr_count($target, '/');
+
+        return $left < 1 || TypeReader::nestsPast([$value], $left + 1);
     }
 }
