@@ -8,7 +8,8 @@ import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 Docuccino reads your code. It can't read the inside of a rule object that checks a value in PHP, so a
 field validated by `new Iban` is published without what `Iban` checks, and a
 `validation.rule-unrecoverable` notice names it. A **pack** is a small YAML file that says what such a
-rule means. It works for exceptions too.
+rule means. It works for exceptions too, and for [middleware](/extending/packs/#middleware) that lets a caller
+through only with a role, a permission or a token ability, your own included.
 
 If the class is yours, put [`#[RuleSchema]`](/laravel/documenting/requests/#documenting-a-custom-rule)
 on it instead. Packs are for the classes you can't edit.

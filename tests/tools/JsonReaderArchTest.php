@@ -36,7 +36,7 @@ function allowedAssociativeJsonDecodes(): array
 
         // Reads which installed packages ship a pack: names, directories and a list of paths. Never a
         // document; the packs themselves go through `PackReader`.
-        'php/laravel/src/Packs/PackFiles.php::packages' => 'installed.json → package names, directories and pack paths',
+        'php/laravel/src/Packs/PackFiles.php::installed' => 'installed.json → package names, directories and pack paths',
 
         // Pulls `dependencies[].file` PATH STRINGS out of stored fragments for `docuccino:watch`. The
         // fragment BODY is read by `FragmentCache`, which goes through JsonValue; nothing here reaches it.

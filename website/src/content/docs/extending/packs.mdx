@@ -1,11 +1,11 @@
 ---
 title: Writing a pack
-description: Ship one YAML file with your package, and every application that uses it gets your rules and errors documented.
+description: Ship one YAML file with your package, and every application that uses it gets your rules, errors and middleware documented.
 ---
 
 import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
 
-A pack is a YAML or JSON file that tells Docuccino what your validation rules and exceptions mean. You
+A pack is a YAML or JSON file that tells Docuccino what your validation rules, exceptions and middleware mean. You
 ship it with your package. Applications that install the package get their API documented properly,
 with no code from you or from them.
 
@@ -86,6 +86,20 @@ that reads your rules and exceptions and writes the pack.
 | `when` | no | The versions it is true for. See [below](#only-for-some-versions) |
 | `constraints` | no | [Validation rules](#validation-rules) |
 | `errors` | no | [Exceptions](#exceptions) |
+| `middleware` | no | [Middleware](#middleware), and what it asks of a caller |
+
+### Whose classes it can describe
+
+A package's pack can describe the rules, exceptions and middleware of your package, and of any other package. It
+can't describe:
+
+- a class the application declares, even one that extends yours. That includes a module
+  installed from the application's own folder, whose classes the module's own pack can describe
+- a class of Laravel, Symfony or PHP, such as `Exception`
+- the middleware of Sanctum, Passport and spatie/laravel-permission, which Docuccino already knows
+
+Such an entry is reported as `pack.reserved` and not used: it would change routes your package has nothing to do with.
+An application's own pack can describe any exception or middleware, and any rule Laravel doesn't define.
 
 ## Validation rules
 
@@ -147,10 +161,6 @@ Where it isn't known, the field is documented without your rule and the applicat
 
 An entry answers for the class and for its subclasses, unless a subclass has an entry of its own.
 
-Describe the exceptions your package defines. An entry for one of Laravel's, Symfony's or PHP's own, such as
-`Exception`, isn't used: it would change errors your package has nothing to do with. Only an application's own
-pack can describe those.
-
 | Key | Required | What it is |
 |---|---|---|
 | `status` | yes | The HTTP status it is sent with |
@@ -184,6 +194,88 @@ public function send(Transfer $transfer): void
 {
     $this->bank->submit($transfer);
 }
+```
+
+## Middleware
+
+Docuccino can't read what your own middleware checks. Take a role check an application wrote itself:
+
+```php title="app/Http/Middleware/EnsureRole.php"
+public function handle(Request $request, Closure $next, string ...$roles): Response
+{
+    abort_unless($request->user() !== null, 401);
+    abort_unless(in_array($request->user()->role, $roles, true), 403);
+
+    return $next($request);
+}
+```
+
+```php title="routes/api.php"
+Route::post('/articles', StoreArticle::class)->middleware('role:editor,admin');
+```
+
+Say so in the project's pack:
+
+```yaml title="docs/packs/access.yaml"
+pack: 1
+name: access
+middleware:
+  App\Http\Middleware\EnsureRole:
+    requires: { grant: role, match: any, values: $args }
+    guest: 401
+    denied: 403
+```
+
+And list the pack in `docuccino.yaml`, which is how Docuccino finds it:
+
+```yaml title="docuccino.yaml"
+packs:
+  - docs/packs/access.yaml
+```
+
+The operation now says "Requires any of these roles: editor, admin", lists them in `x-permissions`, and
+documents the 401 and the 403.
+
+Write the middleware by its class name. Routes can use the class, or whatever alias the application gave it.
+An entry answers for subclasses too, unless one has an entry of its own.
+
+| Key | Required | What it is |
+|---|---|---|
+| `requires` | one of these two | What the caller has to hold |
+| `denied` | one of these two | What a caller without it gets: a status from 400 to 599, or the class name of an exception |
+| `guest` | no | What a caller who isn't signed in gets, where that is something else. Needs `denied` |
+
+An exception is documented with the status your code gives it: the one its `render()` sends, or the one it has where
+the middleware's `handle()` throws it. An exception with neither, such as a plain `RuntimeException`, is a 500, as it
+is in Laravel. When an HTTP exception's status or a `render()` can't be read, the response is left out and reported as
+`pack.status-unknown`. Write the status instead, or describe the exception under [`errors`](#exceptions).
+
+With only `requires`, the operation says what it needs and its responses stay as they are. With only `denied`,
+it gets the response and says nothing of why.
+
+And `requires` has these:
+
+| Key | Required | What it is |
+|---|---|---|
+| `grant` | yes | `permission`, `role`, `roleOrPermission` or `tokenAbility` |
+| `match` | yes | `any` if one of the values is enough, `all` if every one is needed. `all` is only for `tokenAbility` |
+| `values` | yes | `$args` for one value from each argument, `{ $arg: 0 }` for one argument by position, or a list you write yourself, such as `[admin]` |
+| `realm` | no | The guard, by name or as `{ $arg: 1 }`. Not for `tokenAbility` |
+
+Arguments are what stands between the commas, counted from 0. `split` cuts one of them into several values, so
+this reads `role:editor|admin,staff` as two roles and the guard `staff`:
+
+```yaml
+middleware:
+  Acme\Access\Middleware\CheckRole:
+    requires:
+      grant: role
+      match: any
+      values: { $arg: 0, split: '|' }
+      realm: { $arg: 1 }
+    denied: Acme\Access\Forbidden
+errors:
+  Acme\Access\Forbidden: { status: 403 }
 ```
 
 ## Only for some versions

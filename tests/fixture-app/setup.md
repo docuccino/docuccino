@@ -299,6 +299,8 @@ in the file being walked, and an array return is no type the trace follows:
 
 ### Exception-flow analysis
 
+- `app/Http/Middleware/EnsurePortalOpen.php` — a middleware refusing with an exception that fixes its status, one
+  with none, and one thrown with two: what a pack's `denied` is answered from.
 - `app/Http/Controllers/ThrowsController.php` — the actions the exception-flow layer is measured against,
   in two families. How a throw is REACHED: abort/abort_if (with the status written positionally and,
   separately, named), authorize, findOrFail, inline `validate()`, a 2-deep service call with and without

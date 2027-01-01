@@ -46,13 +46,13 @@ final class PermissionIntegration
      * Each of {@see MIDDLEWARE}: a guest and a user lacking every role or permission the entry names both
      * get `UnauthorizedException`, an `HttpException` carrying 403, so the route answers no 401 of its own.
      *
-     * @return array<class-string, array{refusal: null, denial: class-string, signal: string}>
+     * @return array<class-string, array{requires: array{grant: 'permission', match: 'any', values: string}, denied: class-string, deniedStatus: int}>
      */
     public static function authenticators(): array
     {
         $authenticators = [];
         foreach (self::MIDDLEWARE as $class) {
-            $authenticators[$class] = ['refusal' => null, 'denial' => self::UNAUTHORIZED, 'signal' => 'permission-middleware'];
+            $authenticators[$class] = ['requires' => ['grant' => 'permission', 'match' => 'any', 'values' => '$args'], 'denied' => self::UNAUTHORIZED, 'deniedStatus' => 403];
         }
 
         return $authenticators;

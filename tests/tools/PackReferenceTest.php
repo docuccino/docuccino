@@ -23,6 +23,8 @@ it('names every key the format has', function (): void {
         ...array_keys($schema['properties']),
         ...array_keys($schema['properties']['when']['properties'] ?? $schema['$defs']['when']['properties'] ?? []),
         ...array_keys($schema['$defs']['constraint']['properties']),
+        ...array_keys($schema['$defs']['middleware']['properties']),
+        ...array_keys($schema['$defs']['requirement']['properties']),
         'schema', 'description', 'status', 'component', 'mediaType', '$arg',
     ]);
     $page = packPage('extending/packs.mdx');
@@ -38,7 +40,7 @@ it('shows only packs that read', function (string $page, int $atLeast): void {
 
     foreach ($blocks as [, $indent, $yaml]) {
         $yaml = (string) preg_replace('/^'.$indent.'/m', '', $yaml);
-        if (preg_match('/^(pack|when|constraints|errors):/m', $yaml) !== 1) {
+        if (preg_match('/^(pack|when|constraints|errors|middleware):/m', $yaml) !== 1) {
             continue;
         }
         // A part of a pack is shown without the head every pack has.
@@ -51,7 +53,7 @@ it('shows only packs that read', function (string $page, int $atLeast): void {
     removeTemporaryDirectory($directory);
 
     expect($read)->toBeGreaterThanOrEqual($atLeast);
-})->with([['extending/packs.mdx', 5], ['laravel/guides/packs.mdx', 1], [PACK_SKILL, 2]]);
+})->with([['extending/packs.mdx', 6], ['laravel/guides/packs.mdx', 1], [PACK_SKILL, 2]]);
 
 it('gives the skill what an agent finds it by, and every keyword a rule may have', function (): void {
     $skill = packPage(PACK_SKILL);
