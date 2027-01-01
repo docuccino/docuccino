@@ -17,10 +17,11 @@ use Docuccino\Core\Support\AvailableMemory;
 final class WorkerCount
 {
     /**
-     * The most the automatic count reaches. Every worker walks the files its operations share with other
-     * workers' again, so past this each one adds shared work nearly as fast as it takes a share of the rest.
+     * The most the automatic count reaches. Every worker loads the analyser's view of the framework, and walks
+     * the files its operations share with other workers', again: past this, each one adds as much work as it
+     * takes off the rest, and the build is no sooner done (docs/design/inference-embedding.md §3).
      */
-    public const int MAX = 8;
+    public const int MAX = 4;
 
     /**
      * What a count that was written but cannot be used builds with: one process. Whoever wrote it may have

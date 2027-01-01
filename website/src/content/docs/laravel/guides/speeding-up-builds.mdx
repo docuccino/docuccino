@@ -53,7 +53,7 @@ analyzer.
 ## A build shares the work
 
 When there are operations to analyze, the build forks workers to share them — one for each CPU the
-process may use, up to eight, and never more than one for every eight uncached operations. Each worker
+process may use, up to four, and never more than one for every eight uncached operations. Each worker
 inherits the analyzer the build already booted, builds whole operations and hands them back through the
 fragment store, so the document is byte-identical to the one a single process writes. There's nothing to
 turn on: every console build with the `pcntl` extension does it, whether or not `cache.enabled` is true. A

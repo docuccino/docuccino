@@ -198,17 +198,30 @@ answers between a parent and K workers, each of which cold-compiled its own cont
 - a fork inherits the booted container, the primed analysed set and the booted application, so a worker
   starts with no compile and no boot at all;
 - a worker exchanges nothing but finished fragments, so there are no answers to serialise mid-analysis;
-- the size of the work is no longer the fixture app's (814 ms of analysis in total). A real application's
-  222-operation cold build, with PHPStan's container compiled, measured 18.3s in one process, then 13.9s,
-  9.5s and 7.7s with 2, 4 and 8 workers in a prototype of this design, byte-identical at every count. The
-  design as built, at its automatic 8, measured 6.8s (median of three), and 12 workers were no faster.
+- the size of the work is no longer the fixture app's (814 ms of analysis in total), as the
+  measurements below show.
 
-What it costs: a callee reached from two workers is analysed in both, which is why the automatic count
-stops at 8 (`WorkerCount::MAX`) and at one worker per 8 uncached operations (`BuildWorkers::MIN_OPERATIONS`).
+What it costs: a callee reached from two workers is analysed in both, and each worker loads the analyser's view
+of the framework for itself. So the automatic count stops at 4 (`WorkerCount::MAX`) and at one worker per 8
+uncached operations (`BuildWorkers::MIN_OPERATIONS`). The public Laravel test application (219 operations), built
+cold with no coverage driver loaded on 6 fast and 2 slow cores, medians of three, byte-identical at every count:
+
+| workers | waiting | processor time |
+|---|---|---|
+| 2 | 8.7s | 15.3s |
+| 3 | 7.6s | 18.5s |
+| 4 | 7.2s | 21.5s |
+| 6 | 7.6s | 27.8s |
+| 8 | 7.9s | 32.5s |
+
+Doing shared work once before the fork was tried and is left out. Building a few operations first, for the
+workers to inherit what they load, saves processor time, but at 4 workers the build waits longer for it than it
+gets back, since nothing else runs meanwhile.
+
 Each worker runs under the build's own `memory_limit`, so in a container with a cgroup memory limit the
-automatic count starts no more workers than fit beside the build at that ceiling each — measured on that
-222-operation build, the build peaked at 240 MB RSS and its largest worker at 269 MB, and nothing stops a
-worker growing to the whole ceiling, past which the kernel kills a process, the build's own included. A
+automatic count starts no more workers than fit beside the build at that ceiling each. With 4 workers the
+largest process of the build above reached 410 MB RSS, and nothing stops a worker growing to the whole ceiling,
+past which the kernel kills a process, the build's own included. A
 count that was written but cannot be used (`0`, `false`, `'4'`) builds in one process: an off switch has to
 fail closed.
 
