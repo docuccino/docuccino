@@ -101,6 +101,11 @@ final readonly class DocumentConfigFactory
             tagMapper: (new ConfiguredTagMapper($this->container))->resolve($tags),
             raw: $config,
             isOnlyDocument: $this->container->make(ConfiguredDocuments::class)->keys() === [$key],
+            // One path written without its list means that path.
+            additions: array_values(array_filter(
+                Hydrate::stringList(is_string($config['additions'] ?? null) ? [$config['additions']] : $config['additions'] ?? []),
+                static fn (string $path): bool => ConfinedPath::holdable($path) !== null,
+            )),
         );
     }
 

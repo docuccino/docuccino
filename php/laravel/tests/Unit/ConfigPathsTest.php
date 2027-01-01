@@ -69,6 +69,7 @@ function documentFrom(array $raw, string $basePath = '/checkout/one'): DocumentC
 
 /** Path-like keys that SHAPE the document, so they are digested by `hash()`. */
 dataset('pathKeys', [
+    'additions[0]' => ['additions.0', 'resources/docs/additions'],
     'api_version.changes[0]' => ['api_version.changes.0', 'app/Api/Versions'],
     'content.dir' => ['content.dir', 'resources/docs/api'],
     'coverage.log' => ['coverage.log', 'storage/docuccino/coverage'],
@@ -94,6 +95,7 @@ dataset('destinationKeys', [
 function pathKeyRows(): array
 {
     return [
+        'additions[0]' => ['additions.0', 'resources/docs/additions'],
         'api_version.changes[0]' => ['api_version.changes.0', 'app/Api/Versions'],
         'content.dir' => ['content.dir', 'resources/docs/api'],
         'coverage.log' => ['coverage.log', 'storage/docuccino/coverage'],
@@ -114,7 +116,7 @@ it('covers every path-like key this class knows with a dataset row', function ()
     $keys = (array) (new ReflectionClass(ConfigPaths::class))->getConstant('PATH_KEYS');
     $rows = array_values(pathKeyRows());
 
-    expect($keys)->toHaveCount(9);
+    expect($keys)->toHaveCount(10);
 
     foreach (array_keys($keys) as $key) {
         if ($key === 'export.targets') {

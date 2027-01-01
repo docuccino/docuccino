@@ -45,6 +45,7 @@ function configHashBag(): array
         'export' => ['path' => 'docs/openapi.json'],
         'workflows' => ['checkout' => ['summary' => 'Take payment for a basket']],
         'viewer' => configHashViewerBag(),
+        'additions' => ['docs/additions'],
     ];
 }
 
@@ -203,8 +204,8 @@ it('moves the hash for each key that DOES shape the document', function (string 
  * another; keeping one that does not makes an application serving V versions pay V times for one
  * version's analysis.
  */
-it('keys a fragment on the config bag minus export, viewer, info and api_version, and nothing else', function (): void {
-    $excluded = ['info', 'api_version', 'export', 'viewer'];
+it('keys a fragment on the config bag minus export, viewer, info, api_version and additions, and nothing else', function (): void {
+    $excluded = ['info', 'api_version', 'export', 'viewer', 'additions'];
 
     $bag = configHashBag();
     $base = fragmentHashOf($bag);

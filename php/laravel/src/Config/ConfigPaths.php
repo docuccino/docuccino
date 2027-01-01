@@ -43,6 +43,7 @@ final class ConfigPaths
      * @var array<string, PathShape>
      */
     private const PATH_KEYS = [
+        'additions' => PathShape::PathList,
         'api_version.changes' => PathShape::PathList,
         'content.dir' => PathShape::Single,
         // A destination, but a HASHED one: only `export` is lifted out of DocumentConfig::hash(), so a

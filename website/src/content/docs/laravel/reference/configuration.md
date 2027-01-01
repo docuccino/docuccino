@@ -462,6 +462,17 @@ assembly time as the `overlay(45)` precedence layer — a standards-based hand-e
 survives regeneration. See [Customizing the output](/laravel/guides/customizing-output/) for worked
 examples.
 
+### `additions`
+
+```yaml
+# additions: ['resources/docs/additions'] # none when absent
+```
+
+Files and folders of plain OpenAPI you write by hand, for routes your code doesn't have. Paths are relative to
+your application root and name something inside it, never the root itself; a folder is read with everything
+under it that ends in `.yaml`, `.yml` or `.json`. What they hold joins this document only, and never replaces
+what your code publishes.
+
 ### `workflows`
 
 Prose, inputs and outputs for the workflows your [`#[WorkflowStep]`](/laravel/reference/attributes/#workflowstep)

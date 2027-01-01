@@ -212,22 +212,22 @@ final readonly class DocumentConfig
     }
 
     /**
-     * The fragment cache's view of the same config: {@see hash()}'s bag minus `info` and
-     * `api_version`. Not interchangeable with it — this one is never published.
+     * The fragment cache's view of the same config: {@see hash()}'s bag minus `info`,
+     * `api_version` and `additions`. Not interchangeable with it — this one is never published.
      *
-     * Both of those genuinely shape the document, which is why the published fingerprint keeps them;
+     * All of those genuinely shape the document, which is why the published fingerprint keeps them;
      * they shape it at ASSEMBLY. `info` is copied into the emitted Info Object, and `api_version` is
      * read by the version transformer and by the header it declares once in `components.parameters` —
-     * all of which run over a document that already has its operations. No operation fragment can
-     * reach either, and a fragment no longer carries an identity minted from the document, so two
-     * documents differing only in them build byte-identical fragments. Keying on the difference would
-     * make an application serving V versions of R routes pay R × V analyses for R routes' worth of
-     * work.
+     * all of which run over a document that already has its operations, where `additions` joins it too. No
+     * operation fragment can reach any of them, and a fragment no longer carries an identity minted from
+     * the document, so two documents differing only in them build byte-identical fragments. Keying on the
+     * difference would make an application serving V versions of R routes pay R × V analyses for R routes'
+     * worth of work.
      */
     public function fragmentHash(): string
     {
         $bag = $this->shapingBag();
-        unset($bag['info'], $bag['api_version']);
+        unset($bag['info'], $bag['api_version'], $bag['additions']);
 
         return $this->digestOf($bag);
     }

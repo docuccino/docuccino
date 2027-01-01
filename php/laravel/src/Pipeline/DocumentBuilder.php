@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Docuccino\Laravel\Pipeline;
 
 use Closure;
+use Docuccino\Core\Additions\AdditionFiles;
 use Docuccino\Core\Config\ConfigFile;
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Diagnostics\DiagnosticCollector;
@@ -93,6 +94,7 @@ final class DocumentBuilder
     {
         $config = $this->config($key);
         [$overlays, $overlayDiagnostics] = $this->overlays($config);
+        [$additions, $additionDiagnostics] = AdditionFiles::read($this->basePath, $config->additions);
         [$extensions, $extensionDiagnostics] = ConfigExtensions::read();
         $packs = $this->packs->load($this->settings()->raw('packs'));
         $preDiagnostics = [
@@ -106,9 +108,10 @@ final class DocumentBuilder
             ...$extensionDiagnostics,
             ...$packs->diagnostics,
             ...$overlayDiagnostics,
+            ...$additionDiagnostics,
         ];
 
-        $result = $this->generator->generate($config, $engine, [...$extensions, ...$packs->extensions], $overlays, $meanwhile);
+        $result = $this->generator->generate($config, $engine, [...$extensions, ...$packs->extensions], $overlays, $meanwhile, additions: $additions);
 
         $diagnostics = [
             // The configuration FILE itself: whether it was found and parsed, every setting whose type
