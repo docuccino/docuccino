@@ -5516,9 +5516,10 @@ function sharedVersionDocuments(int $versions): array
             'info' => ['title' => 'Edition '.$v, 'version' => $v.'.0.0', 'description' => 'the '.$v.'th'],
             'api_version' => ['header' => 'X-Api-Version-'.$v],
             'export' => ['path' => 'docs/edition-'.$v.'.json'],
+            'additions' => ['docs/additions/edition-'.$v.'.yaml'],
         ];
 
-        // The fifth is set where it is READ from: a `viewer` bag lives in the framework's own config
+        // The viewer is set where it is READ from: a `viewer` bag lives in the framework's own config
         // file and never in the build settings, so a bag written into the array above would not reach
         // `DocumentConfig::$viewer` at all.
         config()->set('docuccino.documents.'.$key.'.viewer', ['route' => '/docs/edition-'.$v]);
@@ -5537,13 +5538,14 @@ function sharedVersionDocuments(int $versions): array
  */
 function sharedVersionUnkeyedFacts(array $documents): array
 {
-    $facts = ['key' => [], 'info' => [], 'api_version' => [], 'export' => [], 'viewer' => []];
+    $facts = ['key' => [], 'info' => [], 'api_version' => [], 'export' => [], 'additions' => [], 'viewer' => []];
 
     foreach ($documents as $key => $document) {
         $facts['key'][$key] = ['key' => $key];
         $facts['info'][$key] = Hydrate::map($document['info'] ?? null);
         $facts['api_version'][$key] = Hydrate::map($document['api_version'] ?? null);
         $facts['export'][$key] = Hydrate::map($document['export'] ?? null);
+        $facts['additions'][$key] = Hydrate::stringList($document['additions'] ?? null);
         $facts['viewer'][$key] = ViewerConfig::for($key);
     }
 

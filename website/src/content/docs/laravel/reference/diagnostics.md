@@ -428,12 +428,12 @@ Codes from the OpenAPI files a document lists under `additions`.
 
 | Code | Severity | Means | What to do |
 |---|---|---|---|
-| `additions.already-documented` | error | A file states an operation, webhook, component or tag the document already has, from your code or from a file before it, or an `operationId` that's taken. The one already there stays. Also raised when the document writes the path with other parameter names, since OpenAPI takes the two for one path | Take it out of the file, or give it another name. Write a path as the message does, with the same parameter names. To change what your code publishes, use an [overlay](/laravel/guides/customizing-output/) |
+| `additions.already-documented` | error | A file states an operation, webhook, component or tag the document already has, from your code or from a file before it, or an `operationId` that's taken. The document's own stays, and between two files the one whose path sorts first. Also raised when the document writes the path with other parameter names, since OpenAPI takes the two for one path | Take it out of the file, or give it another name. Write a path as the message does, with the same parameter names. To change what your code publishes, use an [overlay](/laravel/guides/customizing-output/) |
 | `additions.escapes-base-path` | error | A listed path, or a link in a listed folder, leads outside your application, or is the whole application, so it wasn't read | Keep the file inside the application, and write its path relative to the root |
 | `additions.invalid` | error | A file isn't valid OpenAPI, so nothing in it was published. The message names the line | Correct the file |
 | `additions.missing` | warning | A listed file couldn't be read, or a listed folder holds no `.yaml`, `.yml` or `.json` file | Correct the path. It names a file or a folder, and takes no `*` |
 | `additions.not-read` | warning | A file holds something Docuccino leaves out, such as `externalDocs`, `x-docuccino`, a method in capitals or a tag's parent that isn't a tag | Take it out of the file |
-| `additions.unresolved-reference` | error | An operation or component refers or links to something the document doesn't define, or to a component of its own file that was left out because the document has a different one of that name. It was left out, with whatever needs it | Refer to a component of any listed file, or of your code, as `#/components/…`. References to other files aren't followed |
+| `additions.unresolved-reference` | error | An operation or component refers or links to something the document doesn't define, or to something its own file states that was left out itself. It was left out, with whatever needs it | Refer to a component of any listed file, or of your code, as `#/components/…`. References to other files aren't followed |
 
 ## Recorded examples
 

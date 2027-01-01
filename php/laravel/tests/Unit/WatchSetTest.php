@@ -80,6 +80,14 @@ it('adds the content directory, the overlay files and the analyser config a docu
     );
 });
 
+it('watches what a document adds by hand, there yet or not, and nothing outside the project', function (): void {
+    setBuild('documents.default.additions', ['docs/additions', './docs/legacy.yaml', '../elsewhere.yaml']);
+
+    expect($this->watched->documentRoots(['default']))
+        ->toContain($this->fixture->path('docs/additions'), $this->fixture->path('docs/legacy.yaml'))
+        ->and(implode(' ', $this->watched->documentRoots(['default'])))->not->toContain('elsewhere');
+});
+
 it('never watches an artifact the build writes', function (): void {
     setBuild('documents.default.export.path', 'docs/openapi.json');
 

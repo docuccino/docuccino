@@ -106,6 +106,10 @@ documents:
     # as `['resources/docs/overlays/*.yaml']`.
     overlays: []
 
+    # Files and folders of plain OpenAPI written by hand, for routes your code does not have. What your
+    # code publishes always stays.
+    # additions: ['resources/docs/additions']
+
     # Prose, inputs and outputs for the workflows your `#[WorkflowStep]` attributes declare, keyed by id.
     # Enrichment only — config never creates a workflow, the way `tags.definitions` never creates a tag.
     # An entry naming a workflow no operation declares is reported rather than published. `inputs` is a

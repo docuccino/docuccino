@@ -120,7 +120,7 @@ final class WatchCommand extends Command
         $operations = count($watched->operationFiles());
 
         if ($operations === 0) {
-            $this->warn('No operation fragments were stored, so only config, routes, content, webhooks and overlays are watched — editing a controller will not rebuild.');
+            $this->warn('No operation fragments were stored, so only config, routes, content, webhooks, overlays and additions are watched — editing a controller will not rebuild.');
             $this->line(sprintf('<fg=gray>The fragment cache could not be turned on for the build. Check that cache.path is writable in %s, or set cache.enabled to true.</>', ConfigFile::NAME));
 
             return;

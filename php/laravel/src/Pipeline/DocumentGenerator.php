@@ -101,6 +101,7 @@ final class DocumentGenerator
      * @param  list<OverlayDocument>  $overlays
      * @param  (Closure(UirDocument): void)|null  $meanwhile  {@see DocumentCompiler::compile()}
      * @param  (Closure(list<OperationFragment>, ComponentRegistry, list<Diagnostic>): void)|null  $assembling  given what a facts bundle is written from: what was found in the application, and what was reported of it. The document takes out of the registry what it does not publish, so copy it here. Being there is what has each fragment keep its facts
+     * @param  array<string, string>  $additions  {@see DocumentCompiler::compile()}
      */
     public function generate(
         DocumentConfig $document,
@@ -109,6 +110,7 @@ final class DocumentGenerator
         array $overlays = [],
         ?Closure $meanwhile = null,
         ?Closure $assembling = null,
+        array $additions = [],
     ): GenerationResult {
         $resolved = $this->registry->resolve($this->container, DefaultExtensions::all($document), $configExtensions);
 
@@ -249,6 +251,7 @@ final class DocumentGenerator
             $resolved->documentTransformers,
             $resolved->routeNoteCollectors,
             $meanwhile,
+            $additions,
         );
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docuccino\Laravel\Watch;
 
+use Docuccino\Core\Additions\AdditionFiles;
 use Docuccino\Core\Config\ConfigFile;
 use Docuccino\Core\Extensions\Context\ExportTarget;
 use Docuccino\Laravel\Engine\EngineConfigFile;
@@ -26,7 +27,7 @@ use SplFileInfo;
  * else would be a second opinion about what a build depends on, and the two would drift.
  *
  * The rest is what invalidates every operation rather than one: config, route definitions, the
- * narrative content tree, overlay files, listed packs, the webhook and version-change directories, the lock file the
+ * narrative content tree, overlay files, additions, listed packs, the webhook and version-change directories, the lock file the
  * build fingerprint digests, and the engine's own PHPStan config. Those are watched as ROOTS rather
  * than as files, so a route file, a content page or a webhook class that did not exist when the session
  * started still registers as a change — until a thing has a fragment behind it, the operation half
@@ -110,6 +111,13 @@ final readonly class WatchSet
             // config key is how a build reads a module's changes that a watch session never notices.
             foreach (ChangeDirectories::resolve($this->basePath, $config)[0] as $changes) {
                 $roots[] = $changes;
+            }
+
+            foreach ($config->additions as $path) {
+                $added = AdditionFiles::root($this->basePath, $path);
+                if ($added !== null) {
+                    $roots[] = $added;
+                }
             }
 
             foreach ($config->overlays as $pattern) {
