@@ -908,6 +908,73 @@ The bare group's values fall back to the subject model's `@property` prose; a pr
 another type's columns, so its values are described by comments only — `fields[customer]` above is
 named but undescribed until one is written.
 
+### Responses to a sparse fieldset
+
+A request that names its fields is sent only those, so no member of the model is required in the response. The
+operation refers to a second component for that, and the `Invoice` your other operations share keeps its
+`required` list:
+
+- `InvoiceSparse`, where only the model's own fields can be chosen.
+- `InvoiceSparseWithRelations`, where an entry names a table, such as `customer.name`. No member of the models
+  below it is required either.
+
+<Tabs>
+	<TabItem label="Your code">
+	```php
+	public function index()
+	{
+	    return QueryBuilder::for(Invoice::class)
+	        ->allowedFields('number', 'total', 'customer.name')
+	        ->allowedIncludes('customer')
+	        ->get();
+	}
+
+	public function latest()
+	{
+	    return QueryBuilder::for(Invoice::class)
+	        ->allowedFields('number', 'total')
+	        ->latest()
+	        ->firstOrFail();
+	}
+
+	public function show(Invoice $invoice)
+	{
+	    return $invoice;
+	}
+	```
+	</TabItem>
+	<TabItem label="Generated OpenAPI">
+	```json
+	// index
+	"schema": { "type": "array", "items": { "$ref": "#/components/schemas/InvoiceSparseWithRelations" } }
+	// latest
+	"schema": { "$ref": "#/components/schemas/InvoiceSparse" }
+	// show
+	"schema": { "$ref": "#/components/schemas/Invoice" }
+
+	// components.schemas
+	"Invoice": { "type": "object",
+	  "properties": { "number": { "type": "string" }, "total": { "type": "integer" } },
+	  "required": ["number", "total"] },
+	"InvoiceSparse": { "type": "object",
+	  "properties": { "number": { "type": "string" }, "total": { "type": "integer" } } },
+	"InvoiceSparseWithRelations": { "type": "object",
+	  "properties": { "number": { "type": "string" }, "total": { "type": "integer" } } }
+	```
+	</TabItem>
+</Tabs>
+
+Where the model the query reads can't be recovered, every model in the response is documented this way.
+
+A generated client gets a type for each. TypeScript takes an `Invoice` wherever an `InvoiceSparse` is
+expected. In Java, C#, PHP and Go the two are separate types, so code that handles both has to accept both.
+
+A resource you render the model through, or a `toArray()` of the model's own, is documented as it's written. It
+sends `null` for a column that wasn't asked for, even where the document says a string. Write the member as
+`$this->whenHas('total')` in the resource and it's left out instead, and documented as optional.
+
+### Where the fields degrade
+
 Fields degrade exactly where sorts and includes do, and nowhere else: [below Spatie
 v7](#sorts-and-includes-are-enums-of-the-allow-list), under a [custom
 `delimiter`](#sorts-and-includes-are-enums-of-the-allow-list), and where an entry of that same
