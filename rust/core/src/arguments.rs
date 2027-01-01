@@ -1,6 +1,8 @@
 //! The command line's arguments.
 
 use crate::emit::{Format, Options, Provenance};
+use crate::json;
+use std::collections::HashMap;
 
 /// What to write, and the document to write it from: a file, or standard input where there is none.
 pub struct Arguments {
@@ -28,6 +30,7 @@ impl Arguments {
                     }
                 }
                 "--mock-faker-key" => read.options.mock_faker_key = Some(value()?),
+                "--format-samples" => read.options.format_samples = texts(&value()?)?,
                 "--yaml" => read.options.yaml = true,
                 "--keep-ids" => read.options.keep_ids = true,
                 unknown if unknown.starts_with('-') => return Err(format!("no option is called {unknown}")),
@@ -36,6 +39,13 @@ impl Arguments {
         }
         Ok(read)
     }
+}
+
+/// A JSON object of texts, as `{"date": "2030-12-31"}`.
+fn texts(json: &str) -> Result<HashMap<String, String>, String> {
+    let read = json::read(json.as_bytes()).map_err(|error| format!("{json}: {error}"))?;
+    let members = read.json_object().ok_or_else(|| format!("{json} is not a JSON object"))?;
+    Ok(members.iter().filter_map(|(key, value)| Some((key.clone(), value.as_str()?.to_owned()))).collect())
 }
 
 #[cfg(test)]
@@ -56,6 +66,12 @@ mod tests {
     }
 
     #[test]
+    fn reads_samples() {
+        let read = read(r#"--format-samples {"date":"2030-12-31","time":1}"#).expect("arguments");
+        assert_eq!(read.options.format_samples.into_iter().collect::<Vec<_>>(), [("date".to_owned(), "2030-12-31".to_owned())]);
+    }
+
+    #[test]
     fn knows_every_format_by_its_name() {
         for format in Format::ALL {
             assert_eq!(read(&format!("--format {}", format.name())).expect("arguments").format, format);
@@ -68,6 +84,8 @@ mod tests {
             ("--format raml", "no format is called raml"),
             ("--provenance some", "no provenance level is called some"),
             ("--format", "--format needs a value"),
+            ("--format-samples []", "[] is not a JSON object"),
+            ("--format-samples {", "{: Syntax error"),
             ("--colour", "no option is called --colour"),
         ] {
             assert_eq!(read(line).err().as_deref(), Some(reason));

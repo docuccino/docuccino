@@ -27,7 +27,7 @@ use Docuccino\Core\Support\JsonValue;
 const FEWEST = ['fixture' => 150, 'bundle' => 5, 'odd' => 240, 'random' => 100, 'output' => 300];
 
 /** Formats only the PHP core writes. */
-const PHP_ONLY = ['arazzo', 'postman'];
+const PHP_ONLY = ['arazzo'];
 
 /**
  * Where the PHP core stops and rust/core does not, so there is nothing to compare: why, the message of its error, and the
@@ -36,6 +36,15 @@ const PHP_ONLY = ['arazzo', 'postman'];
 const PHP_STOPS = [
     'PHP stops on a member named by a number in a schema of several types' => [
         '/SchemaKeywords::typesOf\(\): Argument #1 \(\$keyword\) must be of type string, int given/', ['odd/null-types', 'odd/type-list-numeric-key'],
+    ],
+    'PHP stops on a tag named by a number' => [
+        '/Folders::parentOf\(\): Argument #2 \(\$name\) must be of type string, int given/', ['odd/postman-tag-number'],
+    ],
+    'PHP stops on a security scheme named by a number' => [
+        '/Url::variable\(\): Argument #1 \(\$key\) must be of type string, int given/', ['odd/postman-scheme-number'],
+    ],
+    'PHP stops on a member named by a number in a `not` or a `contains`' => [
+        '/SchemaExampleFactory::keyword\(\): Argument #1 \(\$keyword\) must be of type string, int given/', ['odd/postman-not-number'],
     ],
 ];
 
@@ -56,6 +65,12 @@ function rust_jobs(): array
             continue;
         }
         $jobs[$format] = [$format, [], new EmitOptions];
+        if ($format === 'postman') {
+            $samples = ['date' => '2030-12-31', 'uuid' => '', 'color' => '#fff'];
+            $jobs['postman.samples'] = [$format, ['--yaml', '--format-samples', json_encode($samples, JSON_THROW_ON_ERROR)], new EmitOptions(yaml: true, formatSamples: $samples)];
+
+            continue;
+        }
         $jobs["$format.yaml"] = [$format, ['--yaml'], new EmitOptions(yaml: true)];
         $jobs["$format.ids"] = [$format, ['--keep-ids', '--mock-faker-key', 'x-faker'], new EmitOptions(keepIds: true, mockFakerKey: 'x-faker')];
     }

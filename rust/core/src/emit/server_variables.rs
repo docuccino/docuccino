@@ -31,9 +31,8 @@ fn complete_server(mut server: Map, diagnostics: &mut Vec<Diagnostic>) -> Map {
         }
         let mut variable = variable.into_array().unwrap_or_default();
         if variable.text("default").is_none_or(str::is_empty) {
-            let first = variable.raw("enum").and_then(|values| values.items().next());
-            let first = first.and_then(Value::as_str).filter(|first| !first.is_empty()).map(str::to_owned);
-            diagnostics.push(no_default(&name, first.as_deref()));
+            let first = first_of_enum(&variable).map(str::to_owned);
+            diagnostics.push(no_default(&name, first.as_deref(), "it declares no `enum` to take one from either, so it is left out of the emitted document rather than resolving the server URL to a value nobody serves."));
             let Some(first) = first else { continue };
             variable.set("default", first);
         }
@@ -47,10 +46,15 @@ fn complete_server(mut server: Map, diagnostics: &mut Vec<Diagnostic>) -> Map {
     server
 }
 
-fn no_default(name: &str, first: Option<&str>) -> Diagnostic {
+pub fn first_of_enum(variable: &Map) -> Option<&str> {
+    variable.raw("enum")?.items().next()?.as_str().filter(|first| !first.is_empty())
+}
+
+/// `unresolved` says what becomes of a variable with no enum either.
+pub fn no_default(name: &str, first: Option<&str>, unresolved: &str) -> Diagnostic {
     let instead = match first {
         Some(first) => format!("the first value of the `enum` it declares (`{first}`) stands in as one."),
-        None => "it declares no `enum` to take one from either, so it is left out of the emitted document rather than resolving the server URL to a value nobody serves.".to_owned(),
+        None => unresolved.to_owned(),
     };
     Diagnostic::warning(
         "server.variable-no-default",

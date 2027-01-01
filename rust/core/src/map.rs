@@ -3,6 +3,7 @@
 use crate::php;
 use crate::value::Value;
 use indexmap::IndexMap;
+use std::borrow::Cow;
 
 /// Members in the order they were added. Setting a member that is there keeps its place, and one that was taken
 /// out and set again goes last, as in a PHP array.
@@ -43,6 +44,19 @@ impl Map {
 
     pub fn text(&self, key: &str) -> Option<&str> {
         self.0.get(key).and_then(Value::as_str)
+    }
+
+    /// The member as a map, a list's items named `0`, `1`, …; an empty one where it is not an array.
+    pub fn array(&self, key: &str) -> Cow<'_, Map> {
+        match self.0.get(key) {
+            Some(Value::Map(map)) => Cow::Borrowed(map),
+            other => Cow::Owned(other.cloned().and_then(Value::into_array).unwrap_or_default()),
+        }
+    }
+
+    /// The items of the member whatever its keys are; none where it is not an array.
+    pub fn list(&self, key: &str) -> Vec<&Value> {
+        self.0.get(key).map(|value| value.items().collect()).unwrap_or_default()
     }
 
     pub fn set(&mut self, key: impl Into<String>, value: impl Into<Value>) {

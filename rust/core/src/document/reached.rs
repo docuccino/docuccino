@@ -22,7 +22,7 @@ pub fn reached(document: &Map) -> Reached {
         if reached.contains(&at) {
             continue;
         }
-        let body = components.and_then(|components| components.raw(&at.0)).and_then(|section| member(section, &at.1));
+        let body = components.and_then(|components| components.raw(&at.0)).and_then(|section| section.member(&at.1));
         reached.insert(at);
         if let Some(body) = body.filter(|body| body.is_array()) {
             references(body, None, None, &mut pending);
@@ -67,14 +67,6 @@ fn component_at(reference: &str) -> Option<(String, String)> {
     let mut steps = reference.strip_prefix("#/components/")?.splitn(3, '/');
     let (section, name) = (steps.next()?, steps.next()?);
     (!section.is_empty() && !name.is_empty()).then(|| (pointer::unescape(section), pointer::unescape(name)))
-}
-
-fn member<'a>(section: &'a Value, name: &str) -> Option<&'a Value> {
-    match section {
-        Value::Map(map) => map.raw(name),
-        Value::List(items) => items.iter().enumerate().find(|(index, _)| crate::php::is_index(name, *index)).map(|(_, item)| item),
-        _ => None,
-    }
 }
 
 /// Every `$ref` in a node, and every one an extension of ours holds. `names` is the map of names the node is, if

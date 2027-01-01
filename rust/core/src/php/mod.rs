@@ -1,10 +1,12 @@
 //! What PHP does that Rust has no reason to: how it spells numbers, compares text and sorts. Each is here because
 //! some byte of a published document depends on it.
 
+mod arithmetic;
 mod compare;
 mod number;
 mod sort;
 
+pub use arithmetic::Number;
 pub use compare::{compare_keys, compare_text, is_numeric};
 pub use number::{json_float, text_of, text_of_float};
 pub use sort::sort_by;

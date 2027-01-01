@@ -1,9 +1,12 @@
 //! The outputs a document can be written as.
 
 mod copies;
+mod example;
 mod openapi30;
 mod openapi31;
 mod openapi32;
+mod postman;
+mod reason_phrase;
 mod server_variables;
 mod uir;
 mod upgrade30;
@@ -14,6 +17,7 @@ use crate::diagnostic::Diagnostic;
 use crate::json::{self, Refusal};
 use crate::map::Map;
 use crate::yaml;
+use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
@@ -22,10 +26,11 @@ pub enum Format {
     OpenApi32,
     OpenApi31,
     OpenApi30,
+    Postman,
 }
 
 impl Format {
-    pub const ALL: [Format; 4] = [Format::Full, Format::OpenApi32, Format::OpenApi31, Format::OpenApi30];
+    pub const ALL: [Format; 5] = [Format::Full, Format::OpenApi32, Format::OpenApi31, Format::OpenApi30, Format::Postman];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -33,6 +38,7 @@ impl Format {
             Format::OpenApi32 => "openapi-3.2",
             Format::OpenApi31 => "openapi-3.1",
             Format::OpenApi30 => "openapi-3.0",
+            Format::Postman => "postman",
         }
     }
 
@@ -55,12 +61,14 @@ pub enum Provenance {
 #[derive(Clone, Debug, Default)]
 pub struct Options {
     pub provenance: Provenance,
-    /// Write YAML. The full document is JSON whatever this says.
+    /// Write YAML. The full document and a Postman collection are JSON whatever this says.
     pub yaml: bool,
     /// Keep each node's id, as `x-docuccino-id`.
     pub keep_ids: bool,
     /// The member to write a schema's faker hint under.
     pub mock_faker_key: Option<String>,
+    /// The application's own sample for a `format`, where an output makes up a value.
+    pub format_samples: HashMap<String, String>,
 }
 
 #[derive(Clone, Debug)]
@@ -75,6 +83,10 @@ pub fn emit(document: Map, format: Format, options: &Options) -> Result<Emitted,
     let made = match format {
         Format::Full => {
             let output = json::write(&canonicalize(uir::make(document, options.provenance)).into())?;
+            return Ok(Emitted { output, diagnostics });
+        }
+        Format::Postman => {
+            let output = json::write(&postman::make(document, options, &mut diagnostics)?.into())?;
             return Ok(Emitted { output, diagnostics });
         }
         Format::OpenApi32 => server_variables::complete(openapi32::make(document, options, false, &mut diagnostics), &mut diagnostics),
