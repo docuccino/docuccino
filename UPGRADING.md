@@ -54,6 +54,15 @@ Only if one route answers several methods, as the update route of every `Route::
 - **New links appear.** A response is now linked to the update operations it has the key for. A link names its target by
   id, so these were left out while two operations had one.
 
+### Two hosts that answer one path
+
+Only if your build reports `route.operation-collision` for routes on different hosts, and one of them answers several
+methods.
+
+- **Another of the two may be published.** A document has room for one operation on a path and method. Each method is now
+  decided by itself: the route without a host first, then by the name of the host. Before, a route that also answered
+  `GET` could keep a contested `PUT` from the others. The one left out is reported as before.
+
 ## v0.25.0
 
 One change, for anyone whose document publishes a `500`, and a last part on what a diff across the

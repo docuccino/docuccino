@@ -62,7 +62,7 @@ final readonly class DocumentCompiler
     ) {}
 
     /**
-     * @param  list<OperationFragment>  $fragments  routes sorted by method, path and host, then webhooks
+     * @param  list<OperationFragment>  $fragments  in any order, and the webhooks in theirs ({@see OperationFragment::inOrder()})
      * @param  list<Diagnostic>  $reported  what was reported before there was a document
      * @param  list<OverlayDocument>  $overlays
      * @param  list<DocumentTransformer>  $transformers
@@ -82,6 +82,7 @@ final readonly class DocumentCompiler
         array $collectors = [],
         ?Closure $meanwhile = null,
     ): GenerationResult {
+        $fragments = OperationFragment::inOrder($fragments);
         foreach ($fragments as $fragment) {
             self::collectNotes($fragment, $collectors);
         }
@@ -167,6 +168,7 @@ final readonly class DocumentCompiler
                 $this->identities->stamp($draft->freeze(), $this->identity->operationId($documentId, $method, $path, $host)),
                 $signature,
                 notes: $notes->all(),
+                host: $host,
             );
             array_push($refused, ...$draft->refusedStatuses($signature));
         }
