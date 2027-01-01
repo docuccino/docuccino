@@ -7,6 +7,13 @@ User-facing changes to `docuccino/attributes` — features, fixes, performance w
 taken from the commit messages scoped `attributes`. Entries begin after v0.1.2; older history is in
 the [repository](https://github.com/docuccino/docuccino) git log.
 
+## v0.26.0
+
+### Features
+
+- state every value a parameter or a field takes ([#951](https://github.com/docuccino/docuccino/pull/951))
+- describe every option of every attribute where the editor shows it ([#940](https://github.com/docuccino/docuccino/pull/940))
+
 ## v0.25.1
 
 ### Features

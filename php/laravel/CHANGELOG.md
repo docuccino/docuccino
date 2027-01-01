@@ -7,6 +7,86 @@ User-facing changes to `docuccino/laravel` — features, fixes, performance work
 taken from the commit messages scoped `laravel`. Entries begin after v0.1.2; older history is in
 the [repository](https://github.com/docuccino/docuccino) git log.
 
+## v0.26.0
+
+### Breaking changes
+
+- document a model that writes its own toArray() by what it returns ([#929](https://github.com/docuccino/docuccino/pull/929))
+  - a model overriding `toArray()`, `attributesToArray()`, `getArrayableAttributes()`, `jsonSerialize()` or `toJson()` without calling the framework's version is documented by what it sends rather than by its columns. Regenerate clients built from the document, and update overlays that name a column these models don't send. Any other model's schema is unchanged.
+- document a paginator returned directly as the page Laravel sends ([#928](https://github.com/docuccino/docuccino/pull/928))
+  - the `LengthAwarePaginator` and `Paginator` schemas are gone from the document, and endpoints that return a paginator directly point at a page schema named after the item, such as `PostPaginator`. Regenerate clients built from the document, and update overlays that name the old schemas. If you declared the `page` or `cursor` parameter yourself, your declaration still wins.
+- document an object given to response()->json() without the envelope ([#922](https://github.com/docuccino/docuccino/pull/922))
+  - a Data object, an API resource or a collection of them given to `response()->json()` or `new JsonResponse()` is documented without the `data` envelope, and a page of resources without its links and meta, because the server sends none there. A page of Data objects keeps its own. A JSON:API resource given to them keeps `data`, is `application/json` and has no `included`. There is nothing to change where the document was simply wrong. To really send the envelope, return the object itself, or call `->response()` on a resource or `->toResponse($request)` on a Data object.
+- document a redirect that names no status as the 302 Laravel sends ([#911](https://github.com/docuccino/docuccino/pull/911))
+  - a redirect that passes no status is documented as `302` instead of `3XX`, so generated clients and overlays that name `3XX` on those operations must use `302`. An action's `#[Response]` with another redirect status no longer replaces it; pass that status in the code or add `#[IgnoreResponse(302)]`.
+- state what a request may send as facts ([#903](https://github.com/docuccino/docuccino/pull/903))
+  - `CopiedInputs::move()`, `MovedInputs::add()` and `MovedInputs::of()` take the route's context in place of the operation's draft, and `CopiedInputs::move()` no longer declares that the operation validates its input: its caller does.
+- state what a Query Builder accepts as facts ([#897](https://github.com/docuccino/docuccino/pull/897))
+  - `Docuccino\Laravel\Support\ListValueNames` is now `Docuccino\Core\Extensions\Schema\ListValueNames`. `QueryParameterSpec`, `PageSizeDefaultExtension::record()`, `QueryBuilderParameters::filterParameter()` and `QueryBuilderConfig::filterKey()` are gone. `QueryBuilderParameters::build()`, `PaginatorPageParameter::for()` and `PaginatorPageParameter::size()` take the contribution and answer with facts.
+- leave a route that fails to build out of the document ([#893](https://github.com/docuccino/docuccino/pull/893))
+  - `on_route_error` no longer exists. A route that fails to build is left out of the document, where the default used to publish a stand-in for it; delete the line from `docuccino.yaml`. `DocumentConfig` loses its `onRouteError` property and constructor argument (later positional arguments move up by one) and the constants `ON_ROUTE_ERRORS` and `ON_ROUTE_ERROR_DEFAULT`, and `DocumentConfigFactory::make()` loses its third argument.
+- state what a returned type says of a query as facts ([#876](https://github.com/docuccino/docuccino/pull/876))
+  - `Docuccino\Laravel\Integrations\Support\JsonApiParameters::apply()` and `applyIf()` are gone. Call `facts()` and `factsIf()`, which take the same arguments but the operation, and pass each fact they return to `OperationDraft::state()`.
+- read a paginator's page key apart from publishing it ([#857](https://github.com/docuccino/docuccino/pull/857))
+  - `PaginatorPageParameter::forTerminal()` is replaced by `PaginatorPageKey::of()`, and `QueryBuilderFacts::$paginationArgs` by `$pageKey`. Facts filled in by hand must set `$pageKey`, or no page parameter is published.
+- read #[IgnoreResponse] apart from mapping a throw ([#856](https://github.com/docuccino/docuccino/pull/856))
+  - `IgnoredResponses::sweep()`, `IgnoredResponses::MATCHED_CHANNEL` and `IgnoredResponses::MATCHED_KEY` are gone. They were the build's own bookkeeping; `drops()` and `mapThrow()` are unchanged.
+- write JSON:API page parameters from facts ([#854](https://github.com/docuccino/docuccino/pull/854))
+  - `JsonApiPaginateParameters::build()` takes a third argument, the `Contribution` that states the parameters, and returns a list of `ParameterFact` instead of `QueryParameterSpec`.
+- look up enums through one named-type interface ([#841](https://github.com/docuccino/docuccino/pull/841))
+  - some validation helpers have new signatures; the generated document does not change. `TaggedRules::split()`, `ChoiceValues::of()`, `ChoiceValues::anyType()` and `ChoiceRuleTransformer::names()` take a `SchemaContext` as their last argument. `RuleSetNormalizer::normalize()` no longer takes a second argument: call `TaggedRules::split()` on the rules first.
+- build pages and lists from plain answers ([#838](https://github.com/docuccino/docuccino/pull/838))
+  - three schema helpers have moved; the generated document does not change. Call `EitherKeyed::sent()` for `CollectionKeys::sent()`, `EitherKeyed::orEmpty()` for `ToArrayObject::orEmpty()`, and `TimacdonaldResourceReflector::pageLinks()` for `PageLinks::of()`.
+- hand Laravel's validation answers to the classes that use them ([#837](https://github.com/docuccino/docuccino/pull/837))
+  - some validation helpers have new signatures; the generated document does not change. `RuleSetNormalizer` and `PresenceRuleTransformer` have a required constructor argument. `RuleSetNormalizer::report()` takes a closure and a flag in place of the source class. `BlankString::at()` takes the untrimmed keys as a second argument, and `BlankString::untrimmed()` is gone. `CopiedInputs::movedFrom()` and the `HEADER`, `QUERY` and `PATH` constants are now `MovedInputs::of()` and constants on `MovedInputs`.
+- read settings without the framework's wrapper around them ([#833](https://github.com/docuccino/docuccino/pull/833))
+  - `LaravelRouteResolver` takes an `UnknownDocumentPins` as its second constructor argument, and it has no default. Take the resolver from the container instead of constructing it. The generated document does not change.
+
+### Features
+
+- mention packs where a rule can't be read ([#976](https://github.com/docuccino/docuccino/pull/976))
+- ship a skill that teaches a coding agent to write packs ([#975](https://github.com/docuccino/docuccino/pull/975))
+- document the rules and errors that packs describe ([#974](https://github.com/docuccino/docuccino/pull/974))
+- write the types of a build as a facts bundle ([#870](https://github.com/docuccino/docuccino/pull/870))
+
+### Bug fixes
+
+- build the document where a middleware is a class PHP cannot load ([#1021](https://github.com/docuccino/docuccino/pull/1021))
+- find permission and Sanctum ability middleware by class ([#997](https://github.com/docuccino/docuccino/pull/997))
+- require no member that only() or except() may leave out ([#984](https://github.com/docuccino/docuccino/pull/984))
+- require no member a sparse fieldset may leave out ([#983](https://github.com/docuccino/docuccino/pull/983))
+- use the fragment cache in the rebuilds watch drives ([#979](https://github.com/docuccino/docuccino/pull/979))
+- document a date rule as taking a time ([#971](https://github.com/docuccino/docuccino/pull/971))
+- no longer say that the outputs of a workflow do nothing ([#966](https://github.com/docuccino/docuccino/pull/966))
+- document a decimal as a string of its places or a number ([#965](https://github.com/docuccino/docuccino/pull/965))
+- document a file whose type is not known as any type ([#964](https://github.com/docuccino/docuccino/pull/964))
+- keep the filters beside one that cannot be read ([#963](https://github.com/docuccino/docuccino/pull/963))
+- read the query of a class that holds a QueryBuilder ([#961](https://github.com/docuccino/docuccino/pull/961))
+- document every value two additional() calls on a Data object may send ([#956](https://github.com/docuccino/docuccino/pull/956))
+- document 201 for a resource around any model the action just stored ([#954](https://github.com/docuccino/docuccino/pull/954))
+- ask a handler about each query it can refuse ([#949](https://github.com/docuccino/docuccino/pull/949))
+- document what additional() adds to a Data object ([#948](https://github.com/docuccino/docuccino/pull/948))
+- read the entries of an allow-list that a condition adds ([#945](https://github.com/docuccino/docuccino/pull/945))
+- allow a filter the values it takes beside those of its column ([#944](https://github.com/docuccino/docuccino/pull/944))
+- document a response an action returns beside an error thrown at the same status ([#937](https://github.com/docuccino/docuccino/pull/937))
+- document the status an action writes on the Data object it returns ([#913](https://github.com/docuccino/docuccino/pull/913))
+- say when a field an exclude_if rule guards is ignored ([#909](https://github.com/docuccino/docuccino/pull/909))
+- publish the wrap an action writes on the Data object it returns ([#906](https://github.com/docuccino/docuccino/pull/906))
+- name Data properties in the order laravel-data reads its maps ([#905](https://github.com/docuccino/docuccino/pull/905))
+- let the declaration nearest an action say who may call it ([#902](https://github.com/docuccino/docuccino/pull/902))
+- leave out an operation whose access could not be read ([#900](https://github.com/docuccino/docuccino/pull/900))
+- publish names that are all digits ([#901](https://github.com/docuccino/docuccino/pull/901))
+- let an action's #[BodyParameter] win over its controller's ([#898](https://github.com/docuccino/docuccino/pull/898))
+- keep the type each route answers with when another route is cached ([#894](https://github.com/docuccino/docuccino/pull/894))
+- say nothing narrower than text of a filter registered twice ([#891](https://github.com/docuccino/docuccino/pull/891))
+- document a Query Builder route whose names are all digits ([#890](https://github.com/docuccino/docuccino/pull/890))
+- read a class name in an attribute's type as the file it is written in does ([#853](https://github.com/docuccino/docuccino/pull/853))
+- publish `not_in` on an array as the installed Laravel enforces it, and admit PHPStan 2.4 ([#829](https://github.com/docuccino/docuccino/pull/829))
+
+### Performance
+
+- leave a coverage driver behind when a command starts ([#980](https://github.com/docuccino/docuccino/pull/980))
+
 ## v0.25.1
 
 ### Features

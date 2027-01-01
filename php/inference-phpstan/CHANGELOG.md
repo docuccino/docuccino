@@ -7,6 +7,27 @@ User-facing changes to `docuccino/inference-phpstan` — features, fixes, perfor
 taken from the commit messages scoped `inference-phpstan`. Entries begin after v0.1.2; older history is in
 the [repository](https://github.com/docuccino/docuccino) git log.
 
+## v0.26.0
+
+### Bug fixes
+
+- stop parallel builds from losing parts of the document ([#970](https://github.com/docuccino/docuccino/pull/970))
+- document each arm of a returned choice between responses ([#946](https://github.com/docuccino/docuccino/pull/946))
+- make a resource around whenLoaded() optional, and type whenCounted() ([#943](https://github.com/docuccino/docuccino/pull/943))
+- keep the error body of a respond() callback that reassigns its response ([#942](https://github.com/docuccino/docuccino/pull/942))
+- document an error by the class PHP really throws ([#939](https://github.com/docuccino/docuccino/pull/939))
+- read each arm of a render callback's match knowing the exception it tests for ([#930](https://github.com/docuccino/docuccino/pull/930))
+- rebuild a route when any file a constant's value was written in changes ([#926](https://github.com/docuccino/docuccino/pull/926))
+- publish a plain response as JSON only where it is sent as JSON ([#917](https://github.com/docuccino/docuccino/pull/917))
+- read JSON_FORCE_OBJECT given beside a response's data ([#916](https://github.com/docuccino/docuccino/pull/916))
+- read a validator's message bag as the errors it holds ([#915](https://github.com/docuccino/docuccino/pull/915))
+- read a trait's docblock against the trait's own imports ([#852](https://github.com/docuccino/docuccino/pull/852))
+- a type written self, static or parent names the class it is written in ([#851](https://github.com/docuccino/docuccino/pull/851))
+
+### Performance
+
+- replay only the method a trace asks about ([#1009](https://github.com/docuccino/docuccino/pull/1009))
+
 ## v0.25.1
 
 ### Bug fixes
