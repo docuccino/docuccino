@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use Docuccino\Core\Config\ConfigFile;
+use Docuccino\Core\Pipeline\WorkerCount;
 
 require_once dirname(__DIR__, 2).'/tools/config-reference-sync.php';
 
@@ -523,5 +524,19 @@ it('keeps every exception and every mapping pointed at something that still exis
         $covered = array_filter($declared, static fn (string $key): bool => preg_match($pattern, $key) === 1);
 
         expect($covered)->not->toBeEmpty();
+    }
+});
+
+it('says how many workers a build starts as the code counts them', function (): void {
+    $root = dirname(__DIR__, 2);
+
+    foreach ([
+        'php/laravel/config/docuccino.yaml' => ['up to %2$d, and operations are shared between %1$d of them'],
+        'website/src/content/docs/laravel/reference/configuration.md' => ['up to %2$d, no more than fit', 'shared between %1$d of them'],
+        'website/src/content/docs/laravel/guides/speeding-up-builds.mdx' => ['up to %1$d, and never more', 'than %1$d workers have memory for starts more, up to %2$d.'],
+    ] as $file => $claims) {
+        foreach ($claims as $claim) {
+            expect((string) file_get_contents($root.'/'.$file))->toContain(sprintf($claim, WorkerCount::ENOUGH, WorkerCount::MAX));
+        }
     }
 });
