@@ -471,7 +471,7 @@ examples.
 Files and folders of plain OpenAPI you write by hand, for routes your code doesn't have. Paths are relative to
 your application root and name something inside it, never the root itself; a folder is read with everything
 under it that ends in `.yaml`, `.yml` or `.json`. What they hold joins this document only, and never replaces
-what your code publishes.
+what your code publishes. See [Adding routes by hand](/laravel/guides/adding-routes/).
 
 ### `workflows`
 

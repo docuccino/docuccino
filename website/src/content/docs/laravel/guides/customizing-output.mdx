@@ -6,7 +6,7 @@ description: When inference isn't quite right, choose the right tool — an attr
 import { Tabs, TabItem, Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 
 Docuccino documents your API by reading your code, and most of the time that's all you need. When a
-detail comes out wrong, thin, or in the wrong place, you have three ways to correct it. The trick is
+detail comes out wrong, thin, or in the wrong place, you have a few ways to correct it. The trick is
 picking the right one — the closer a correction lives to the code, the more it survives change.
 
 ## Which tool for which change
@@ -18,9 +18,10 @@ from?*
 | --- | --- | --- |
 | A fact about one operation that inference got wrong, or left thinner than you'd like | Yes | An [attribute or docblock](/laravel/reference/attributes/) at the source |
 | On a route you can't edit — a vendor or third-party package route — or a batch of spec-side tweaks you'd rather keep out of the code | No | An **OpenAPI Overlay** |
+| A whole route your code doesn't have, served by another system | No | A file of OpenAPI under [`additions`](/laravel/guides/adding-routes/) |
 | A rule that should hold across a whole document — naming, wrapping, a synthesized section | Either | [Config](/laravel/reference/configuration/), a representation policy, or a `DocumentTransformer` |
 
-The rest of this guide is about the middle row — Overlays — with a note at the end on when to step
+The rest of this guide is about Overlays, with a note at the end on when to step
 up to a document-wide transformer.
 
 <Aside type="tip" title="Prefer the source when you can">
@@ -87,10 +88,10 @@ create it — the action simply has no effect (and Docuccino warns). So when you
 | An `example` on a response body | `….content['application/json'].example` | `….content['application/json']`, with `update: {example: …}` |
 | A `DELETE` on a documented path | `….['/api/v1/invoices'].delete` | `….['/api/v1/invoices']`, with `update: {delete: {…}}` |
 
-The one thing this pattern doesn't stretch to is a **whole new path**. `$.paths` and the document root
-are the two nodes that can't carry an overlay's provenance record, so targeting either produces a
-document that fails schema validation (`document.schema-invalid`) rather than a new path. Synthesizing
-paths is a [`DocumentTransformer`](#document-wide-changes) job.
+For a **whole new path** or webhook, don't use an overlay. Write it as plain OpenAPI in a file and list that
+file under `additions`: see [Adding routes by hand](/laravel/guides/adding-routes/). A path an overlay adds
+is published, but it has no identity for a [diff](/laravel/guides/diffing/) to follow, so Docuccino reports
+`overlay.new-path`.
 
 ### When they apply — and what wins
 
@@ -133,13 +134,14 @@ unions, or any comparison other than `==` — raises an error diagnostic rather 
 
 Nothing about an overlay fails quietly. Every problem shows up in the build output, so
 `docuccino:export --fail-on=warning` catches a rotten overlay in CI. The
-[diagnostics reference](/laravel/reference/diagnostics/#overlays) carries the same four alongside
-every other code Docuccino emits:
+[diagnostics reference](/laravel/reference/diagnostics/#overlays) carries the same codes alongside
+every other one Docuccino emits:
 
 | Code | Severity | Means |
 | --- | --- | --- |
 | `overlay.invalid` | warning | The file couldn't be parsed — a missing `overlay: 1.0.x` line, a non-list `actions`, or an action with no `target` or no operation. **The whole file is skipped.** |
 | `overlay.target-missing` | warning | The target matched no node; that one action did nothing. |
+| `overlay.new-path` | warning | The action added a whole path or webhook. It is published without an identity; `additions` gives it one. |
 | `overlay.unsupported-selector` | error | The target uses JSONPath outside the supported subset. |
 | `overlay.conflicting-operation` | error | One action declares both `update` and `remove`. Split it in two. |
 
@@ -387,8 +389,8 @@ operation, or synthesize structure programmatically — reach past overlays:
   [configuration reference](/laravel/reference/configuration/#representation).
 - **A `DocumentTransformer`** is a whole-document post-processor that runs after assembly and
   overlays, with the finished document in hand. It's the right tool when you need to touch many
-  operations at once, or build structure from data — generating a set of paths from a manifest, for
-  instance. Every official integration is built with the same extension points — see
+  operations at once, or build structure from data. To add routes you can write down, use
+  [`additions`](/laravel/guides/adding-routes/) instead. Every official integration is built with the same extension points — see
   [writing an integration](/extending/extension-authoring/).
 
 <CardGrid>

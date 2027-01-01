@@ -177,6 +177,7 @@ export default defineConfig({
 					label: 'Guides',
 					items: [
 						{ label: 'Customizing the output', slug: 'laravel/guides/customizing-output' },
+						{ label: 'Adding routes by hand', slug: 'laravel/guides/adding-routes' },
 						{ label: 'Packs', slug: 'laravel/guides/packs' },
 						{ label: 'The viewer', slug: 'laravel/guides/viewer' },
 						{ label: 'Multiple documents', slug: 'laravel/guides/multiple-documents' },

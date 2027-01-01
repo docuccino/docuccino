@@ -1486,9 +1486,15 @@ identities or the content hash (architecture N5 — documented, not a hashing ch
 RouteResolvers → RouteCollection
   → per route (isolated try/catch, cacheable):
       RouteContextBuilder → OperationPipeline (phased) → OperationFragment
-  → Assembler (merge, hoist/dedupe components, apply overlays, DocumentTransformers)
+  → Assembler (merge, hoist/dedupe components, add the OpenAPI of `additions`, apply overlays,
+    DocumentTransformers)
   → Canonicalizer → Validator (bundled UIR schema) → Emitters
 ```
+
+`additions` (`Docuccino\Core\Additions`) is OpenAPI written by hand. It joins once the code's components have
+their published names, so that no file can change one, and before everything that reads the whole document. It
+only ever adds: what the document has stays. Its operations carry the identity the same route of the code would
+and the producer `integration:additions`, which is how contract coverage knows to leave them out.
 
 Phases: `Parameters | Request | Responses | Errors | Security | Overrides | Finalize`.
 Per-route failure → the route is left out + error diagnostic. Never a partial operation: one that
@@ -2610,7 +2616,7 @@ back-compat read of the old flat `security.sanctum` / `passport` / `query_builde
 config bag and that digest is EMITTED as `document.configHash`, so an absolute path anywhere in a
 document's config would fold the generating machine's filesystem layout into a committed artifact: two
 checkouts of the same app at different paths could never emit the same bytes. `ConfigPaths` — the
-single owner of the path-key table (`content.dir`, `export.path`, `info.description.file`, `overlays`)
+single owner of the path-key table (`content.dir`, `export.path`, `info.description.file`, `overlays`, `additions`)
 — therefore rewrites every path-like value that sits INSIDE the app base path to its base-relative
 form at config-read time, in `DocumentConfigFactory::make()`, the one choke point every command, the
 viewer and the pipeline share. The hash then follows a path's MEANING, not its spelling:
