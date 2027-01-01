@@ -35,8 +35,8 @@ use Throwable;
  * hash. Two operations contesting one slot — duplicate identities, or a path and method a fragment
  * already holds, where paths differing only by parameter names are one path — are error diagnostics, and the first claimant keeps the slot; nothing is ever
  * silently overwritten. "First" is a content order and not an arrival one, which is what the second
- * obligation of docs/design/uir-and-extensions.md §2 "A contested published slot" requires: the caller
- * hands the fragments over sorted by method, URI and host. A document transformer that throws is an error diagnostic too, never an
+ * obligation of docs/design/uir-and-extensions.md §2 "A contested published slot" requires:
+ * {@see DocumentCompiler} hands the fragments over in the order of {@see OperationFragment::inOrder()}. A document transformer that throws is an error diagnostic too, never an
  * exception out of the build ({@see transformerFailed()}).
  *
  * @internal

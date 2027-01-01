@@ -1269,8 +1269,8 @@ sites named below are where each SHAPE is worked out, not a census of the produc
 2. **The answer is a function of the contributors, never of the order they arrived.** Deterministic is
    not enough — a first-come winner is stable per build and still reassigns meaning when an unrelated
    route is added. Where a producer does keep the first of several, "first" has to be a CONTENT order
-   something sorted it into: the adapter hands the assembler its fragments sorted by method, URI and
-   host, and the content compiler sorts its pages by source path, which is what makes
+   something sorted it into: the compiler hands the assembler its fragments sorted by method, path and
+   host, whoever found them, and the content compiler sorts its pages by source path, which is what makes
    `Pipeline\Assembler::buildPaths()` and the slug dedup in `Content\ContentResolver::resolve()`
    legitimate rather than lucky. A producer relying on that owes the sentence saying so.
 3. **Whatever is dropped is named in a diagnostic**, and the message identifies the LOSER — naming
