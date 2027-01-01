@@ -24,6 +24,7 @@ function refused_documents(): array
     $media = static fn (array $types): string => '{"paths":{"/a":{"get":{"responses":{"200":{"content":{"a/b":'.$ref('mediaTypes', 'M0').'}}}}}},"components":{"mediaTypes":{'.implode(',', array_map(static fn (string $type, int $i): string => '"M'.$i.'":'.$type, $types, array_keys($types))).'}}}';
     $calls = static fn (array $names): string => '{"get":{"callbacks":{"c":{'.implode(',', array_map(static fn (string $name, int $i): string => '"u'.$i.'":'.$ref('pathItems', $name), $names, array_keys($names))).'}}}}';
     $items = static fn (array $items): string => '{"paths":{"/a":'.$ref('pathItems', 'P0').'},"components":{"pathItems":{'.implode(',', array_map(static fn (string $item, int $i): string => '"P'.$i.'":'.$item, $items, array_keys($items))).'}}}';
+    $schema = '{"type":"object","properties":{'.implode(',', array_map(static fn (int $i): string => '"p'.$i.'":'.$ref('schemas', "S$i"), range(0, 59))).'}}';
 
     return [
         'refused/holds-itself' => [$media([$holds('M0')]), $endless, $both],
@@ -34,6 +35,7 @@ function refused_documents(): array
         'refused/path-items-doubling' => [$items([...array_map(static fn (int $i): string => $calls(["P$i", "P$i"]), range(1, 40)), '{}']), $large, $only30],
         // One inside itself is left out, and there are still more ways through them than can be written.
         'refused/path-items-all-in-all' => [$items(array_fill(0, 20, $calls(array_map(static fn (int $i): string => "P$i", range(0, 19))))), $large, $only30],
+        'refused/schemas-all-in-all' => ['{"paths":{"/a":{"post":{"requestBody":{"content":{"application/json":{"schema":'.$schema.'}}}}}},"components":{"schemas":{'.implode(',', array_map(static fn (int $i): string => '"S'.$i.'":'.$schema, range(0, 59))).'}}}', $large, ['postman', 'postman.samples']],
     ];
 }
 

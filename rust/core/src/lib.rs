@@ -14,6 +14,7 @@ mod keywords;
 mod map;
 mod php;
 mod pointer;
+mod refs;
 mod value;
 mod yaml;
 
@@ -161,5 +162,18 @@ mod tests {
             ",0".repeat(10_000)
         );
         assert_eq!(refusal(&json, Format::OpenApi30, true), Some(Error::Refused(Refusal::TooLarge)));
+    }
+
+    /// Each refers to all the others, so a made up value doubles many times over at every level.
+    #[test]
+    fn refuses_schemas_that_would_take_for_ever_to_show() {
+        let properties: Vec<String> = (0..60).map(|at| format!(r##""p{at}":{{"$ref":"#/components/schemas/S{at}"}}"##)).collect();
+        let schema = format!(r#"{{"type":"object","properties":{{{}}}}}"#, properties.join(","));
+        let schemas: Vec<String> = (0..60).map(|at| format!(r#""S{at}":{schema}"#)).collect();
+        let json = format!(
+            r#"{{"paths":{{"/a":{{"post":{{"requestBody":{{"content":{{"application/json":{{"schema":{schema}}}}}}}}}}}}},"components":{{"schemas":{{{}}}}}}}"#,
+            schemas.join(",")
+        );
+        assert_eq!(refusal(&json, Format::Postman, false), Some(Error::Refused(Refusal::TooLarge)));
     }
 }

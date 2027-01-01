@@ -1,6 +1,7 @@
 //! One value of a document.
 
 use crate::map::Map;
+use crate::php;
 
 /// A document's values, as PHP holds them. PHP has one array for lists and maps both, so a JSON object it reads
 /// becomes an array **unless that would lose which one it was**: `{}` and `{"0": …}` are kept as objects.
@@ -81,6 +82,15 @@ impl Value {
             Value::List(items) => items,
             Value::Map(map) => map.into_iter().map(|(_, value)| value).collect(),
             _ => Vec::new(),
+        }
+    }
+
+    /// What PHP has under a key of an array, a list's keys being its places.
+    pub fn member(&self, key: &str) -> Option<&Value> {
+        match self {
+            Value::Map(map) => map.raw(key),
+            Value::List(items) => items.iter().enumerate().find(|(index, _)| php::is_index(key, *index)).map(|(_, item)| item),
+            _ => None,
         }
     }
 
