@@ -467,6 +467,11 @@ return InvoiceData::from($invoice)->additional(['paid' => true]); // → { "allO
 Several calls are merged as Spatie merges them: the later value of a member counts, and a member that only one
 side of a ternary gives is documented as optional, with any value.
 
+An `->only()` or `->except()` in that same `return` leaves members out, so none is required in that response,
+nor in the objects below it. It refers to a component of its own, `InvoiceDataSparse`, and your other operations
+keep `InvoiceData` with its `required` list. Where the names are written out and none is a member your document
+has, as in `->except('code')` for a `#[Hidden]` one, the response is still documented as `InvoiceData`.
+
 Spatie adds the wrap only when the object itself is the response, returned as it is or through
 `->toResponse($request)`. `response()->json($data)` and `new JsonResponse($data)` send it without one, and are
 documented without one. A paginated collection keeps its envelope either way.
@@ -599,6 +604,9 @@ surfaced, because Spatie's own base implementations allow nothing:
 The allow-list itself isn't enumerated — reading it would mean running your method — so each parameter
 is documented as a free comma-separated string. Describe one yourself with `#[QueryParameter]` and
 your prose leads, with "Values are separated by `,`." kept beneath it.
+
+Where a request may send `only` or `except`, no member of the returned object is required, and the operation refers
+to the same `InvoiceDataSparse` component.
 
 ### Response links
 

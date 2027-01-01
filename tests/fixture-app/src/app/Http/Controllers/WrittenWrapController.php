@@ -91,6 +91,13 @@ final class WrittenWrapController extends Controller
             ->additional($request->boolean('chief') ? ['role' => 'editor', 'desk' => 'news'] : []);
     }
 
+    public function withFewerMembers(Request $request): AuthorData
+    {
+        return AuthorData::from(['name' => 'a', 'email' => 'a@example.com'])
+            ->only(...$request->array('fields'))
+            ->wrap('author');
+    }
+
     public function computed(Request $request): AuthorData
     {
         return AuthorData::from(['name' => 'a', 'email' => 'a@example.com'])->wrap($request->string('key')->value());
