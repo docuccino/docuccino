@@ -137,7 +137,7 @@ final class SourceMap
     }
 
     /**
-     * Each offset as a line and a column, counting the lines once across all of them.
+     * Each offset as a line and a column, reading the text once across all of them.
      *
      * @param  list<int>  $offsets
      * @return array<int, SourcePosition>
@@ -148,16 +148,18 @@ final class SourceMap
         sort($offsets);
 
         $positions = [];
-        $line = 1;
+        $line = $column = 1;
         $counted = 0;
         foreach ($offsets as $offset) {
-            $line += substr_count($this->text, "\n", $counted, $offset - $counted);
+            // Only what lies between two of them, or a text of one long line is read again for each.
+            $passed = substr($this->text, $counted, $offset - $counted);
             $counted = $offset;
 
-            $break = $offset === 0 ? false : strrpos($this->text, "\n", $offset - strlen($this->text) - 1);
-            $start = $break === false ? 0 : $break + 1;
+            $break = strrpos($passed, "\n");
+            $line += substr_count($passed, "\n");
+            $column = $break === false ? $column + mb_strlen($passed, 'UTF-8') : mb_strlen(substr($passed, $break + 1), 'UTF-8') + 1;
 
-            $positions[$offset] = new SourcePosition($line, mb_strlen(substr($this->text, $start, $offset - $start), 'UTF-8') + 1);
+            $positions[$offset] = new SourcePosition($line, $column);
         }
 
         return $positions;
