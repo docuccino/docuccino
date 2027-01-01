@@ -53,7 +53,9 @@ The route's `403` is documented too, wherever the document publishes
 [error responses](/laravel/documenting/errors/#implicit-responses-middleware-bindings--validation). The
 package's middleware refuses a guest with the same `403` it gives a user without the role or permission,
 so a route behind it alone documents no `401`. Put `auth` in front of it and the route documents both.
-It counts under whatever alias you registered the middleware as, or by class name.
+All of this holds under whatever alias you registered the middleware as, or by class name.
+
+If you wrote the middleware yourself, [describe it in a pack](/extending/packs/#middleware).
 
 <Tabs>
 	<TabItem label="Your code">

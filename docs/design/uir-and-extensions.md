@@ -1308,9 +1308,8 @@ rule, not the resolution.
 **Deduplication is not a merge, and it is the one case owing no diagnostic.** Where the slot key IS the
 member's whole published form, a contest cannot happen: two contributors landing on one key said
 exactly the same thing, so nothing is dropped and there is nothing to report. That is how the
-authorization requirements a route enforces are held (`Integrations\Permission\PermissionExtension`
-and `Integrations\Sanctum\SanctumAbilitiesExtension` key each requirement by the JSON of the array it
-publishes, so one middleware written two ways is one entry), and how `Support\Arr::distinctValues()`
+authorization requirements a route enforces are held (`Packs\PackMiddleware::distinct()` keys each
+requirement by all of it, so one middleware written two ways is one entry), and how `Support\Arr::distinctValues()`
 holds an `enum`'s values for the canonicalizer and for `x-enum-varnames` alike. The thing to check at
 one of these is that the key really is the whole published member: dedupe by one key and publish
 another and the slot silently becomes a function of which contributors happened to collide.

@@ -10,8 +10,8 @@ use Docuccino\Core\Inference\ActionRef;
 use Docuccino\Core\Inference\NullTypeEngine;
 use Docuccino\Core\Inference\ThrownException;
 use Docuccino\Laravel\Integrations\Passport\PassportIntegration;
-use Docuccino\Laravel\Integrations\Permission\PermissionIntegration;
-use Docuccino\Laravel\Integrations\Sanctum\SanctumIntegration;
+use Docuccino\Laravel\Integrations\Permission\PermissionExtension;
+use Docuccino\Laravel\Integrations\Sanctum\SanctumAbilitiesExtension;
 use Docuccino\Laravel\Registry\IntegrationToggles;
 use Docuccino\Laravel\Support\MiddlewareClasses;
 use Docuccino\Laravel\Support\RouteAuthentication;
@@ -94,7 +94,7 @@ function shownDenial(?array $denial): ?array
 /** @return array<string, array<string, mixed>> */
 function packageAuthenticators(): array
 {
-    return [...PassportIntegration::authenticators(), ...SanctumIntegration::authenticators()];
+    return [...PassportIntegration::authenticators(), ...SanctumAbilitiesExtension::authenticators()];
 }
 
 /**
@@ -242,7 +242,7 @@ it('finds no denial on an entry that names no scope, or on middleware that is no
  */
 it("names what spatie's middleware throws at a guest and at a member lacking what it names", function (string $class): void {
     $member = bootPermissionTables();
-    $thrown = PermissionIntegration::authenticators()[$class];
+    $thrown = PermissionExtension::authenticators()[$class];
     $answers = static function (object $middleware): array {
         $request = Request::create('/api/things', 'GET', server: ['HTTP_ACCEPT' => 'application/json']);
         try {
@@ -260,12 +260,12 @@ it("names what spatie's middleware throws at a guest and at a member lacking wha
     expect($thrown)->not->toHaveKey('guest')
         ->and($guest)->toBe([$thrown['denied'], $thrown['deniedStatus']])
         ->and($answers(app($class)))->toBe([$thrown['denied'], $thrown['deniedStatus']]);
-})->with(array_keys(PermissionIntegration::authenticators()));
+})->with(array_keys(PermissionExtension::authenticators()));
 
 it('accounts for every middleware class spatie/laravel-permission ships', function (): void {
     $directory = dirname((string) (new ReflectionClass(PermissionMiddleware::class))->getFileName());
     $shipped = array_map(static fn (string $file): string => 'Spatie\\Permission\\Middleware\\'.basename($file, '.php'), (array) glob($directory.'/*.php'));
-    $listed = array_keys(PermissionIntegration::authenticators());
+    $listed = array_keys(PermissionExtension::authenticators());
     sort($shipped);
     sort($listed);
 
