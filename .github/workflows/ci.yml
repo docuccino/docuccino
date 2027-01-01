@@ -453,23 +453,18 @@ jobs:
     # blocks every PR permanently — or silently stops gating the new one. One
     # aggregator keeps the required set at exactly one stable name.
     #
-    # `always()` plus an explicit result check, NOT a bare `needs:`: a job that is
-    # skipped rather than run reports "skipped", which required status checks accept
-    # as passing. Without this the gate would go green on a suite that never ran.
+    # `always()` plus a check that asks every job for SUCCESS, NOT a bare `needs:`: a job that is skipped
+    # rather than run reports "skipped", which required status checks accept as passing. Nor a list of bad
+    # results: a macOS job no runner ever took ended as none of failure, cancelled and skipped here, and
+    # the gate went green on a suite that never ran.
     if: always()
     steps:
       - name: Require every CI job to have succeeded
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          # Bracket notation where a name has a hyphen: in a property path it parses
-          # as subtraction in a GitHub expression.
-          echo "::error::CI gate failed — lint=${{ needs.lint.result }}" \
-               "quality=${{ needs.quality.result }}" \
-               "schema-copies=${{ needs['schema-copies'].result }}" \
-               "go=${{ needs.go.result }}" \
-               "rust=${{ needs.rust.result }}" \
-               "rust-platforms=${{ needs['rust-platforms'].result }}" \
-               "coverage=${{ needs.coverage.result }}" \
-               "types=${{ needs.types.result }}" \
-               "fixture=${{ needs.fixture.result }}"
-          exit 1
+          bad=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key)=\(.value.result)"' <<<"$NEEDS")
+          if [ -n "$bad" ]; then
+            echo "::error::CI gate failed — ${bad//$'\n'/ }"
+            exit 1
+          fi
