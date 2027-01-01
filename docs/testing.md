@@ -234,6 +234,12 @@ Run a few seeds after changing how declarations meet each other or what the buil
 attributes in one order, over a filter published as an object, once lost its properties with the whole
 suite green; seed 1 finds that.
 
+## Comparing the Rust core with PHP's
+
+`composer compare:rust` writes some 1,500 documents in every format with `php/core` and with `rust/core`, and fails on
+any byte or diagnostic that differs. It needs cargo. Run it after changing an emitter, the canonicalizer, the
+checks of an output or a diagnostic of theirs, on either side: [rust/README.md](../rust/README.md).
+
 ## Running coverage locally
 
 Line coverage needs a coverage driver. The project uses **pcov** (fast, statement-level):

@@ -124,6 +124,9 @@ What lives where:
   classes; run `go vet ./... && go test ./...` there after a change.
 - `php/inference-phpstan` — `docuccino/inference-phpstan`, PHPStan/Larastan inference behind
   core's `TypeEngine`.
+- `rust/core` — the canonical form and the output formats in Rust, which every language's package will share. Nothing
+  calls it yet. A change to how `php/core` writes an output is made there too:
+  [rust/README.md](rust/README.md).
 - `php/laravel` — `docuccino/laravel`, the Laravel adapter (provider, config, commands, viewer,
   integrations).
 - `spec/` — `docuccino/spec`, the versioned UIR JSON Schemas, served at spec.docuccino.app by that
