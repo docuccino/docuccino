@@ -1,0 +1,40 @@
+[package]
+name = "docuccino-core"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.101"
+license = "MIT"
+publish = false
+description = "Docuccino's shared core: the canonical form of a document and its output formats"
+
+[lib]
+name = "docuccino_core"
+
+[[bin]]
+name = "docuccino-core"
+path = "src/main.rs"
+
+[dependencies]
+# A map that keeps the order its members were added in, which is what a PHP array is. MIT or Apache-2.0.
+indexmap = "2"
+# The published OpenAPI schemas state patterns, and the check of our own output has to run them. MIT or Apache-2.0,
+# and its tables of characters (in `regex-syntax`) are also under Unicode-3.0.
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+# A document may hold anything, so nothing it holds may stop the program.
+[lints.clippy]
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+string_slice = "deny"
+unreachable = "deny"
+unwrap_used = "deny"
