@@ -23,11 +23,11 @@ use Docuccino\Core\Support\JsonValue;
  * The documents are shared out between workers, `--part=<n>` being one of them.
  */
 
-/** The fewest documents of each kind, and outputs of each job, that count as a comparison. */
-const FEWEST = ['fixture' => 150, 'bundle' => 5, 'odd' => 240, 'random' => 100, 'output' => 300];
-
-/** Formats only the PHP core writes. */
-const PHP_ONLY = ['arazzo'];
+/**
+ * The fewest documents of each kind, and outputs of each job, that count as a comparison. Few documents have a workflow,
+ * and without one there is nothing in an Arazzo output.
+ */
+const FEWEST = ['fixture' => 150, 'bundle' => 5, 'odd' => 240, 'random' => 100, 'output' => 300, 'arazzo output' => 15];
 
 /**
  * Where the PHP core stops and rust/core does not, so there is nothing to compare: why, the message of its error, and the
@@ -56,7 +56,7 @@ const PHP_STOPS = [
 function rust_jobs(): array
 {
     $jobs = [];
-    foreach (array_diff(Formats::ids(), PHP_ONLY) as $format) {
+    foreach (Formats::ids() as $format) {
         if ($format === 'full') {
             foreach (ProvenanceLevel::cases() as $level) {
                 $jobs["full.$level->value"] = [$format, ['--provenance', $level->value], new EmitOptions(provenance: $level)];
@@ -68,6 +68,11 @@ function rust_jobs(): array
         if ($format === 'postman') {
             $samples = ['date' => '2030-12-31', 'uuid' => '', 'color' => '#fff'];
             $jobs['postman.samples'] = [$format, ['--yaml', '--format-samples', json_encode($samples, JSON_THROW_ON_ERROR)], new EmitOptions(yaml: true, formatSamples: $samples)];
+
+            continue;
+        }
+        if ($format === 'arazzo') {
+            $jobs['arazzo.yaml'] = [$format, ['--yaml', '--source-url', 'api.yaml'], new EmitOptions(yaml: true, sourceUrl: 'api.yaml')];
 
             continue;
         }
@@ -248,7 +253,7 @@ function too_few(array $found, int $random): array
     }
     foreach (array_keys(rust_jobs()) as $job) {
         $count = $found['outputs'][$job]['written'] ?? 0;
-        $fewest = FEWEST['output'];
+        $fewest = FEWEST[str_starts_with($job, 'arazzo') ? 'arazzo output' : 'output'];
         if ($count < $fewest) {
             $short[] = "$count outputs of $job, and there should be $fewest";
         }
@@ -326,9 +331,6 @@ if (conventional_is_entry_script(__FILE__)) {
     echo 'Refused '.$found['refused as listed'].", each one listed in compare-rust/refused-documents.php.\n";
     foreach ($found['left out'] as $why => $count) {
         echo "Left out $count: $why.\n";
-    }
-    foreach (PHP_ONLY as $format) {
-        echo "Not compared: $format, which only the PHP core writes.\n";
     }
     $short = $files === [] ? too_few($found, $random) : [];
     foreach ($short as $message) {

@@ -148,6 +148,13 @@ return $cases + [
         array_chunk(range(95, 605), 6),
     )).'}}',
     'postman-formats' => $in('{"type":"object","properties":{'.implode(',', array_map(static fn (string $format): string => '"'.$format.'":{"type":"string","format":"'.$format.'"}', [...FormatSamples::formats(), 'color', 'int32'])).'}}'),
+    'workflows' => '{"info":{"title":null,"version":2},"paths":{"/a":{"get":{"operationId":"list","x-docuccino":{"id":"op1"},"responses":{"200":{},"404":{}}},"put":{"operationId":"","x-docuccino":{"id":"op2"}},"post":{"operationId":"make","x-docuccino":{"id":"op3"},"responses":{"200":{},"201":{}}},"patch":{"operationId":"first","x-docuccino":{"id":"twice"}}},"/b":{"$ref":"#/components/pathItems/B"}},"webhooks":{"w":{"post":{"operationId":"hook","x-docuccino":{"id":"twice"},"responses":{"204\n":{}}}}},"components":{"pathItems":{"B":{"get":{"operationId":"shared","x-docuccino":{"id":"op4"}}}}},"x-docuccino":{"workflows":[
+        {"id":"one","summary":"s","inputs":{"type":"object","properties":{},"required":[],"patternProperties":{"0":{"items":{}}},"allOf":[{},{"not":{}}],"default":{},"x-a":[],"items":[],"mapping":[],"discriminator":{"mapping":{"0":"a"}},"dependentRequired":{"0":[]},"dependencies":{"a":[]},"examples":[{}],"enum":[{},[]],"unknown":{}},"steps":[
+            {"id":"a","operation":"op1","description":"","parameters":[{"name":"p","in":"query","value":{"context":"c","selector":"s","type":"t"}},{"name":"q","in":"query","value":{"a":1}},{"name":"r","value":{}},{"name":"s","value":[{}]},{"name":"t"}],"body":{"contentType":"application/json","payload":{}},"outputs":{"a.b":"$response.body","a b":"x","0":"y"}},
+            {"id":"b","operation":"op2"},{"id":"c","operation":"nowhere"},{"id":"d e","operation":"op3"},{"id":"f\n","operation":"op3","outputs":{"0":"a","1":"b"}},{"id":"g","operation":"twice"},{"id":"h","operation":"op4"}],"outputs":{"o":"$steps.a.outputs.0","\u202e":"x"}},
+        {"id":"two words","steps":[{"id":"a","operation":"op1"}]},{"id":"empty","steps":[{"id":"a","operation":"nowhere"}]},{"id":"listed","inputs":{"0":{},"1":1},"steps":[{"id":"a","operation":"op1"}]}]}}',
+    'workflows-lost' => '{"x-docuccino":{"workflows":[{"id":"a","steps":[{"id":"a","operation":"nowhere"}]}]}}',
+    'workflows-deep' => '{"paths":{"/a":{"get":{"operationId":"o","x-docuccino":{"id":"o"}}}},"x-docuccino":{"workflows":[{"id":"a","inputs":'.$nest(140, '{"not":', '}', '{}').',"steps":[{"id":"a","operation":"o"}]}]}}',
     // Every character up to U+0100 and the odd ones after it, alone, first and in the middle of text.
     'characters' => $data((string) json_encode(array_merge(...array_map(
         static fn (int $code): array => [mb_chr($code), mb_chr($code).'a', 'a'.mb_chr($code).'b', 'a'.mb_chr($code)."\nb"],
