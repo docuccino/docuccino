@@ -436,6 +436,8 @@ final class SchemaComparator
         $nullable = null;
 
         foreach ($map as $member => $value) {
+            $member = (string) $member;
+
             if (ComponentRefs::isAside($member)) {
                 continue;
             }
@@ -1015,7 +1017,7 @@ final class SchemaComparator
                 $child.'.'.$member,
                 $breaking,
                 'schema.discriminator-'.$suffix,
-                $member,
+                (string) $member,
                 $move['old'],
                 $move['new'],
             );

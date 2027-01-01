@@ -124,7 +124,7 @@ impl<'a> Examples<'a> {
                     None => return Some(None),
                     Some(Value::Null) => {}
                     Some(value) if value.is_array() || value.json_object().is_some() => {
-                        merged = Map::spread([merged, value.into_members().unwrap_or_default()]);
+                        merged = Map::overlaid([merged, value.into_members().unwrap_or_default()]);
                     }
                     Some(value) => scalar = scalar.or(Some(value)),
                 }

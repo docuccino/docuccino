@@ -755,7 +755,7 @@ final class DocumentDiffer
         $out = [];
 
         foreach ($scheme as $member => $value) {
-            if (in_array($member, self::SCHEME_PROSE, true) || str_starts_with($member, 'x-')) {
+            if (in_array($member, self::SCHEME_PROSE, true) || str_starts_with((string) $member, 'x-')) {
                 continue;
             }
 
@@ -893,6 +893,7 @@ final class DocumentDiffer
         $out = [];
 
         foreach (self::pathItems($document) as $path => [$item, $webhook]) {
+            $path = (string) $path;
             [$item] = $refs->resolvePathItem($item);
 
             foreach (PathOperations::of($item) as [$method, $written, $op]) {
@@ -957,7 +958,7 @@ final class DocumentDiffer
             [, $ref] = $refs->resolvePathItem($item);
 
             if ($ref !== null) {
-                $out[$path] = [$ref, $webhook === null ? ChangeSubject::pathItem($path) : ChangeSubject::webhookPathItem($webhook)];
+                $out[$path] = [$ref, $webhook === null ? ChangeSubject::pathItem((string) $path) : ChangeSubject::webhookPathItem($webhook)];
             }
         }
 

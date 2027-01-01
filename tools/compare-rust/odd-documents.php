@@ -94,7 +94,7 @@ return $cases + [
     'invalid-many' => '{"openapi":"3.2.0","info":{"title":1},"paths":{"a":{},"/b":{"get":{"responses":{"20":{},"ok":{"description":1}},"parameters":['.implode(',', array_fill(0, 60, '{"name":1,"in":"nowhere"}')).']}}}}',
     'invalid-key-newline' => '{"openapi":"3.2.0","info":{"title":"T","version":"1"},"paths":{"/a":{"get":{"operationId":"x","responses":{"200\n":{"description":"d"},"default":{"description":"d"}}},"post":{"operationId":"x"}}}}',
     'operation-ids' => '{"openapi":"3.2.0","info":{"title":"T","version":"1"},"paths":{"/a":{"get":{"operationId":"1"},"post":{"operationId":"1"},"put":{"operationId":"b\u202e"},"patch":{"operationId":"b\u202e"}}}}',
-    'spread-renumbers' => $in('{"5":1,"7":2,"anyOf":[{"type":"null"},{"$ref":"#/components/schemas/A"}]}', ',"components":{"schemas":{"A":{"3":4,"type":["string","null"],"anyOf":[{"type":"null"},{"type":"string","9":1}]}}}'),
+    'number-members-merged' => $in('{"5":1,"7":2,"anyOf":[{"type":"null"},{"$ref":"#/components/schemas/A"}]}', ',"components":{"schemas":{"A":{"3":4,"type":["string","null"],"anyOf":[{"type":"null"},{"type":"string","9":1}]}}}'),
     'null-types' => $in('{"type":["string","integer","null"],"minLength":1,"minimum":2,"5":1,"anyOf":null}'),
     'type-list-numeric-key' => $in('{"type":["string","integer"],"5":1}'),
     'openapi30' => '{"openapi":"3.0.3","info":{"title":"T","version":"1"},"paths":{"/a":{"get":{"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"nullable":true,"allOf":[{"$ref":"#/components/schemas/A"}],"4":1}}}}}}}},"components":{"schemas":{"A":{"type":"string","nullable":true,"exclusiveMinimum":true,"minimum":1.0},"B":{"$ref":"#/components/schemas/A","description":"d","5":1}}}}',

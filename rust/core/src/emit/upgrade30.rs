@@ -213,7 +213,7 @@ impl Upgrade<'_> {
         }
         if !schema.has("type") {
             if self.for_30 {
-                return measured(Map::spread([schema, Map::new().with("nullable", true)]), &heights);
+                return measured(Map::overlaid([schema, Map::new().with("nullable", true)]), &heights);
             }
             return self.untyped_nullable(schema, heights, at);
         }
@@ -262,7 +262,7 @@ impl Upgrade<'_> {
         let height = 1 + deepest(&whole, &heights).max(wrapper.max(2));
         let null = Map::new().with("type", "null").into();
         let any_of = vec![only.unwrap_or_else(|| branch.into()), null];
-        (Map::spread([whole, Map::new().with("anyOf", any_of)]), height)
+        (Map::overlaid([whole, Map::new().with("anyOf", any_of)]), height)
     }
 }
 

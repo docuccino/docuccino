@@ -34,15 +34,11 @@ Both cores write every document in every format, and any byte or diagnostic that
 A document that came out different is saved in `build/compare-rust`, to run again alone. Found one among the random
 documents? Add the smallest form of it to the odd ones.
 
-It also fails when it compared too little, and prints what it left out. Two kinds of document cannot be compared, and
-both are **listed**, so nothing is left out because one side says so:
-
-- `PHP_STOPS` has the errors that stop the PHP core itself, each with the documents that show it. Any other error is a
-  difference, and so is one of these in another document. Random documents may cause them too.
-- `tools/compare-rust/refused-documents.php` has small documents that ask for an endless or an enormous output, which PHP
-  has no limit for. Each has the outputs that must be refused and the reason, and their number has to be exact.
-
-Any other refusal is held against what PHP does with the same document.
+It also fails when it compared too little, and prints what it left out. An error that stops the PHP core is a
+difference. Documents that cannot be compared are **listed**, so nothing is left out because one side says so:
+`tools/compare-rust/refused-documents.php` has small documents that ask for an endless or an enormous output, which PHP
+has no limit for. Each has the outputs that must be refused and the reason, and their number has to be exact. Any other
+refusal is held against what PHP does with the same document.
 
 ## Changing an output
 

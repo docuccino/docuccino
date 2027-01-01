@@ -1639,6 +1639,29 @@ method, `rescue()`, a narrower catch, a rethrowing catch and a retry from inside
 first four fails with `CalleeCatches::around()` answering null, and the rethrow row fails with the rethrow
 rule taken out of `EnclosingCatches`.
 
+## A name that is a number
+
+JSON names every member with text. PHP keeps an array key like `"7"` as the number 7, so a property called
+`2024`, a tag called `1` or a scheme called `7` is no longer a string the moment it is used as a key.
+
+*Instances*, three ways it goes wrong:
+
+- **It stops.** The key goes to a parameter typed `string` and strict types throw: a tag, a security scheme and an
+  unknown keyword in the outputs, a path item and a property in the differ, a `$fillable` column in the adapter.
+- **It is renamed.** `[...$a, ...$b]` and `array_merge()` number such keys again from 0, so `{"5": x}` was written as
+  `{"0": x}` in the 3.0 output, in an example merged from `allOf` and in the members `with()` adds to a resource.
+- **It is skipped.** `is_string($key)` meant to leave out the places of a list, and left out the scheme `7` too. The
+  differ then held a scheme every operation requires to be one nobody uses, and called breaking it safe.
+
+*The tell.* A `foreach` over a map an author names, whose key reaches a typed parameter, an `is_string()` or a list
+that is published. A spread or an `array_merge()` of two such maps. A closure that PHP calls itself, as
+`array_filter()` does, is no instance: it turns the number back into text.
+
+*The fix that worked.* Cast at the loop, `array_replace()` for two maps, and `array_is_list()` to tell a place from a
+name. `NumberNamedMembersTest` writes and compares each document twice, with the thing called `7` and called `n7`, and
+wants the same answer. To look for more, run PHPStan once with `reportUnsafeArrayStringKeyCasting: detect`. Most of
+what it reports is harmless, so it is not on.
+
 ## A walk that reads a shared node once per use
 
 OpenAPI shares by reference, and a reader that follows a reference reads the node it lands on again at
