@@ -54,6 +54,13 @@ Only if one route answers several methods, as the update route of every `Route::
 - **New links appear.** A response is now linked to the update operations it has the key for. A link names its target by
   id, so these were left out while two operations had one.
 
+### Operations under `additionalOperations`
+
+Only if an overlay or a document transformer writes `additionalOperations`, OpenAPI 3.2's place for other methods.
+
+- **The document changes once.** Those operations are now ordered like any other, so the bytes, the `contentHash` and
+  maybe the order of their parameters differ from the last build. They mean the same.
+
 ### Two hosts that answer one path
 
 Only if your build reports `route.operation-collision` for routes on different hosts, and one of them answers several
