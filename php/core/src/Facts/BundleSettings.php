@@ -55,20 +55,37 @@ final readonly class BundleSettings
 
     /**
      * What a setting has to be to be written or read; any other value is left out with a problem, and answers as one
-     * nobody set. A list names what it may say. `security.document` is not here: the audit of the document reports what
-     * is wrong in it, and leaving it out would say that anybody may call.
+     * nobody set. A list names what it may say. What may hold a value of any shape has a row for each part, so one
+     * nested too deep costs that part and not what is beside it. `security.document` is not here: the audit of the
+     * document reports what is wrong in it, and leaving it out would say that anybody may call.
      */
     private const array SHAPES = ['document' => [
         'info' => 'an object',
         'info.title' => 'text',
         'info.version' => 'text',
+        'info.*' => 'anything',
         'servers' => 'a list of objects',
+        'servers.*.*' => 'anything',
         'security.schemes' => 'an object',
+        'security.schemes.*' => 'an object',
+        'security.schemes.*.*' => 'anything',
         'tags.default_strategy' => DocumentConfig::TAG_STRATEGIES,
         'tags.definitions' => 'a list of objects',
+        'tags.definitions.*.name' => 'text',
+        'tags.definitions.*.summary' => 'text',
+        'tags.definitions.*.description' => 'text',
+        'tags.definitions.*.parent' => 'text',
+        'tags.definitions.*.kind' => 'text',
+        'tags.definitions.*.weight' => 'a whole number',
         'content.dir' => 'a path inside the project',
         'examples.recordings' => 'a path inside the project',
         'workflows.*' => 'an object',
+        'workflows.*.summary' => 'text',
+        'workflows.*.description' => 'text',
+        'workflows.*.inputs' => 'an object',
+        'workflows.*.inputs.*' => 'anything',
+        'workflows.*.outputs' => 'an object',
+        'workflows.*.outputs.*' => 'anything',
         'representation.operation_id' => RepresentationPolicy::OPERATION_IDS,
         'representation.nullable' => RepresentationPolicy::NULLABLE_STYLES,
         'representation.filters' => RepresentationPolicy::FILTER_STYLES,
@@ -77,12 +94,15 @@ final readonly class BundleSettings
         'representation.errors.components' => 'true or false',
         'representation.pagination.components' => 'true or false',
         'representation.examples.formats' => 'an object',
+        'representation.examples.formats.*' => 'text',
         'versioning' => DocumentConfig::VERSIONING_POLICIES,
         'api_version.header' => 'text',
     ], 'lint' => [
         '*.enabled' => 'true or false',
         '*.allow' => 'a list',
+        '*.allow.*' => 'text',
         'leakage.patterns' => 'an object',
+        'leakage.patterns.*' => 'text',
     ]];
 
     /** @param  array<string, mixed>  $lint */
@@ -178,6 +198,8 @@ final readonly class BundleSettings
      * @param  array<string, mixed>  $settings
      * @param  'document'|'lint'  $section
      * @return array<string, mixed>
+     *
+     * @throws UnreadableBundleException where who may call is nested too deep, as no part of that can be left out safely
      */
     private static function usable(array $settings, string $section, ValueReader $problems, bool $reportsUnread = false): array
     {
@@ -190,11 +212,9 @@ final readonly class BundleSettings
             $problems->report($at, 'is not a setting this reads');
         }
 
-        foreach ($picked as $member => $value) {
-            if (is_array($value) && TypeReader::nestsPast($value, UnreadableBundleException::MAX_NESTING - 3)) {
-                $problems->report("settings.{$section}.{$member}", UnreadableBundleException::TOO_DEEP);
-                unset($picked[$member]);
-            }
+        $required = Hydrate::map($picked['security'] ?? null)['document'] ?? null;
+        if (is_array($required) && TypeReader::nestsPast($required, UnreadableBundleException::MAX_NESTING - 4)) {
+            throw UnreadableBundleException::tooDeep("settings.{$section}.security.document");
         }
 
         return $picked;
@@ -205,18 +225,28 @@ final readonly class BundleSettings
      *
      * @param  list<string>  $path
      * @param  string|list<string>  $shape
+     * @param  int  $levels  how many a bundle has left for this value
      */
-    private static function shaped(mixed $value, array $path, string|array $shape, string $at, ValueReader $problems): mixed
+    private static function shaped(mixed $value, array $path, string|array $shape, string $at, ValueReader $problems, int $levels = UnreadableBundleException::MAX_NESTING - 2): mixed
     {
         if ($value === null) {
             return null;
         }
         if ($path === []) {
+            if (is_array($value) && $shape === 'anything' && TypeReader::nestsPast($value, $levels)) {
+                $problems->report($at, UnreadableBundleException::TOO_DEEP);
+
+                return null;
+            }
+
+            $isObject = static fn (mixed $value): bool => is_array($value) && ($value === [] || ! array_is_list($value));
             $fits = match ($shape) {
-                'an object' => is_array($value) && ($value === [] || ! array_is_list($value)),
+                'anything' => true,
+                'an object' => $isObject($value),
                 'a list' => is_array($value) && array_is_list($value),
-                'a list of objects' => is_array($value) && array_is_list($value) && array_all($value, static fn (mixed $one): bool => is_array($one)),
+                'a list of objects' => is_array($value) && array_is_list($value) && array_all($value, $isObject),
                 'text' => is_string($value),
+                'a whole number' => is_int($value),
                 'true or false' => is_bool($value),
                 'a path inside the project' => $value === '' || (is_string($value) && preg_match(ValueReader::TEXT, $value) === 1 && ValueReader::isInProject($value)),
                 default => is_array($shape) && in_array($value, $shape, true),
@@ -233,18 +263,19 @@ final readonly class BundleSettings
             return null;
         }
 
+        $isList = array_is_list($value);
         $inner = array_slice($path, 1);
         foreach ($path[0] === '*' ? array_keys($value) : array_keys(array_intersect_key($value, [$path[0] => true])) as $member) {
             // A key with nothing after it stays: a workflow may be no more than its name.
             if ($value[$member] !== null) {
-                $value[$member] = self::shaped($value[$member], $inner, $shape, "{$at}.{$member}", $problems);
+                $value[$member] = self::shaped($value[$member], $inner, $shape, "{$at}.{$member}", $problems, $levels - 1);
                 if ($value[$member] === null) {
                     unset($value[$member]);
                 }
             }
         }
 
-        return $value;
+        return $isList ? array_values($value) : $value;
     }
 
     /** With an empty map as YAML has it here, which is an empty array. */
