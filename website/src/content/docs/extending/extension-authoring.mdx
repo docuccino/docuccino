@@ -228,6 +228,12 @@ than a matter of tie-breaks — and a cycle between them fails the build loudly 
 picking an order. Ties break by priority descending, then class name, then registration index, so the
 emitted bytes never depend on which provider registered first.
 
+A `DocumentTransformer` is the exception. All of yours run together, in one place: after equal error
+responses are shared, and before an older [API version](/laravel/guides/api-versioning/) is made. So each
+works on today's shape, whichever version the document is. `#[ExtensionOrder]` orders yours among
+themselves, and an order that doesn't hold against Docuccino's own is reported as
+[`extension.order-unheeded`](/laravel/reference/diagnostics/#configuration).
+
 Because your `supports()` only claims your own types, running early is safe: everything you don't
 claim falls straight through to the built-ins.
 

@@ -126,6 +126,7 @@ final class DocumentGenerator
 
         // Discoverability: one info diagnostic per installed-but-disabled integration (design §4).
         $bag->addAll(IntegrationToggles::diagnostics($document));
+        $bag->addAll($resolved->diagnostics);
 
         $unhashableMapper = TagMapperKeying::unhashableMapper($document);
         if ($this->cache->enabled() && $unhashableMapper !== null) {

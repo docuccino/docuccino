@@ -565,8 +565,9 @@ core:    finish(document) → lint, canonicalise, validate, emit
 ```
 
 There are no callbacks across the boundary, so the same shape works for a subprocess, WebAssembly or a
-direct call. It does fix an order: core transformers before the host's, lints after both. Today they
-share one priority list, so moving across needs an audit of `#[ExtensionOrder]`.
+direct call. It does fix an order, which PHP has already: the host's transformers run together, after equal errors are
+shared and before an older version of the API is made. One that asks for another place with `#[ExtensionOrder]` is
+reported. A bundle carries no code, so whoever writes one names each transformer the document will lack.
 
 ### Growing the core itself
 
@@ -979,7 +980,6 @@ adapter states the versions it supports and degrades with a diagnostic outside t
   adapter that can see the disagreement should report it.
 - **Binary delivery for PHP.** Per-platform Composer packages or a verified download, and what happens on a
   platform we do not build for.
-- **Transformer order.** Whether any existing extension depends on running between two core transformers.
 - **Pack trust.** A pack holds no code, but one from a dependency can still change a document. Should the
   build list the packs it applied?
 - **Plans per database.** PostgreSQL, MySQL and SQLite describe plans differently. The reduced form is

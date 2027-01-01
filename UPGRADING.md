@@ -6,6 +6,26 @@ full record either way.
 
 ## v0.26.0
 
+### A document transformer that orders itself around Docuccino's
+
+Only if you, or a package you installed, registered a `DocumentTransformer`.
+
+- **All of them now run in one place**: after equal error responses are shared, and before an older API version is
+  made. Where each ran used to depend on its priority and its class name, so one of no stated order in `App\` ran
+  before the errors were shared, and saw each error body inline. It now finds a `$ref` to the shared response in
+  `components.responses`. Follow the reference, or change the shared one.
+- **On a versioned document it always works on today's shape.** One that ran after the version was made, such as with
+  `Priorities::LAST`, saw the names of that version. Write it for the names your code has: the version's changes are
+  applied to what it leaves.
+- **`#[ExtensionOrder]` still orders your own among themselves.** One whose stated order no longer
+  holds, such as `before: [SharedErrorResponses::class]` or `Priorities::LAST`, is reported as
+  [`extension.order-unheeded`](https://docs.docuccino.app/laravel/reference/diagnostics/), a warning, so a build that
+  fails on warnings fails until you correct it. One with no order stated, or a priority above `0`, moved behind the
+  shared errors too and is not reported, so read its output once.
+- **To change an error response before equal ones are shared**, write an
+  [`ErrorResponseFinalizer`](https://docs.docuccino.app/extending/extension-authoring/#the-contracts) in place of a
+  transformer with `before: [SharedErrorResponses::class]`.
+
 ### An answer at a key that is no status
 
 Only if an extension of your own, or a `#[Response]`, gives an answer at something else than a status.

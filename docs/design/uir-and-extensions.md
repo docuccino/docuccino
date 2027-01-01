@@ -1918,6 +1918,8 @@ when a registration path exists and the `emit()` signature settles.
 
 - Ordering: `#[ExtensionOrder(priority: 0, before: [...], after: [...])]` — topo sort,
   tie-break priority desc then FQCN. Built-ins publish `Priorities::*` constants.
+- `DocumentTransformer`s of an application run together, between sharing errors and making an older API version
+  (`TransformerOrder`); the attribute orders them among themselves only.
 - `TypeToSchema` / `ExceptionToResponse` are chains: first `supports()` wins; returning
   null defers — a user extension `before: [SpatieDataToSchema::class]` intercepts
   specific classes only.

@@ -591,10 +591,9 @@ another published name a generated client turns into another type. Two ways, bot
 | Route | Reach for it when |
 | --- | --- |
 | A Data class per status, pointed at with [`#[Response(status: 422, type: …)]`](/laravel/reference/attributes/#response) | The statuses really are separate types in your application. |
-| A `DocumentTransformer` carrying `#[ExtensionOrder(before: [SharedErrorResponses::class])]` | The class stays one class and you want the document to say more than the class does. Running ahead of the shared-error hoist means your per-status shapes are the ones that get hoisted. |
+| An `ErrorResponseFinalizer` | The class stays one class and you want the document to say more than the class does. It sees each error response before equal ones are shared, so your per-status shapes are the ones that get shared. |
 
-Both contracts are covered in [writing extensions](/extending/extension-authoring/#the-contracts), and
-the ordering attribute in [controlling order](/extending/extension-authoring/#controlling-order).
+The contract is covered in [writing extensions](/extending/extension-authoring/#the-contracts).
 
 :::caution
 An overlay can't do this. Overlays are applied *before* document transformers run, so the shared error
