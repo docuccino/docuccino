@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Docuccino\Laravel\Tests\Support;
 
 use Closure;
+use Docuccino\Core\Content\CompiledContent;
 use Docuccino\Core\Content\ContentCompiler;
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Emit\UirEmitter;
@@ -13,12 +14,14 @@ use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Facts\ValueReader;
 use Docuccino\Core\Inference\TypeEngine;
 use Docuccino\Core\Links\ResponseLinkAssembly;
+use Docuccino\Core\Lint\DocumentLint;
 use Docuccino\Core\Pipeline\DocumentCompiler;
 use Docuccino\Core\Pipeline\GenerationResult;
 use Docuccino\Core\Pipeline\OperationFragment;
 use Docuccino\Core\Provenance\MessagePaths;
 use Docuccino\Core\Versioning\ApiVersionTransformer;
 use Docuccino\Core\Versioning\DeclaredVersions;
+use Docuccino\Laravel\Config\BuildConfig;
 use Docuccino\Laravel\Config\DocumentConfigFactory;
 use Docuccino\Laravel\Facts\FactsWriter;
 use Docuccino\Laravel\Pipeline\DocumentGenerator;
@@ -114,7 +117,7 @@ final class BundledBuild
     {
         $problems = new ValueReader;
         $versions = $kept['versions'];
-        $json = FactsWriter::write($kept['fragments'], $kept['registered'], $kept['components'], $kept['config'], app(MessagePaths::class), [...$kept['reported'], ...$versions['diagnostics'] ?? []], $problems, $versions['declared'] ?? null, app(ExtensionRegistry::class)->resolve(app(), DefaultExtensions::all($kept['config']), $kept['extensions'])->ownTransformers);
+        $json = FactsWriter::write($kept['fragments'], $kept['registered'], $kept['components'], $kept['config'], app(MessagePaths::class), [...$kept['reported'], ...$versions['diagnostics'] ?? []], $problems, $versions['declared'] ?? null, app(ExtensionRegistry::class)->resolve(app(), DefaultExtensions::all($kept['config']), $kept['extensions'])->ownTransformers, app(BuildConfig::class)->section('lint'));
         expect($problems->problems())->toBe([]);
 
         return WrittenBundle::checked($json);
@@ -126,7 +129,7 @@ final class BundledBuild
         $resolved = app(ExtensionRegistry::class)->resolve(app(), DefaultExtensions::all($config), []);
         // Of what the compiler brings itself, the application's own would be fed by the adapter.
         $ofCore = static fn (object $extension): bool => str_starts_with($extension::class, 'Docuccino\\Core\\')
-            && ! $extension instanceof ApiVersionTransformer && ! $extension instanceof ResponseLinkAssembly;
+            && ! $extension instanceof ApiVersionTransformer && ! $extension instanceof ResponseLinkAssembly && ! $extension instanceof DocumentLint;
         $collectors = array_values(array_filter($resolved->routeNoteCollectors, $ofCore));
         foreach ($collectors as $collector) {
             $collector->forget();
@@ -134,8 +137,8 @@ final class BundledBuild
 
         return self::outcome(app(DocumentCompiler::class)->compileBundle(
             $json,
-            $config,
-            app(ContentCompiler::class)->compile($config)[0],
+            null,
+            static fn (DocumentConfig $config): CompiledContent => app(ContentCompiler::class)->compile($config)[0],
             transformers: array_values(array_filter($resolved->documentTransformers, $ofCore)),
             collectors: $collectors,
         ));

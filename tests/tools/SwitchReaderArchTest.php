@@ -49,6 +49,7 @@ function allowedSwitchReads(): array
         'php/core/src/Emit/Postman/Url.php::raw' => [1, 'a Postman query row this emitter wrote, `disabled`'],
         'php/core/src/Links/ResponseLinks.php::internal' => [1, 'OAS operation `x-internal`'],
         'php/core/src/Facts/ApiVersionsReader.php::edit' => [1, 'the `required` of a bundle\'s removed field, which ValueReader::flag() reports where it is no boolean'],
+        'php/core/src/Facts/BundleSettings.php::read' => [1, 'the `isOnlyDocument` of a bundle, which ValueReader::flag() reports where it is no boolean'],
 
         // ---- Fragment/DType serialisation. Both ends are this package: what is read back is what
         // ---- `toArray()` wrote, so a non-boolean there is a bug in us and not a value to report.

@@ -65,6 +65,7 @@ Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
 | `facts` | The format version |
 | `adapter` | Name, version, language, framework |
 | `packages` | Installed packages and their resolved versions |
+| `settings` | What the core needs of `docuccino.yaml`, from an adapter that reads the file itself |
 | `securitySchemes` | What each scheme named by a `security` fact is. One in `docuccino.yaml` with the same name wins, with a diagnostic when they differ |
 | `responses` | Each answer the application shares between operations itself, which a fact names with `sharedResponse` |
 | `packs` | Packs the adapter found, inlined (§6) |
@@ -77,8 +78,14 @@ Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
 Document settings stay in `docuccino.yaml`, which the core reads directly. A bundle holds one document's operations,
 because what is found of one depends on those settings.
 
-One thing an adapter knows has no place here yet: the application's own URL, which is the server where
-`docuccino.yaml` names none.
+PHP reads the file itself, since code of the application can change what it says, and sends `settings`: what the core
+needs, by a closed list (`BundleSettings`), and the hash of the whole. The rest is left where it is, because a bundle can
+leave the machine and a settings file may hold what its author never meant to send. `servers` has the application's own
+URL where the file names none. Tags go through code as well, so PHP sends each operation's as they are published, as a
+fact, and no `group`.
+
+A bundle is still not as public as its document. The `allow` lists of the lints and the `patterns` of the leakage lint are
+in it, and no document shows those. The core takes a directory that `settings` names only inside the project it runs in.
 
 ### Facts
 

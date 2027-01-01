@@ -7,6 +7,7 @@ namespace Docuccino\Core\Facts;
 use Docuccino\Core\Contract\Pointer;
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Draft\OperationDraft;
+use Docuccino\Core\Extensions\Context\DocumentConfig;
 use Docuccino\Core\Extensions\Context\RepresentationPolicy;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Extensions\Schema\ComponentRegistry;
@@ -70,23 +71,26 @@ final class FactsBundle
     /** @var list<Diagnostic> */
     private array $diagnostics = [];
 
-    /** @param  list<array<string, mixed>>|null  $documentSecurity */
+    /** @var list<array<string, mixed>>|null what an operation that names no requirement of its own asks for */
+    private readonly ?array $documentSecurity;
+
+    /** @param  array<string, mixed>|null  $lint  what the bundle says of the lints, or null where it has no settings */
     private function __construct(
         private readonly ValueReader $reader,
-        private readonly ?array $documentSecurity,
-    ) {}
+        public readonly DocumentConfig $document,
+        public readonly ?array $lint,
+    ) {
+        $this->documentSecurity = $document->documentSecurity();
+    }
 
     /**
-     * @param  list<array<string, mixed>>|null  $documentSecurity  what the settings of the document ask of an operation
-     *                                                             that names no requirement of its own
-     * @param  string  $enumNaming  how the document spells the names of an enum
+     * @param  DocumentConfig|null  $document  the settings of the document, where the caller has read them itself
      *
      * @throws UnreadableBundleException where it is not a bundle of a version this knows, or a part it must have is missing
      */
-    public static function read(string $json, ?array $documentSecurity = null, string $enumNaming = RepresentationPolicy::DEFAULT_ENUM_NAMING): self
+    public static function read(string $json, ?DocumentConfig $document = null): self
     {
         $reader = new ValueReader;
-        $bundle = new self($reader, $documentSecurity);
 
         if (strlen($json) > self::MAX_BYTES) {
             throw new UnreadableBundleException('bundle', 'has more than '.self::MAX_BYTES.' bytes', 'Split the application over several documents.');
@@ -114,7 +118,10 @@ final class FactsBundle
         }
 
         ValueReader::required($root, ['adapter', 'packages', 'types', 'operations'], 'bundle');
-        $reader->reportUnread($root, ['facts', 'adapter', 'packages', 'securitySchemes', 'responses', 'types', 'operations', 'webhooks', 'apiVersions', 'diagnostics'], 'bundle');
+        $settings = array_key_exists('settings', $root) ? BundleSettings::read($root['settings'], $reader) : null;
+        $document ??= $settings->document ?? new DocumentConfig('default', ['title' => DocumentConfig::DEFAULT_TITLE, 'version' => DocumentConfig::DEFAULT_VERSION]);
+        $bundle = new self($reader, $document, $settings?->lint);
+        $reader->reportUnread($root, ['facts', 'adapter', 'packages', 'settings', 'securitySchemes', 'responses', 'types', 'operations', 'webhooks', 'apiVersions', 'diagnostics'], 'bundle');
 
         if (array_key_exists('securitySchemes', $root)) {
             $bundle->securitySchemes($root['securitySchemes']);
@@ -125,7 +132,7 @@ final class FactsBundle
                 $bundle->sent[$prefix.Pointer::escape((string) $key)] = true;
             }
         }
-        $bundle->types = TypeReader::read($root['types'], $reader, $enumNaming);
+        $bundle->types = TypeReader::read($root['types'], $reader, RepresentationPolicy::fromConfig($document->representation)->enumNaming);
 
         if (array_key_exists('responses', $root)) {
             $bundle->responses($root['responses']);

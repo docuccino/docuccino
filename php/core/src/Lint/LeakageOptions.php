@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Config;
-
-use Docuccino\Core\Lint\SensitiveFieldLintOptions;
+namespace Docuccino\Core\Lint;
 
 /**
  * The `lint.leakage` bag as the core options object.
