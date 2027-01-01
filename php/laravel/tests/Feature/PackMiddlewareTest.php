@@ -318,6 +318,26 @@ it('reports a middleware name the application does not have, once for each name'
     expect($this->reports['route.middleware-unknown'])->toBe(['The middleware "rolle" is no alias, group or class the application has, so nothing it asks of a caller is documented. 1 other route names it too.']);
 });
 
+it('builds the document where a middleware is a class PHP cannot load', function (): void {
+    $broken = static function (string $class): void {
+        if ($class === 'App\\Http\\Middleware\\ZzBroken') {
+            throw new Error('ZzBroken extends a class that is not installed.');
+        }
+    };
+    spl_autoload_register($broken, prepend: true);
+
+    try {
+        app(Router::class)->get('api/broken', static fn () => response()->json([]))->middleware('App\\Http\\Middleware\\ZzBroken');
+        $operation = ($this->build)([], ['role:a']);
+    } finally {
+        spl_autoload_unregister($broken);
+    }
+
+    // It is there, so nobody is told to look for a misspelt name.
+    expect($operation)->toHaveKey('operationId')
+        ->and($this->reports)->not->toHaveKey('route.middleware-unknown');
+});
+
 /** An application may give the package's middleware another name, and the requirement it enforces is the same. */
 it("documents spatie's middleware under an alias of the application's", function (): void {
     setBuild('documents.default.integrations.permission.enabled', true);
