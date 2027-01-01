@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Extensions\Context\DocumentConfig;
+use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Facts\FactsBundle;
 use Docuccino\Core\Facts\ParameterFact;
 use Docuccino\Core\Facts\UnreadableBundleException;
@@ -760,6 +761,30 @@ it('accepts anything where a type leads to one that was not read', function (arr
     'by a type that accepts anything because of it' => [['schema' => ['not' => ['$ref' => '#/components/schemas/b']]], ['b' => ['name' => 'B', 'schema' => ['items' => ['$ref' => '#/components/schemas/gone']]]], 'attribute', 'gone'],
     'found, and not declared' => [['type' => ['kind' => 'ref', 'type' => 'gone']], [], 'inference', 'gone'],
     'not at all' => [['schema' => ['not' => ['$ref' => '#/components/schemas/b']]], ['b' => ['name' => 'B', 'schema' => ['type' => 'null']]], 'attribute', null],
+]);
+
+/** PHP keeps a key like `7` as a number, so each place that takes a keyword as text has to be told. */
+it('reads a schema with a member named by a number as any other', function (array $fact, Closure $in) use ($bundle): void {
+    $schema = ['type' => 'string', '7' => ['type' => 'string'], 'allOf' => [['3' => 1]], 'properties' => (object) ['7' => ['type' => 'string', '7' => 1]], 'required' => ['7']];
+    $read = FactsBundle::read($bundle(static function (array &$bundle) use ($fact, $schema): void {
+        $bundle['types'] = (object) ['7' => ['identity' => 'a', 'name' => 'A', 'namespace' => ['N'], 'schema' => $schema], '8' => ['identity' => 'a', 'name' => 'A', 'namespace' => ['N'], 'schema' => $schema]];
+        $bundle['operations'][0]['facts'] = [[...$bundle['operations'][0]['facts'][0], 'presence' => null, 'name' => null, 'type' => null, ...$fact, 'schema' => $schema]];
+        $bundle['operations'][0]['facts'][0] = array_filter($bundle['operations'][0]['facts'][0], static fn (mixed $member): bool => $member !== null);
+    }));
+    $operation = OperationDraft::keepingFacts();
+    foreach ($read->facts('GET', '/links/{link}') ?? [] as $stated) {
+        $operation->state($stated);
+    }
+    $read->fileTypes(new ComponentRegistry);
+
+    expect($read->problems())->toBe([])
+        ->and($operation->factData())->toHaveCount(1)
+        ->and($in($operation->freeze()->toArray())['7'])->toBe(['type' => 'string']);
+})->with([
+    'of a parameter' => [['fact' => 'parameter', 'affects' => 'query', 'name' => 'a', 'default' => 'x'], static fn (array $out): array => $out['parameters'][0]['schema']],
+    'of a body' => [['fact' => 'body', 'affects' => 'body', 'mediaTypes' => ['application/json']], static fn (array $out): array => $out['requestBody']['content']['application/json']['schema']],
+    'of a response' => [['fact' => 'response', 'affects' => 'response:200', 'status' => 200, 'mediaType' => 'application/json'], static fn (array $out): array => $out['responses']['200']['content']['application/json']['schema']],
+    'of an error' => [['fact' => 'error', 'affects' => 'response:409', 'status' => 409, 'mediaType' => 'application/json'], static fn (array $out): array => $out['responses']['409']['content']['application/json']['schema']],
 ]);
 
 /** OpenAPI has every path parameter required, and a document that leaves it out of one is not valid. */
