@@ -420,11 +420,13 @@ Codes from OpenAPI Overlays. See [Customizing the output](/laravel/guides/custom
 | `overlay.invalid` | warning | An overlay file couldn't be read as an overlay, so it was skipped entirely | The message quotes the problem. Check the file parses and carries the overlay members |
 | `overlay.conflicting-operation` | error | An overlay action declares both `update` and `remove`, and an action carries exactly one operation | Split it into two actions |
 | `overlay.unsupported-selector` | error | An overlay target uses a selector Docuccino doesn't resolve | Rewrite it with the supported subset: object members, array indexes, and `[?(@.field=='value')]` equality filters — see [the target selector](/laravel/guides/customizing-output/#the-target-selector) |
+| `overlay.new-path` | warning | An overlay added a whole path or webhook. It is published, but it has no identity, so a [diff](/laravel/guides/diffing/) can't follow it, and nothing checked it | Write it as OpenAPI in a file listed under [`additions`](/laravel/guides/adding-routes/) |
 | `overlay.target-missing` | warning | An overlay target matched no node, so the action did nothing | Check the target against the document you're overlaying — overlays edit what already exists |
 
 ## Additions
 
-Codes from the OpenAPI files a document lists under `additions`.
+Codes from the OpenAPI files a document lists under `additions`. See [Adding routes by
+hand](/laravel/guides/adding-routes/).
 
 | Code | Severity | Means | What to do |
 |---|---|---|---|

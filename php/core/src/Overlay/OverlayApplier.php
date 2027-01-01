@@ -6,6 +6,7 @@ namespace Docuccino\Core\Overlay;
 
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Diagnostics\Severity;
+use Docuccino\Core\Document\DocumentMembers;
 use Docuccino\Core\Extensions\Schema\EnumDecoration;
 use Docuccino\Core\Support\Arr;
 
@@ -17,7 +18,8 @@ use Docuccino\Core\Support\Arr;
  *
  * Every value an `update` changes is recorded in the affected node's `x-docuccino.provenance`
  * (`producer`/`layer: overlay`, prior value in `overrode`), so the "why is it documented this way"
- * trail survives regeneration. An unsupported selector errors, a target matching nothing warns —
+ * trail survives regeneration. A map of names (`paths`, `properties`) is no node and takes no record: each
+ * member of it that changed does. An unsupported selector errors, a target matching nothing warns —
  * never a silent skip.
  *
  * @internal
@@ -86,7 +88,7 @@ final class OverlayApplier
 
         return $action->remove
             ? $this->applyRemove($document, $paths)
-            : $this->applyUpdate($document, $paths, $action->update);
+            : $this->applyUpdate($document, $paths, $action->update, $diagnostics);
     }
 
     /**
@@ -124,12 +126,21 @@ final class OverlayApplier
     /**
      * @param  array<string, mixed>  $document
      * @param  list<list<int|string>>  $paths
+     * @param  list<Diagnostic>  $diagnostics
      * @return array<string, mixed>
      */
-    private function applyUpdate(array $document, array $paths, mixed $update): array
+    private function applyUpdate(array $document, array $paths, mixed $update, array &$diagnostics): array
     {
         foreach ($paths as $path) {
             $old = Arr::valueAt($document, $path);
+
+            if (self::isMap($update) && ($path === [] || self::holdsNames($document, $path))) {
+                foreach ((array) $update as $name => $value) {
+                    $document = $this->applyNamed($document, [...$path, $name], $value, $diagnostics);
+                }
+
+                continue;
+            }
 
             if (self::isMap($old) && self::isMap($update)) {
                 /** @var array<string, mixed> $oldMap */
@@ -154,6 +165,63 @@ final class OverlayApplier
         }
 
         return $document;
+    }
+
+    /**
+     * One member of a map of names or of the document itself, there already or not.
+     *
+     * @param  array<string, mixed>  $document
+     * @param  non-empty-list<int|string>  $path
+     * @param  list<Diagnostic>  $diagnostics
+     * @return array<string, mixed>
+     */
+    private function applyNamed(array $document, array $path, mixed $value, array &$diagnostics): array
+    {
+        $old = Arr::valueAt($document, $path);
+        if (self::isMap($value) && (self::isMap($old) || self::holdsNames($document, $path))) {
+            return $this->applyUpdate($document, [$path], $value, $diagnostics);
+        }
+
+        if ($old === null && count($path) === 2 && in_array($path[0], ['paths', 'webhooks'], true)) {
+            $diagnostics[] = new Diagnostic(
+                severity: Severity::Warning,
+                code: 'overlay.new-path',
+                message: sprintf('An overlay added the %s "%s". It has no identity, so a diff cannot follow it from one version to the next, and nothing checked it.', $path[0] === 'paths' ? 'path' : 'webhook', $path[1]),
+                help: 'Write it as OpenAPI in a file of its own, and list that file under `additions` of the document. An overlay is for changing what is there.',
+            );
+        }
+
+        // Nothing may stand beside a `$ref`, and no member of the document itself is recorded on.
+        if (self::isMap($value) && is_array($value) && ! isset($value['$ref']) && count($path) > 1) {
+            $value = Arr::stringKeyed($value);
+            $value = self::attachProvenance($value, array_keys($value), []);
+        }
+
+        return Arr::stringKeyed($this->setAt($document, $path, $value));
+    }
+
+    /**
+     * Whether what is at the path is a map of names, as {@see DocumentMembers} reads the members on the way.
+     *
+     * @param  array<string, mixed>  $document
+     * @param  list<int|string>  $path
+     */
+    private static function holdsNames(array $document, array $path): bool
+    {
+        $node = $document;
+        $map = null;
+        foreach ($path as $key) {
+            $node = is_array($node) ? $node[$key] ?? null : null;
+            if (is_int($key)) {
+                $map = null;
+            } elseif (DocumentMembers::holdsData($key, $node, $map)) {
+                return false;
+            } else {
+                $map = DocumentMembers::nameMap($key, $map);
+            }
+        }
+
+        return $map !== null && ! (is_array($node) && $node !== [] && array_is_list($node));
     }
 
     /**

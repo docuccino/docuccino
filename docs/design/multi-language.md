@@ -479,13 +479,14 @@ list, because its author then vouches for it. No setting does so for all of them
 
 ## 6. Extending the core
 
-Four ways, simplest first. All but packs exist today.
+Five ways, simplest first. All but packs exist today.
 
 | | What it is | Use it to |
 |---|---|---|
 | **Config** | `docuccino.yaml` | Choose between things the core already does |
 | **Pack** (new) | YAML or JSON | Say what an unfamiliar rule, type, error or middleware means |
 | **Overlay** | OpenAPI Overlay files | Correct the finished document |
+| **Additions** | Plain OpenAPI files | Add routes the code does not have |
 | **Code** | An extension in the host language | Do anything needing logic or the application's own code |
 
 ### Packs

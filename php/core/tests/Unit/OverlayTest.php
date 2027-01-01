@@ -228,3 +228,57 @@ it('takes the names of a list with it where an overlay states another', function
     'with names of its own' => ['$.components.schemas.State', ['enum' => ['b'], 'x-enum-varnames' => ['Bee']], ['type' => 'string', 'enum' => ['b'], 'x-enum-varnames' => ['Bee']]],
     'the same list' => ['$.components.schemas.State', ['enum' => ['a', 'b'], 'x-enumDescriptions' => ['a' => 'z']], ['type' => 'string', 'enum' => ['a', 'b'], 'x-enum-varnames' => ['A', 'B'], 'x-enumDescriptions' => ['a' => 'z', 'b' => 'y']]],
 ]);
+
+it('records an update of a map of names on what it holds, so the document stays valid', function (string $target, array $update, array $at): void {
+    $result = (new OverlayApplier)->apply(workedExample(), overlayWith([['target' => $target, 'update' => $update]]));
+    $node = $result->document;
+    foreach ($at as $key) {
+        $node = $node[$key];
+    }
+
+    expect((new Validator)->validate($result->document)->errors)->toBe([])
+        ->and(json_encode($node['x-docuccino']))->toContain('"producer":"overlay"')
+        ->and($result->document['paths'])->not->toHaveKey('x-docuccino');
+})->with(static function (): array {
+    $ok = ['responses' => ['200' => ['description' => 'OK']]];
+
+    return [
+        'a path there already' => ['$.paths', ['/api/v1/forms' => ['get' => ['summary' => 'Changed']]], ['paths', '/api/v1/forms']],
+        'a new path' => ['$.paths', ['/new' => ['get' => $ok]], ['paths', '/new']],
+        'a path, by way of the document' => ['$', ['paths' => ['/api/v1/forms' => ['get' => ['summary' => 'Changed']]]], ['paths', '/api/v1/forms']],
+        'the first webhook, by way of the document' => ['$', ['webhooks' => ['form.made' => ['post' => $ok]]], ['webhooks', 'form.made']],
+        'a schema' => ['$.components.schemas', ['New' => ['type' => 'string']], ['components', 'schemas', 'New']],
+        'a response' => ["$.paths['/api/v1/forms'].get.responses", ['418' => ['description' => 'A teapot']], ['paths', '/api/v1/forms', 'get', 'responses', '418']],
+    ];
+});
+
+it('publishes a name an overlay adds and no other beside it', function (): void {
+    $schema = ['type' => 'object', 'properties' => ['id' => ['type' => 'string']]];
+    $document = [...overlayBaseDocument(), 'components' => ['schemas' => ['Form' => $schema]]];
+    $result = (new OverlayApplier)->apply($document, overlayWith([
+        ['target' => '$.components.schemas.Form.properties', 'update' => ['name' => ['type' => 'string'], 'owner' => ['$ref' => '#/components/schemas/Form']]],
+        ['target' => '$.components.schemas', 'update' => ['New' => ['type' => 'string']]],
+    ]));
+
+    expect(array_keys($result->document['components']['schemas']))->toBe(['Form', 'New'])
+        ->and(array_keys($result->document['components']['schemas']['Form']['properties']))->toBe(['id', 'name', 'owner'])
+        ->and($result->document['components']['schemas']['Form']['properties']['owner'])->toBe(['$ref' => '#/components/schemas/Form']);
+});
+
+it('points a whole new path or webhook to additions, and a change to one there to nothing', function (string $target, array $update, array $expected): void {
+    $result = (new OverlayApplier)->apply(overlayBaseDocument(), overlayWith([['target' => $target, 'update' => $update]]));
+
+    expect(array_map(static fn ($diagnostic): string => $diagnostic->code.' '.$diagnostic->message, $result->diagnostics))->toHaveCount(count($expected));
+    foreach ($expected as $index => $says) {
+        expect($result->diagnostics[$index]->code)->toBe('overlay.new-path')
+            ->and($result->diagnostics[$index]->severity)->toBe(Severity::Warning)
+            ->and($result->diagnostics[$index]->message)->toContain($says)
+            ->and($result->diagnostics[$index]->help)->toContain('`additions`');
+    }
+})->with([
+    'a new path' => ['$.paths', ['/new' => ['get' => []]], ['the path "/new"']],
+    'a new path, by way of the document' => ['$', ['paths' => ['/new' => ['get' => []]]], ['the path "/new"']],
+    'a new webhook' => ['$', ['webhooks' => ['a' => ['post' => []]]], ['the webhook "a"']],
+    'a path there already' => ['$.paths', ['/api/v1/forms' => ['get' => ['summary' => 'Changed']]], []],
+    'a new method' => ["$.paths['/api/v1/forms']", ['delete' => ['summary' => 'New']], []],
+]);

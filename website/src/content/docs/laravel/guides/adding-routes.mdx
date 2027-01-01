@@ -1,0 +1,127 @@
+---
+title: Adding routes by hand
+description: Document routes your Laravel code doesn't have, such as those another system serves, by writing them as plain OpenAPI beside the generated document.
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+Docuccino documents the routes your application has. Sometimes your API is larger than that: an older
+system still answers a few paths behind the same gateway, or another team's service sends the webhooks. Write
+those as plain OpenAPI, and they join the same document.
+
+## Add a route
+
+Write the path in a file inside your application. This is the whole file:
+
+```yaml
+# resources/docs/additions/reports.yaml
+paths:
+  /api/reports/{report}:
+    get:
+      summary: Download a report
+      tags: [Reports]
+      parameters:
+        - { name: report, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The report, as a PDF.
+          content:
+            application/pdf: {}
+```
+
+Then list the file, or its folder, under the document it belongs to:
+
+```yaml
+# docuccino.yaml
+documents:
+  default:
+    additions: ['resources/docs/additions']
+```
+
+The route is now in the document like any other. It gets an `operationId` if you don't state one, your lint
+rules check it, and a [diff](/laravel/guides/diffing/) follows it from one version to the next. When the route
+moves into your Laravel code later, delete it from the file: it keeps its identity, so the diff shows what
+changed about it rather than one route removed and another added. If the file states a server of its own, that
+holds only when your Laravel route is bound to the same host with `Route::domain()`.
+
+## What a file can hold
+
+`paths`, `webhooks`, `components` and `tags`, as OpenAPI 3.0, 3.1 or 3.2.
+
+- **`openapi` and `info` are optional.** Without `openapi` the file is read as 3.2. State it anyway if you can:
+  it lets your editor check the file as you type. `info` is never used, because your document has its own.
+- **`servers` at the top of the file** apply to every operation in it, which is how you say that another host
+  answers them.
+- **Anything else is left out** and reported as `additions.not-read`: `externalDocs` at the top, an `x-` member
+  beside your paths, or a method in capitals such as `GET:`.
+
+A file that isn't valid OpenAPI adds nothing, and `additions.invalid` names the line. So does a JSON file that
+writes one name twice in an object.
+
+## Refer to components
+
+Every listed file and your code share one set of components, so a file can use a schema your code publishes, by
+the name you see in the document:
+
+```yaml
+content:
+  application/json:
+    schema: { $ref: '#/components/schemas/Invoice' }
+```
+
+References to other files, such as `other.yaml#/…`, aren't followed, and don't need to be: list both files and
+refer to `#/components/…`. An operation that refers to something nobody defines, or links to an operation nobody
+has, is left out and reported as `additions.unresolved-reference`.
+
+If a file defines an `Invoice` that differs from the one your document has, the file's is left out, and so is
+everything in that file that refers to it. Give it a name of its own.
+
+## Security
+
+<Aside type="caution" title="State who may call it">
+A route that states no `security` gets the document's default, as a route in your code does. Docuccino can't see
+the other system, so check that the default is true of it.
+</Aside>
+
+- `security` on an operation applies to that operation. `security: []` there means anybody may call it.
+- `security` at the top of the file applies to each operation that states none of its own. An empty list there
+  counts as stating nothing.
+
+Name a scheme from your [settings](/laravel/reference/configuration/#security), or add one under
+`components.securitySchemes`.
+
+## Your code always wins
+
+A file adds; it never changes what your code publishes. If a path and method, a webhook, a component or a tag is
+in the document already, the file's version is left out and reported as `additions.already-documented`. To change
+what your code says, use an [overlay](/laravel/guides/customizing-output/). Overlays reach the routes you add
+here too.
+
+An `operationId` belongs to one operation, so a route in a file can't use one that's taken. It's left out and
+reported the same way.
+
+`/invoices/{id}` and `/invoices/{invoice}` are one path in OpenAPI. An operation you add to a path of your code
+has to use the code's parameter names, or it's left out and the report tells you which path to write. Renaming a
+parameter in your code therefore needs the same change in the file. Between two files, the path is written as in
+the one whose file path sorts first.
+
+Each document lists its own files. Two documents can list the same one, and a file listed under one never shows
+up in another.
+
+## API versions
+
+On a [versioned API](/laravel/guides/api-versioning/), a change that selects its operations by path applies to
+these routes as to any other, and so does the version header. A change that names a PHP class doesn't reach a
+schema you wrote by hand.
+
+## Contract tests
+
+Your test suite can't prove a route that another system answers, so
+[contract coverage](/laravel/guides/contract-testing/) leaves these out of its percentage and names them in the
+report. It reads who wrote them from the document's provenance, so don't export it with `--provenance=none`.
+
+<CardGrid>
+	<LinkCard title="Additions configuration" href="/laravel/reference/configuration/#additions" description="What you can list, and how it's found." />
+	<LinkCard title="Additions diagnostics" href="/laravel/reference/diagnostics/#additions" description="Every code a file can raise, and what to do about it." />
+	<LinkCard title="Customize the output" href="/laravel/guides/customizing-output/" description="Change what your code publishes with an overlay." />
+</CardGrid>
