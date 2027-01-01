@@ -590,41 +590,27 @@ final class SchemaDraft
      */
     private function requirements(): array
     {
-        /** @var array<string, int> $at */
-        $at = [];
-        /** @var array<int, array{0: string, 1: Contribution}> $named */
+        /** @var array<array-key, array{0: string, 1: Contribution}> $named by member, so one that is taken off moves no other */
         $named = [];
 
         $keyword = $this->guard->contributions()['required'] ?? null;
         if ($keyword !== null && is_array($keyword['value'])) {
             foreach ($keyword['value'] as $each) {
-                if (! is_string($each) && ! is_int($each)) {
-                    continue;
-                }
-
-                $member = (string) $each;
-                if (! isset($at[$member])) {
-                    $at[$member] = count($named);
-                    $named[count($named)] = [$member, $keyword['by']];
+                if (is_string($each) || is_int($each)) {
+                    $named[$each] ??= [(string) $each, $keyword['by']];
                 }
             }
         }
 
         foreach ($this->requiredMembers->contributions() as $key => $write) {
-            $member = (string) $key;
-            $position = $at[$member] ?? null;
-
             if ($write['value'] !== true) {
-                if ($position !== null) {
-                    unset($named[$position], $at[$member]);
-                }
+                unset($named[$key]);
 
                 continue;
             }
 
             // A member already listed keeps its position: restating it must not reorder the list.
-            $at[$member] ??= count($named);
-            $named[$at[$member]] = [$member, $write['by']];
+            $named[$key] = [(string) $key, $write['by']];
         }
 
         return array_values(array_filter(
