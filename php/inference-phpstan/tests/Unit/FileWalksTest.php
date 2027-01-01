@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Docuccino\Inference\PhpStan\Runtime\FileWalks;
+use Docuccino\Inference\PhpStan\Tests\Support\RealScope;
 use Docuccino\Inference\PhpStan\Tests\Support\ScriptedRuntimeAdapter;
 use PhpParser\Node;
 use PHPStan\Analyser\MutatingScope;
@@ -83,6 +84,66 @@ it('replays a recorded walk verbatim, on one live pass', function (): void {
         ->and($first[0][1])->toBe($adapter->stableScope($scopeA))
         ->and($first[1][1])->toBe($first[0][1])
         ->and($first[2][1])->toBe($adapter->stableScope($scopeB));
+});
+
+it('walks one method of a file exactly as the whole walk does, live and from the recording', function (): void {
+    $code = <<<'PHP'
+        namespace App;
+        function show() { return 1; }
+        final class First {
+            public function show() { $inner = function () { return 2; }; return 3; }
+            public function other() { return 4; }
+        }
+        final class Second {
+            public function show() { return 5; }
+        }
+        PHP;
+    $script = RealScope::returned($code, static fn (Node\Expr $expr, Scope $scope): array => [$expr, $scope]);
+    $adapter = new ScriptedRuntimeAdapter(['/a.php' => $script]);
+    $walks = new FileWalks($adapter);
+
+    $values = static function (?string $class, string $method) use ($walks): array {
+        $seen = [];
+        $walks->walkMethod('/a.php', $class, $method, static function (Node $node) use (&$seen): void {
+            $seen[] = $node->value;
+        });
+        sort($seen);
+
+        return $seen;
+    };
+
+    // The first ask is live and records; the second sorts the recording by method, and the rest read that.
+    expect($values('App\First', 'show'))->toBe([2, 3])
+        ->and($values('App\First', 'show'))->toBe([2, 3])
+        ->and($values('App\First', 'other'))->toBe([4])
+        ->and($values('App\Second', 'show'))->toBe([5])
+        ->and($values(null, 'App\show'))->toBe([1])
+        ->and($values('App\First', 'missing'))->toBe([])
+        ->and($adapter->passes)->toBe(['/a.php' => 1]);
+
+    // A set that grew makes the recording stale for one method as it does for the whole file.
+    $adapter->analysedFiles = 1;
+    expect($values('App\First', 'other'))->toBe([4])
+        ->and($adapter->passes)->toBe(['/a.php' => 2]);
+});
+
+it('reads a recording through once, however many traces ask it for a method', function (): void {
+    $asked = 0;
+    $scope = $this->createStub(Scope::class);
+    $scope->method('getFunction')->willReturnCallback(static function () use (&$asked): null {
+        $asked++;
+
+        return null;
+    });
+    $adapter = new ScriptedRuntimeAdapter(['/a.php' => [[probeNode('a'), $scope], [probeNode('b'), $scope]]]);
+    $walks = new FileWalks($adapter);
+    collectWalk($walks, '/a.php');
+
+    foreach (range(1, 5) as $_) {
+        $walks->walkMethod('/a.php', 'App\First', 'show', static fn () => null);
+    }
+
+    expect($asked)->toBe(2);
 });
 
 it('records each file separately', function (): void {
