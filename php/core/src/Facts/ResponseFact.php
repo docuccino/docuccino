@@ -187,7 +187,7 @@ final readonly class ResponseFact implements TypedFact
     {
         $literal = $header['openapi'] ?? null;
         if (! is_array($literal) && ! $literal instanceof stdClass) {
-            return FactType::renamedIn($header, $renames);
+            return FactTypeWriter::renamedIn($header, $renames);
         }
 
         $held = LiteralObjects::held(Arr::stringKeyed((array) $literal), LiteralObjects::HOLDER);
@@ -205,7 +205,7 @@ final readonly class ResponseFact implements TypedFact
             ...($this->component?->toArray() ?? []),
             ...($this->description === null ? [] : ['description' => $this->description]),
             ...($this->headers === null ? [] : ['headers' => self::headersAsData($this->headers)]),
-            ...($this->mediaType === null ? [] : ['mediaType' => $this->mediaType, ...FactType::toArray($this->schema ?? [])]),
+            ...($this->mediaType === null ? [] : ['mediaType' => $this->mediaType, ...FactTypeWriter::toArray($this->schema ?? [])]),
             ...($this->isWhole ? ['isWhole' => true] : []),
             ...($this->isThrown ? ['isThrown' => true] : []),
             ...($this->namesMediaType ? ['namesMediaType' => true] : []),
@@ -226,7 +226,7 @@ final readonly class ResponseFact implements TypedFact
             $data[] = ['name' => (string) $name] + ($schema === null || array_diff_key($header, ['schema' => true, 'description' => true, 'required' => true, 'example' => true]) !== []
                 ? ['openapi' => (object) LiteralObjects::sent($header, LiteralObjects::HOLDER)]
                 : [
-                    ...FactType::toArray(Arr::stringKeyed($schema)),
+                    ...FactTypeWriter::toArray(Arr::stringKeyed($schema)),
                     ...(is_bool($header['required'] ?? null) ? ['presence' => $header['required'] ? 'required' : 'optional'] : []),
                     ...array_intersect_key($header, ['description' => true, 'example' => true]),
                 ]);

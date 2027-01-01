@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Docuccino\Core\Facts;
 
 /**
- * A fact that states a type, which may name types of its bundle. {@see FactType::renamedIn()} renames those.
+ * A fact that states a type, which may name types of its bundle. {@see FactTypeWriter::renamedIn()} renames those.
  *
  * @internal
  */

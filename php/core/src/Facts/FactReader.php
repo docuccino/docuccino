@@ -104,7 +104,7 @@ final class FactReader
      */
     public static function renamedIn(array $fact, array $schemas, array $responses, array $securitySchemes): array
     {
-        return OpenApiFact::renamedIn(ResponseFact::renamedIn(FactType::renamedIn(SecurityFact::renamedIn($fact, $securitySchemes), $schemas), $schemas, $responses), $schemas, $responses, $securitySchemes);
+        return OpenApiFact::renamedIn(ResponseFact::renamedIn(FactTypeWriter::renamedIn(SecurityFact::renamedIn($fact, $securitySchemes), $schemas), $schemas, $responses), $schemas, $responses, $securitySchemes);
     }
 
     private static function unread(string $at, ValueReader $reader): null

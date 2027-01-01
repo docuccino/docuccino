@@ -324,7 +324,7 @@ final readonly class ParameterFact implements TypedFact
 
     public function toArray(): array
     {
-        $type = $this->schema === null ? [] : FactType::toArray($this->schema);
+        $type = $this->schema === null ? [] : FactTypeWriter::toArray($this->schema);
         $constraints = [
             ...array_map(static fn (string $note): array => ['is' => 'note', 'note' => $note], $this->notes),
             ...array_map(static fn (string $note): array => ['is' => 'note', 'note' => $note, 'inDescription' => true], $this->paraphrased),

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Docuccino\Core\Facts\FactType;
+use Docuccino\Core\Facts\FactTypeWriter;
 use Docuccino\Core\Facts\TypeReader;
 use Docuccino\Core\Facts\ValueReader;
 
@@ -25,7 +26,7 @@ $read = static function (array $members): ?array {
 };
 
 it('says a schema in neutral words', function (array $schema, array $type, array $constraints = []) use ($read): void {
-    $said = FactType::toArray($schema);
+    $said = FactTypeWriter::toArray($schema);
 
     expect($said)->toBe(['type' => $type, ...($constraints === [] ? [] : ['constraints' => $constraints])])
         ->and($read($said))->toBe($schema);
@@ -93,12 +94,12 @@ it('says a schema in neutral words', function (array $schema, array $type, array
 
 /** In which keyword a document says the names is a setting of that document. */
 it('says the names of values alike, however they were spelled', function (string $keyword): void {
-    expect(FactType::toArray(['type' => 'string', 'enum' => ['a'], $keyword => ['Ay']])['constraints'] ?? null)
+    expect(FactTypeWriter::toArray(['type' => 'string', 'enum' => ['a'], $keyword => ['Ay']])['constraints'] ?? null)
         ->toBe([['is' => 'oneOf', 'values' => ['a'], 'closed' => true, 'names' => ['Ay']]]);
 })->with(['x-enum-varnames', 'x-enumNames']);
 
 it('sends whole what the words would publish differently', function (array $schema) use ($read): void {
-    $said = json_decode((string) json_encode(FactType::toArray($schema), JSON_PRESERVE_ZERO_FRACTION), true);
+    $said = json_decode((string) json_encode(FactTypeWriter::toArray($schema), JSON_PRESERVE_ZERO_FRACTION), true);
 
     expect($said)->toHaveKey('schema')->not->toHaveKey('type')
         ->and($read($said))->toBe($schema);
@@ -160,8 +161,8 @@ it('reads no part of a type it cannot read whole', function (array $type) use ($
 it('renames the types a fact names, and nothing that only looks like one', function (array $members, array $renamed): void {
     $fact = ['fact' => 'parameter', 'name' => 'a', ...$members];
 
-    expect(FactType::renamedIn($fact, ['a' => 'b', 'x~1y' => 'z']))->toBe([...$fact, ...$renamed])
-        ->and(FactType::renamedIn($fact, []))->toBe($fact);
+    expect(FactTypeWriter::renamedIn($fact, ['a' => 'b', 'x~1y' => 'z']))->toBe([...$fact, ...$renamed])
+        ->and(FactTypeWriter::renamedIn($fact, []))->toBe($fact);
 })->with(static function (): iterable {
     $ref = static fn (string $key): array => ['kind' => 'ref', 'type' => $key];
 
