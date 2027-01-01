@@ -46,11 +46,18 @@ final class ConstantFiles
         $all = array_fill_keys($files, true);
         foreach (array_keys($all) as $file) {
             if ($this->project->isProjectFile($file)) {
-                $all += $this->ofFile[$file] ??= $this->writing($this->read($file)['named']);
+                $all += $this->ofFile[$file] ??= self::names($file) ? $this->writing($this->read($file)['named']) : [];
             }
         }
 
         return array_keys($all);
+    }
+
+    /** Whether the file can name a constant, which most name none of and are then not parsed for. */
+    private static function names(string $file): bool
+    {
+        // `::name` that is neither `::class` nor called, whatever stands between.
+        return preg_match('~::\s*(?:[/#]|(?!class\b)[\w\x80-\xff]++(?!\s*\())~i', (string) @file_get_contents($file)) !== 0;
     }
 
     /**

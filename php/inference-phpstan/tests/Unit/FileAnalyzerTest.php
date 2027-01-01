@@ -13,6 +13,7 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Node\InArrowFunctionNode;
 use PHPStan\ShouldNotHappenException;
 use PHPStan\Type\ClosureType;
+use PHPStan\Type\Generic\GenericObjectType;
 use PHPStan\Type\IntegerType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
@@ -264,3 +265,30 @@ it('says whether a call made on a variable, or handed it, keeps the object it ho
 it('finds no body around an offset in a file the walk harvested none from', function (): void {
     expect(fileAnalyzerOn(new ScriptedRuntimeAdapter)->bodyAround('/x.php', 10))->toBeNull();
 });
+
+it('names the classes a body reads a member of, and the member', function (string $code, array $classes): void {
+    $scope = $this->createStub(Scope::class);
+    $scope->method('getType')->willReturn(new GenericObjectType('App\\Listed', [new ObjectType('App\\Post')]));
+    $scope->method('resolveName')->willReturn('App\\Named');
+    $analyzer = fileAnalyzerOverNodes([
+        [fileAnalyzerExpr($code), $scope],
+        // One nothing can be said of costs the others nothing.
+        [fileAnalyzerExpr('$lost->name'), fileAnalyzerFailingScope($this->createStub(Scope::class), 'render')],
+    ]);
+
+    // Nothing is walked only for this, and what was is asked once.
+    expect($analyzer->classesRead('/x.php'))->toBe([]);
+    $analyzer->analyze('/x.php');
+    $read = $analyzer->classesRead('/x.php');
+    expect(array_diff_key($read, ['' => true]))->toBe($classes)
+        ->and($analyzer->classesRead('/x.php'))->toBe($read);
+})->with([
+    'a property' => ['$post->name', ['App\\Listed' => ['name' => true], 'App\\Post' => ['name' => true]]],
+    'a property of what may be null' => ['$post?->name', ['App\\Listed' => ['name' => true], 'App\\Post' => ['name' => true]]],
+    'a method' => ['$post->name()', ['App\\Listed' => ['name()' => true], 'App\\Post' => ['name()' => true]]],
+    'a method of what may be null' => ['$post?->name()', ['App\\Listed' => ['name()' => true], 'App\\Post' => ['name()' => true]]],
+    'a static method' => ['Post::name()', ['App\\Named' => ['name()' => true]]],
+    'a static property' => ['Post::$name', ['App\\Named' => ['name' => true]]],
+    'a static method of an object' => ['$post::name()', ['App\\Listed' => ['name()' => true], 'App\\Post' => ['name()' => true]]],
+    'no member' => ['$post', []],
+]);
