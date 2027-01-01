@@ -40,9 +40,9 @@ final readonly class PublishedSchemas
      * from whatever else contested it, so comparing names would miss a schema the document plainly
      * carries and find one it does not.
      */
-    public function refFor(string $fqcn, SchemaFacet $facet): ?string
+    public function refFor(string $fqcn, SchemaFacet $facet, ?string $pinned = null): ?string
     {
-        $id = $facet->identityOf($fqcn, $this->identity);
+        $id = $facet->identityOf($fqcn, $this->identity, $pinned);
 
         $components = $this->doc['components'] ?? null;
         $schemas = is_array($components) ? ($components[self::SECTION] ?? null) : null;

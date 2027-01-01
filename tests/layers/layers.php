@@ -152,7 +152,6 @@ return [
     'Docuccino\Core\TypeGrammar\\' => 'source',
     'Docuccino\Core\TypeGrammar\DeclaredTypeParser' => 'assemble',
     'Docuccino\Core\Versioning\\' => 'assemble',
-    'Docuccino\Core\Versioning\VerbOrder' => 'split',
     'Docuccino\Core\Versioning\VersionOrder' => 'shared',
     'Docuccino\Core\Workflows\\' => 'assemble',
     'Docuccino\Inference\PhpStan\Analysis\\' => 'source',

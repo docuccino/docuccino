@@ -71,6 +71,7 @@ Schema: [`facts.schema.json`](./multi-language/facts.schema.json).
 | `types` | Every named type: fields, enum cases, another type such as a union, or a literal JSON Schema |
 | `operations` | One entry per method, path and host: who may call it, and a list of facts |
 | `webhooks` | One entry per name and method the application calls on somebody else, with facts as an operation has them |
+| `apiVersions` | Where the document is one version of an API: every version there is, and what changed in each |
 | `diagnostics` | What the adapter has to report itself, such as a route it could not read. Each has a `severity`, a `code` and a `message`, and may have a `source`, the `routeSignature` it is about and `help` |
 
 Document settings stay in `docuccino.yaml`, which the core reads directly. A bundle holds one document's operations,
@@ -251,15 +252,20 @@ has one.
   competes for it. It says which record and column each path parameter is looked up by, which columns an answer sends
   as they are stored, and what an author linked. A part that cannot be read is left out whole, which costs a link and
   never makes a wrong one. Where a fact about an answer was not read, what its answers give is not used either.
-  The join needs nothing from the adapter: `compileBundle()` makes it over the finished document, before the lints. An
-  adapter that publishes older versions of an API runs it itself, after versioning, and says which members were renamed.
+  The join needs nothing from the adapter: `compileBundle()` makes it over the finished document, before the lints.
 - **An operation says which step of a workflow it is, and the core puts the workflow together.** `workflowSteps` is no
   fact either, for the same reason. Each names its `workflow` and its `order` in it, and may have an `id`, a
   `description`, the `parameters` and the `body` it is called with, a `contentType`, and `outputs` for later steps to
   read. The core sorts the steps, finds where each parameter travels, reports what does not add up, and adds the prose
   and inputs that `docuccino.yaml` has for the workflow. A step that cannot be read is left out whole, with a report.
   One an author wrote and the adapter cannot send has `unreadable`, the reason, in place of all but its `workflow`.
-  As with the links, an adapter that publishes older versions of an API runs this itself, after versioning.
+- **An adapter says what changed between two versions of an API, and the core makes the older document.** A change has a
+  `name`, the version it is `since`, the operations it `appliesTo` and its `edits`, each of a closed list of kinds such as
+  `responseField.renamed`. The core orders the changes, applies those newer than the document to the finished document,
+  newest first, and then joins the links and the workflows, so those read the names of that version. An edit that
+  cannot be read is left out with a report. A change whose version or scope cannot be read is left out whole: it
+  would reach operations it was written to leave alone. An adapter reads no code to find a change. What an author did not
+  declare stays as it is today in every version.
 - **Paths are relative to the project root.** The schema refuses a leading `/`. In the words of a diagnostic only the
   adapter can tell a path from a route, so it makes them relative before it sends them.
 - **Every report made before there is a document is in the bundle**, so a document made of the bundle alone reports what

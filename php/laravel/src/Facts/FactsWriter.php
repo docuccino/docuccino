@@ -24,6 +24,7 @@ use Docuccino\Core\Pipeline\OperationFragment;
 use Docuccino\Core\Provenance\MessagePaths;
 use Docuccino\Core\Support\Hydrate;
 use Docuccino\Core\Support\JsonValue;
+use Docuccino\Core\Versioning\DeclaredVersions;
 use Docuccino\Core\Workflows\DeclaredSteps;
 use Docuccino\Laravel\DocuccinoServiceProvider;
 use stdClass;
@@ -42,9 +43,10 @@ final class FactsWriter
      * @param  ComponentRegistry  $found  every component the build registered, which is more than the document publishes
      * @param  ComponentRegistry  $components  once the document is assembled, since only then is it settled which of them it publishes
      * @param  list<Diagnostic>  $reported  every report made before the document was assembled
+     * @param  DeclaredVersions|null  $versions  what the application says of the versions of its API, where the document is one
      * @param  ValueReader  $problems  told of whatever the core would refuse, which is left out: a path of this machine, or a value too deep to read
      */
-    public static function write(array $fragments, ComponentRegistry $found, ComponentRegistry $components, DocumentConfig $document, MessagePaths $paths, array $reported = [], ValueReader $problems = new ValueReader): string
+    public static function write(array $fragments, ComponentRegistry $found, ComponentRegistry $components, DocumentConfig $document, MessagePaths $paths, array $reported = [], ValueReader $problems = new ValueReader, ?DeclaredVersions $versions = null): string
     {
         // Everything a fact names, published or not, and each by the name it is published under or would be.
         $all = clone $found;
@@ -86,6 +88,7 @@ final class FactsWriter
             'types' => (object) TypeFacts::of($all, $problems, RepresentationPolicy::fromConfig($document->representation)->enumNaming),
             'operations' => $operations,
             ...($webhooks === [] ? [] : ['webhooks' => $webhooks]),
+            ...($versions === null ? [] : ['apiVersions' => $versions->toArray()]),
             ...($diagnostics === [] ? [] : ['diagnostics' => $diagnostics]),
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
     }

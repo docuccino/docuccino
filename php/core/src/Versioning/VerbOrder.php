@@ -4,26 +4,15 @@ declare(strict_types=1);
 
 namespace Docuccino\Core\Versioning;
 
-use Docuccino\Attributes\Versioning\AddedEnumValue;
-use Docuccino\Attributes\Versioning\AddedOperation;
-use Docuccino\Attributes\Versioning\MadeRequestFieldOptional;
-use Docuccino\Attributes\Versioning\MadeResponseFieldOptional;
-use Docuccino\Attributes\Versioning\MadeResponseFieldRequired;
-use Docuccino\Attributes\Versioning\RemovedEnumValue;
-use Docuccino\Attributes\Versioning\RemovedResponseField;
-use Docuccino\Attributes\Versioning\RenamedParameter;
-use Docuccino\Attributes\Versioning\RenamedRequestField;
-use Docuccino\Attributes\Versioning\RenamedResponseField;
 use Docuccino\Core\Diagnostics\Diagnostic;
-use Docuccino\Core\Extensions\Context\AttributeSet;
 use Docuccino\Core\Support\ParameterLocations;
 
 /**
  * The order one change's verbs are applied in, stated once and only here.
  *
- * It has to be stated somewhere, because the author's written order is not recoverable: an
- * {@see AttributeSet} answers PER ATTRIBUTE TYPE, so a change carrying two kinds of verb has already
- * lost which was written first by the time anything can ask.
+ * It has to be stated somewhere, because the author's written order is not recoverable: a change's
+ * edits arrive ordered only within one kind, so one carrying two kinds has already lost which was
+ * written first by the time anything can ask.
  *
  * **The rule: a rename goes last, and everything else goes before it.** Every other verb names its
  * field the way the code spells it TODAY — that is the direction the whole vocabulary runs in — and a
@@ -84,50 +73,51 @@ final class VerbOrder
      * loop over a table of class names: the table would be the order too, and this way the sequence is
      * legible in the file that owns it.
      *
+     * @param  list<VersionEdit>  $edits
      * @param  list<Diagnostic>  $diagnostics
      * @return list<VersionVerb|OperationVerb|OperationSetVerb>
      */
-    public static function read(AttributeSet $attributes, string $class, array &$diagnostics): array
+    public static function read(array $edits, string $class, array &$diagnostics): array
     {
         $verbs = [];
 
-        foreach ($attributes->all(MadeResponseFieldRequired::class) as $declaration) {
-            $verbs[] = self::required($declaration->schema, $declaration->field, SchemaFacet::Response, false, '#[MadeResponseFieldRequired]', $class, $diagnostics);
+        foreach (self::of($edits, VersionEdit::RESPONSE_FIELD_MADE_REQUIRED) as $declaration) {
+            $verbs[] = self::required($declaration, SchemaFacet::Response, false, '#[MadeResponseFieldRequired]', $class, $diagnostics);
         }
 
-        foreach ($attributes->all(MadeRequestFieldOptional::class) as $declaration) {
-            $verbs[] = self::required($declaration->schema, $declaration->field, SchemaFacet::Request, true, '#[MadeRequestFieldOptional]', $class, $diagnostics);
+        foreach (self::of($edits, VersionEdit::REQUEST_FIELD_MADE_OPTIONAL) as $declaration) {
+            $verbs[] = self::required($declaration, SchemaFacet::Request, true, '#[MadeRequestFieldOptional]', $class, $diagnostics);
         }
 
-        foreach ($attributes->all(MadeResponseFieldOptional::class) as $declaration) {
-            $verbs[] = self::required($declaration->schema, $declaration->field, SchemaFacet::Response, true, '#[MadeResponseFieldOptional]', $class, $diagnostics);
+        foreach (self::of($edits, VersionEdit::RESPONSE_FIELD_MADE_OPTIONAL) as $declaration) {
+            $verbs[] = self::required($declaration, SchemaFacet::Response, true, '#[MadeResponseFieldOptional]', $class, $diagnostics);
         }
 
-        foreach ($attributes->all(RemovedResponseField::class) as $declaration) {
+        foreach (self::of($edits, VersionEdit::RESPONSE_FIELD_REMOVED) as $declaration) {
             $verbs[] = self::removal($declaration, $class, $diagnostics);
         }
 
-        foreach ($attributes->all(AddedEnumValue::class) as $declaration) {
-            $verbs[] = self::enumValue($declaration->enum, $declaration->value, false, '#[AddedEnumValue]', $class, $diagnostics);
+        foreach (self::of($edits, VersionEdit::ENUM_VALUE_ADDED) as $declaration) {
+            $verbs[] = self::enumValue($declaration, false, '#[AddedEnumValue]', $class, $diagnostics);
         }
 
-        foreach ($attributes->all(RemovedEnumValue::class) as $declaration) {
-            $verbs[] = self::enumValue($declaration->enum, $declaration->value, true, '#[RemovedEnumValue]', $class, $diagnostics, $declaration->name, $declaration->description);
+        foreach (self::of($edits, VersionEdit::ENUM_VALUE_REMOVED) as $declaration) {
+            $verbs[] = self::enumValue($declaration, true, '#[RemovedEnumValue]', $class, $diagnostics);
         }
 
-        foreach ($attributes->all(RenamedResponseField::class) as $declaration) {
+        foreach (self::of($edits, VersionEdit::RESPONSE_FIELD_RENAMED) as $declaration) {
             $verbs[] = self::rename($declaration, SchemaFacet::Response, '#[RenamedResponseField]', $class, $diagnostics);
         }
 
-        foreach ($attributes->all(RenamedRequestField::class) as $declaration) {
+        foreach (self::of($edits, VersionEdit::REQUEST_FIELD_RENAMED) as $declaration) {
             $verbs[] = self::rename($declaration, SchemaFacet::Request, '#[RenamedRequestField]', $class, $diagnostics);
         }
 
-        foreach ($attributes->all(RenamedParameter::class) as $declaration) {
+        foreach (self::of($edits, VersionEdit::PARAMETER_RENAMED) as $declaration) {
             $verbs[] = self::parameterRename($declaration, $class, $diagnostics);
         }
 
-        foreach ($attributes->all(AddedOperation::class) as $declaration) {
+        foreach (self::of($edits, VersionEdit::OPERATION_ADDED) as $declaration) {
             $verbs[] = self::addedOperation($declaration, $class, $diagnostics);
         }
 
@@ -135,12 +125,21 @@ final class VerbOrder
     }
 
     /**
+     * @param  list<VersionEdit>  $edits
+     * @return list<VersionEdit>
+     */
+    private static function of(array $edits, string $kind): array
+    {
+        return array_values(array_filter($edits, static fn (VersionEdit $edit): bool => $edit->edit === $kind));
+    }
+
+    /**
      * @param  list<Diagnostic>  $diagnostics
      */
-    private static function required(string $schema, string $field, SchemaFacet $facet, bool $requiredBefore, string $declaration, string $class, array &$diagnostics): ?RequiredEdit
+    private static function required(VersionEdit $edit, SchemaFacet $facet, bool $requiredBefore, string $declaration, string $class, array &$diagnostics): ?RequiredEdit
     {
-        $schema = trim($schema);
-        $field = trim($field);
+        $schema = trim($edit->schema);
+        $field = trim($edit->field);
 
         if ($field === '' || $schema === '') {
             $diagnostics[] = VerbDiagnostics::unapplicable(
@@ -152,13 +151,13 @@ final class VerbOrder
             return null;
         }
 
-        return new RequiredEdit($schema, $field, $facet, $requiredBefore, $declaration);
+        return new RequiredEdit($schema, $field, $facet, $requiredBefore, $declaration, $edit->schemaId);
     }
 
     /**
      * @param  list<Diagnostic>  $diagnostics
      */
-    private static function removal(RemovedResponseField $removal, string $class, array &$diagnostics): ?RemovedEdit
+    private static function removal(VersionEdit $removal, string $class, array &$diagnostics): ?RemovedEdit
     {
         $schema = trim($removal->schema);
         $field = trim($removal->field);
@@ -179,6 +178,8 @@ final class VerbOrder
             $removal->type,
             $removal->required,
             $removal->description,
+            $removal->schemaId,
+            $removal->typeId,
         );
     }
 
@@ -189,9 +190,9 @@ final class VerbOrder
      *
      * @param  list<Diagnostic>  $diagnostics
      */
-    private static function enumValue(string $enum, string|int $value, bool $publishedBefore, string $declaration, string $class, array &$diagnostics, string $name = '', string $description = ''): ?EnumValueEdit
+    private static function enumValue(VersionEdit $edit, bool $publishedBefore, string $declaration, string $class, array &$diagnostics): ?EnumValueEdit
     {
-        $enum = trim($enum);
+        $enum = trim($edit->schema);
 
         if ($enum === '') {
             $diagnostics[] = VerbDiagnostics::unapplicable(
@@ -203,7 +204,7 @@ final class VerbOrder
             return null;
         }
 
-        return new EnumValueEdit($enum, $value, $publishedBefore, $name, $description);
+        return new EnumValueEdit($enum, $edit->value, $publishedBefore, $edit->name, $edit->description, $edit->schemaId);
     }
 
     /**
@@ -213,7 +214,7 @@ final class VerbOrder
      *
      * @param  list<Diagnostic>  $diagnostics
      */
-    private static function rename(RenamedResponseField|RenamedRequestField $rename, SchemaFacet $facet, string $declaration, string $class, array &$diagnostics): ?RenameEdit
+    private static function rename(VersionEdit $rename, SchemaFacet $facet, string $declaration, string $class, array &$diagnostics): ?RenameEdit
     {
         $pair = self::renameable($rename->from, $rename->to, $declaration, $class, $diagnostics);
 
@@ -221,13 +222,13 @@ final class VerbOrder
             return null;
         }
 
-        return new RenameEdit(trim($rename->schema), $pair['from'], $pair['to'], $facet);
+        return new RenameEdit(trim($rename->schema), $pair['from'], $pair['to'], $facet, $rename->schemaId);
     }
 
     /**
      * @param  list<Diagnostic>  $diagnostics
      */
-    private static function parameterRename(RenamedParameter $rename, string $class, array &$diagnostics): ?ParameterRenameEdit
+    private static function parameterRename(VersionEdit $rename, string $class, array &$diagnostics): ?ParameterRenameEdit
     {
         $pair = self::renameable($rename->from, $rename->to, '#[RenamedParameter]', $class, $diagnostics);
 
@@ -275,7 +276,7 @@ final class VerbOrder
      *
      * @param  list<Diagnostic>  $diagnostics
      */
-    private static function addedOperation(AddedOperation $added, string $class, array &$diagnostics): ?AddedOperationEdit
+    private static function addedOperation(VersionEdit $added, string $class, array &$diagnostics): ?AddedOperationEdit
     {
         $operation = trim($added->operation);
 
