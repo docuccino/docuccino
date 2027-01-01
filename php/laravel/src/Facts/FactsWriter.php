@@ -12,6 +12,7 @@ use Docuccino\Core\Extensions\Contracts\DocumentTransformer;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Facts\Access;
+use Docuccino\Core\Facts\BundleSettings;
 use Docuccino\Core\Facts\DiagnosticReader;
 use Docuccino\Core\Facts\FactReader;
 use Docuccino\Core\Facts\LiteralObjects;
@@ -48,9 +49,10 @@ final class FactsWriter
      * @param  list<Diagnostic>  $reported  every report made before the document was assembled
      * @param  DeclaredVersions|null  $versions  what the application says of the versions of its API, where the document is one
      * @param  list<DocumentTransformer>  $ownTransformers  the application's own, which are PHP and so run nowhere but in it: the bundle says of each that what it changes is missing
+     * @param  array<string, mixed>  $lint  the `lint` of `docuccino.yaml`
      * @param  ValueReader  $problems  told of whatever the core would refuse, which is left out: a path of this machine, or a value too deep to read
      */
-    public static function write(array $fragments, ComponentRegistry $found, ComponentRegistry $components, DocumentConfig $document, MessagePaths $paths, array $reported = [], ValueReader $problems = new ValueReader, ?DeclaredVersions $versions = null, array $ownTransformers = []): string
+    public static function write(array $fragments, ComponentRegistry $found, ComponentRegistry $components, DocumentConfig $document, MessagePaths $paths, array $reported = [], ValueReader $problems = new ValueReader, ?DeclaredVersions $versions = null, array $ownTransformers = [], array $lint = []): string
     {
         // Everything a fact names, published or not, and each by the name it is published under or would be.
         $all = clone $found;
@@ -87,6 +89,7 @@ final class FactsWriter
                 'framework' => 'laravel',
             ],
             'packages' => new stdClass,
+            'settings' => BundleSettings::write($document, $lint, $problems),
             ...($schemes === [] ? [] : ['securitySchemes' => $schemes]),
             ...($responses === [] ? [] : ['responses' => $responses]),
             'types' => (object) TypeFacts::of($all, $problems, RepresentationPolicy::fromConfig($document->representation)->enumNaming),

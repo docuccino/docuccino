@@ -24,6 +24,31 @@
       "type": "object",
       "additionalProperties": { "type": "string" }
     },
+    "settings": {
+      "description": "What an adapter that reads docuccino.yaml itself sends of it: what the core needs, and no more, since a bundle can leave the machine. Left out where the core reads the file.",
+      "type": "object",
+      "required": ["key", "configHash"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "description": "The name of the document among those of the application.", "$ref": "#/$defs/spelling" },
+        "configHash": { "description": "The hash of all the settings of the document, which the document publishes.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "isOnlyDocument": { "description": "Whether the application has no other.", "type": "boolean" },
+        "document": { "$ref": "#/$defs/documentSettings" },
+        "lint": {
+          "description": "Each rule of `lint` in docuccino.yaml, with its `enabled` and `allow`, and the `patterns` of `leakage`.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": true,
+              "allow": true,
+              "patterns": true
+            }
+          }
+        }
+      }
+    },
     "securitySchemes": {
       "description": "Scheme name => OpenAPI Security Scheme Object. Every name a `security` fact uses is defined here or in docuccino.yaml, which wins.",
       "type": "object",
@@ -164,6 +189,27 @@
       "else": { "required": ["order"] }
     },
     "words": { "description": "Every path in it is relative to the project.", "type": "string", "maxLength": 65536, "pattern": "\\S" },
+    "documentSettings": {
+      "description": "Of the document's entry in docuccino.yaml, each where that file has it and as its author wrote it. The core leaves out a value it cannot use, with a problem, and then does as where nobody set one. `content.dir` and `examples.recordings` are paths inside the project. `info.description` is text, never the file it is in. `servers` has the application's own URL where the file names none.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "info": { "type": "object" },
+        "servers": { "type": "array" },
+        "security": { "type": "object", "additionalProperties": false, "properties": { "schemes": true, "document": true } },
+        "tags": { "type": "object", "additionalProperties": false, "properties": { "default_strategy": true, "definitions": true } },
+        "content": { "type": "object", "additionalProperties": false, "properties": { "dir": true } },
+        "examples": { "type": "object", "additionalProperties": false, "properties": { "recordings": true } },
+        "workflows": { "type": "object" },
+        "representation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "operation_id": true, "nullable": true, "filters": true, "enums": true, "errors": true, "pagination": true, "examples": true }
+        },
+        "versioning": true,
+        "api_version": { "description": "Left out where the document is no version of an API.", "type": "object", "additionalProperties": false, "properties": { "header": true } }
+      }
+    },
     "versionChange": {
       "description": "One change to the API. An edit says what the API did before it, and names what it is about as the code spells it today.",
       "type": "object",

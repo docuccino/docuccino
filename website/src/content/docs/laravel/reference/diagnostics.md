@@ -401,6 +401,7 @@ Codes from the Markdown pages you fold into the document. See
 | Code | Severity | What it means | What to do |
 |---|---|---|---|
 | `content.dir-missing` | warning | The configured content directory doesn't exist, so no pages were compiled | Create it, or unset `content.dir` |
+| `content.dir-unreadable` | warning | The configured content directory, or one inside it, can't be read, so no pages were compiled | Give the user that builds the document permission to read it |
 | `content.dir-escapes-base` | warning | The content directory doesn't name a path inside your application and was ignored | Write it relative to the application root |
 | `content.frontmatter-not-a-switch` | warning | A markdown page's frontmatter sets a switch — `nav.hidden` — to something that is neither `true` nor `false`, so it was refused and the default used | Write `true` or `false`. Frontmatter is YAML, where `no`, `off`, `yes` and `on` are strings rather than booleans |
 | `content.duplicate-slug` | error | Two content pages share a slug, so the later one is ignored | Rename one of them; a slug is a page's address |

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Config;
+namespace Docuccino\Core\Lint;
 
 use Docuccino\Core\Support\ConfiguredFlag;
 

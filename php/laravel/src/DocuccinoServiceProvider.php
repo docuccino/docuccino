@@ -16,8 +16,11 @@ use Docuccino\Core\Extensions\Context\DocumentConfig;
 use Docuccino\Core\Extensions\Context\RouteContext;
 use Docuccino\Core\Inference\TypeEngine;
 use Docuccino\Core\Links\RenamedMembers;
+use Docuccino\Core\Lint\DocumentLints;
 use Docuccino\Core\Lint\ExampleSchemaLint;
+use Docuccino\Core\Lint\LeakageOptions;
 use Docuccino\Core\Lint\LintRuleOptions;
+use Docuccino\Core\Lint\LintSwitches;
 use Docuccino\Core\Lint\MissingDescriptionLint;
 use Docuccino\Core\Lint\OperationIdStyleLint;
 use Docuccino\Core\Lint\SensitiveFieldLint;
@@ -54,8 +57,6 @@ use Docuccino\Laravel\Config\ConfigPublishers;
 use Docuccino\Laravel\Config\ConfiguredDocuments;
 use Docuccino\Laravel\Config\ConfiguredFlags;
 use Docuccino\Laravel\Config\DocumentConfigFactory;
-use Docuccino\Laravel\Config\LeakageOptions;
-use Docuccino\Laravel\Config\LintSwitches;
 use Docuccino\Laravel\Config\ViewerConfig;
 use Docuccino\Laravel\Engine\ConsoleBuild;
 use Docuccino\Laravel\Engine\ConsoleBuildWorkers;
@@ -682,22 +683,10 @@ final class DocuccinoServiceProvider extends PackageServiceProvider
         return app(BuildConfig::class)->section('lint.leakage');
     }
 
-    /**
-     * One `lint.<key>` bag as rule options. The rule's own answer when the key is absent
-     * comes from {@see LintSwitches::DEFAULTS}, so a config file predating the rule keeps
-     * whatever shipped with it.
-     *
-     * @param  key-of<LintSwitches::DEFAULTS>  $key
-     */
+    /** @param  key-of<LintSwitches::DEFAULTS>  $key */
     private static function lintRule(string $key): LintRuleOptions
     {
-        $rule = app(BuildConfig::class)->section('lint.'.$key);
-        $allow = is_array($rule['allow'] ?? null) ? array_values(array_filter($rule['allow'], 'is_string')) : [];
-
-        return new LintRuleOptions(
-            enabled: LintSwitches::enabled($key, $rule),
-            allow: $allow,
-        );
+        return DocumentLints::rule(app(BuildConfig::class)->section('lint'), $key);
     }
 
     /**
