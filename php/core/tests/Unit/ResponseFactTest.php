@@ -114,6 +114,27 @@ it('keeps everything it says when it is given other schemas', function (): void 
         ->toBe([...get_object_vars($fact), 'headers' => ['X-A' => ['schema' => $integer, 'required' => true]], 'schema' => $integer]);
 });
 
+it('gives every header back as it was when its schemas are', function (array $header): void {
+    $fact = new ResponseFact('200', Contribution::inference(), headers: ['X-A' => $header]);
+
+    expect($fact->withSchemas($fact->schemas())->headers)->toBe(['X-A' => $header]);
+})->with([
+    'a type under `schema`' => [['description' => 'A.', 'schema' => ['type' => 'string']]],
+    'any shape under `schema`' => [['schema' => []]],
+    'a type under `content`' => [['description' => 'A.', 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/A']]]]],
+    'a shared header' => [['$ref' => '#/components/headers/A']],
+    'nothing' => [[]],
+]);
+
+it('publishes a header of any shape where what it refers to is lost', function (array $header, array $expected): void {
+    $fact = new ResponseFact('200', Contribution::inference(), headers: ['X-A' => $header]);
+
+    expect($fact->withSchemas(['header:X-A' => []])->headers)->toBe(['X-A' => $expected]);
+})->with([
+    'under `schema`' => [['required' => true, 'schema' => ['$ref' => '#/components/schemas/Gone']], ['required' => true, 'schema' => []]],
+    'under `content`' => [['required' => true, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/Gone']]]], ['required' => true, 'schema' => []]],
+]);
+
 /** A body of `null` is one the server sends, and no example is not that. */
 it('publishes an example of null, whoever says it', function (string $layer) use ($bundle, $fact, $published): void {
     $body = $fact('200', ['mediaType' => 'application/json', 'type' => ['kind' => 'null']]);
