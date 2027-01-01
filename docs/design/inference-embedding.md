@@ -201,10 +201,47 @@ answers between a parent and K workers, each of which cold-compiled its own cont
 - the size of the work is no longer the fixture app's (814 ms of analysis in total). A real application's
   222-operation cold build, with PHPStan's container compiled, measured 18.3s in one process, then 13.9s,
   9.5s and 7.7s with 2, 4 and 8 workers in a prototype of this design, byte-identical at every count. The
-  design as built, at its automatic 8, measured 6.8s (median of three), and 12 workers were no faster.
+  design as built, at 8 workers, measured 6.8s (median of three), and 12 workers were no faster.
 
-What it costs: a callee reached from two workers is analysed in both, which is why the automatic count
-stops at 8 (`WorkerCount::MAX`) and at one worker per 8 uncached operations (`BuildWorkers::MIN_OPERATIONS`).
+What it costs: a callee reached from two workers is analysed in both, and each worker loads the analyser's view
+of the framework for itself. So a worker has to be worth 8 uncached operations (`BuildWorkers::MIN_OPERATIONS`),
+there are never more than 8 (`WorkerCount::MAX`), and operations are shared between 5 (`WorkerCount::ENOUGH`)
+unless memory asks for more. The figures above have 8 workers done well before 4. Measured again on later code, the
+public Laravel test application (219 operations), built cold on 6 fast and 2 slow cores with no coverage driver
+loaded, medians of three:
+
+| workers | waiting | processor time |
+|---|---|---|
+| 2 | 8.7s | 15.3s |
+| 3 | 7.6s | 18.5s |
+| 4 | 7.2s | 21.5s |
+| 6 | 7.6s | 27.8s |
+| 8 | 7.9s | 32.5s |
+
+Other work was running on that machine, and rounds of one count lay up to 0.9s apart. With nothing else running, a
+larger application was done latest with 4 workers, about a tenth after 8, and with 5 about 3% after 8, for a sixth
+less processor time. So 5 is where the waiting stops falling for what it costs. That is one machine and two
+applications: the processor time is the sure part.
+
+What a worker holds grows with what it builds, so fewer workers each hold more, and one near its `memory_limit`
+walks files again that it has no room to keep, and then dies. The same builds' largest worker, at a limit of 1G:
+
+| workers | operations each | peak |
+|---|---|---|
+| 2 | 110 | 475 MB |
+| 4 | 55 | 407 MB |
+| 6 | 37 | 383 MB |
+| 8 | 27 | 359 MB |
+
+That is about 320 MB and then 1.4 MB an operation; operations that call more take more, and a larger application's
+took nearly three times that. `WorkerCount::enough()` allows 350 MB (`WORKER_BYTES`) and 8 MB for each operation
+(`OPERATION_BYTES`), about twice the larger growth, and starts as many workers as keep each within it: 5 up to 420
+operations at 1G, and all 8 at 512M from 141. Tasks under `later()` are not held to this: they are few and short.
+
+Doing shared work once before the fork was tried and is left out. Building a few operations first, for the
+workers to inherit what they load, saves processor time, but at 4 or 5 workers the build waits longer for it than
+it gets back, since nothing else runs meanwhile.
+
 Each worker runs under the build's own `memory_limit`, so in a container with a cgroup memory limit the
 automatic count starts no more workers than fit beside the build at that ceiling each — measured on that
 222-operation build, the build peaked at 240 MB RSS and its largest worker at 269 MB, and nothing stops a
@@ -252,7 +289,7 @@ end of the channel has a deadline, for the reason the wait under `run()` has non
 unasked (a build that threw first) has its worker ended and reaped. What the lints said is read with the
 rest of the assembly's diagnostics, last (`AssemblyResult::diagnostics()`), and every file is still
 written, and every report printed, by the build itself in target order, one artifact held at a time. On
-the same application, a warm build exporting four targets measured 1.62s before the schema check and emits
+the 222-operation application above, a warm build exporting four targets measured 1.62s before the schema check and emits
 moved, 1.25s after, and 0.98s with the lints beside it too, byte-identical throughout.
 
 ## 4. Boundary (contract in docuccino/core; zero PHPStan imports)
