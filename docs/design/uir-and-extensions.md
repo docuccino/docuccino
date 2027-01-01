@@ -1271,7 +1271,7 @@ sites named below are where each SHAPE is worked out, not a census of the produc
    route is added. Where a producer does keep the first of several, "first" has to be a CONTENT order
    something sorted it into: the compiler hands the assembler its fragments sorted by method, path and
    host, whoever found them, and the content compiler sorts its pages by source path, which is what makes
-   `Pipeline\Assembler::buildPaths()` and the slug dedup in `Content\ContentResolver::resolve()`
+   `Pipeline\PublishedOperations::of()` and the slug dedup in `Content\ContentResolver::resolve()`
    legitimate rather than lucky. A producer relying on that owes the sentence saying so.
 3. **Whatever is dropped is named in a diagnostic**, and the message identifies the LOSER — naming
    only the winner leaves the author hunting for a file the build already knew. The one exception is
