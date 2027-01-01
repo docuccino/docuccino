@@ -128,7 +128,9 @@ final class FactsBundle
         }
 
         foreach (['types' => TypeReferences::to(''), 'responses' => ResponseFact::SHARED] as $member => $prefix) {
-            foreach (is_array($root[$member] ?? null) ? array_keys($root[$member]) : [] as $key) {
+            // One keyed by numbers alone arrives as an object ({@see JsonValue}).
+            $named = $root[$member] ?? null;
+            foreach (is_array($named) || $named instanceof stdClass ? array_keys((array) $named) : [] as $key) {
                 $bundle->sent[$prefix.Pointer::escape((string) $key)] = true;
             }
         }
@@ -370,7 +372,7 @@ final class FactsBundle
                 // An extension may write a reference to nothing, which is published as in a normal build. One to a
                 // type the bundle does have is lost with it.
                 $schemas[self::partOf($at, (string) $part)] = $fact instanceof OpenApiFact
-                    ? ['allOf' => array_map(static fn (string $key): array => ['$ref' => TypeReferences::to($key)], array_filter(ComponentNames::referenced($schema), fn (string $key): bool => isset($this->sent[TypeReferences::to($key)])))]
+                    ? ['allOf' => array_map(static fn (string $reference): array => ['$ref' => $reference], array_filter(ComponentNames::references($schema), fn (string $reference): bool => isset($this->sent[$reference]) && str_starts_with($reference, TypeReferences::to(''))))]
                     : $schema;
             }
         }

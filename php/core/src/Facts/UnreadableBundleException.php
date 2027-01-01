@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docuccino\Core\Facts;
 
+use Docuccino\Core\Support\PlainText;
 use RuntimeException;
 
 /**
@@ -34,6 +35,6 @@ final class UnreadableBundleException extends RuntimeException
 
     public function __construct(string $at, string $problem, string $whatToDo)
     {
-        parent::__construct("The facts bundle cannot be read: {$at} {$problem}. {$whatToDo}");
+        parent::__construct(PlainText::of("The facts bundle cannot be read: {$at} {$problem}. {$whatToDo}"));
     }
 }

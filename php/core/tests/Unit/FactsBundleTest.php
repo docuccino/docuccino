@@ -212,6 +212,20 @@ it('fails on a bundle it cannot read, and says what to do', function (string $js
     'operations by name' => ['{"facts": "0.1", "adapter": {}, "packages": {}, "types": {}, "operations": {"a": {}}}', 'bundle.operations is not a list'],
 ]);
 
+it('names nothing raw in what it fails with', function (string $json, string $named): void {
+    try {
+        FactsBundle::read($json);
+        $message = null;
+    } catch (UnreadableBundleException $failure) {
+        $message = $failure->getMessage();
+    }
+
+    expect($message)->toContain($named)->not->toMatch('/[\x00-\x1F\x7F\x{202E}\x{2028}]/u');
+})->with([
+    'the member a number is in' => ['{"facts": "0.1", "a\u0007\u202eb": 1e999}', 'bundle.a\x07\u{202E}b is a number'],
+    'a kind of fact' => ['{"facts": "0.1", "adapter": {}, "packages": {}, "types": {}, "operations": [{"method": "GET", "path": "/a", "handler": "h", "security": [], "authorization": [], "facts": [{"fact": "a\u202eb\u2028", "affects": "query", "producer": "fallback", "layer": "fallback"}]}]}', 'is a `a\u{202E}b\u{2028}` fact'],
+]);
+
 it('reads a bundle right up to the bytes it may have, and fails on one past it', function () use ($bundle): void {
     expect(FactsBundle::read(str_pad($bundle(), FactsBundle::MAX_BYTES))->problems())->toBe([])
         ->and(fn () => FactsBundle::read(str_pad($bundle(), FactsBundle::MAX_BYTES + 1)))->toThrow(UnreadableBundleException::class, 'bundle has more than 16777216 bytes. Split the application over several documents.');
@@ -772,8 +786,9 @@ it('publishes a path parameter as required whether or not a fact says so', funct
 
 it('reads a write as part of its operation, whatever it is about', function (array $write, array $beside, array $problems, Closure $holds) use ($bundle): void {
     $read = FactsBundle::read($bundle(static function (array &$bundle) use ($write, $beside): void {
-        $bundle['types'] = $beside['types'] ?? $bundle['types'];
-        $bundle['operations'][0] = [...$bundle['operations'][0], ...array_diff_key($beside, ['types' => true])];
+        $ofBundle = ['types' => true, 'responses' => true];
+        $bundle = [...$bundle, ...array_intersect_key($beside, $ofBundle)];
+        $bundle['operations'][0] = [...$bundle['operations'][0], ...array_diff_key($beside, $ofBundle)];
         $bundle['operations'][0]['facts'][] = ['fact' => 'openapi', 'producer' => 'acme', 'layer' => 'config', ...$write];
     }));
     $operation = new OperationDraft;
@@ -802,9 +817,28 @@ it('reads a write as part of its operation, whatever it is about', function (arr
         ['types.refused is not an object.', 'operations[0].facts[1] leads to `#/components/schemas/refused`, which is no type that was read, so anything is accepted.'],
         static fn (array $out): bool => array_diff_key($out['parameters'][0]['schema'], ['x-docuccino' => true]) === [],
     ],
+    'a parameter of a type that could not be read, under a key a pointer escapes' => [
+        ['affects' => 'query', 'target' => '/parameters/query:token/schema', 'value' => ['$ref' => '#/components/schemas/app~1models.User~0'], 'isWhole' => true], ['types' => ['app/models.User~' => 5]],
+        ['types.app/models.User~ is not an object.', 'operations[0].facts[1] leads to `#/components/schemas/app~1models.User~0`, which is no type that was read, so anything is accepted.'],
+        static fn (array $out): bool => array_diff_key($out['parameters'][0]['schema'], ['x-docuccino' => true]) === [],
+    ],
+    'a parameter of a type that could not be read, under a number alone' => [
+        ['affects' => 'query', 'target' => '/parameters/query:token/schema', 'value' => ['$ref' => '#/components/schemas/0'], 'isWhole' => true], ['types' => (object) ['0' => 5]],
+        ['types.0 is not an object.', 'operations[0].facts[1] leads to `#/components/schemas/0`, which is no type that was read, so anything is accepted.'],
+        static fn (array $out): bool => array_diff_key($out['parameters'][0]['schema'], ['x-docuccino' => true]) === [],
+    ],
+    'a shared response that could not be read, under a number alone' => [
+        ['affects' => 'response:409', 'target' => '/responses/409/$ref', 'value' => '#/components/responses/0'], ['responses' => (object) ['0' => 5]],
+        ['responses.0 is not an object.', 'responses.0 is not a response this can publish, or not under a key a component can have.', 'operations[0].facts[1].value names `0`, which is no response that was read.', 'operations[0].facts[1] is about an answer, so `409` is published with a body of any shape.'],
+        static fn (array $out): bool => ! isset($out['responses']['409']['$ref']),
+    ],
     'an answer of a type nobody sent, as a build without a bundle publishes it' => [
         ['affects' => 'response:200', 'target' => '/responses/200/content/application~1json/schema', 'value' => ['$ref' => '#/components/schemas/nowhere'], 'isWhole' => true], [], [],
         static fn (array $out): bool => $out['responses']['200']['content']['application/json']['schema']['$ref'] === '#/components/schemas/nowhere',
+    ],
+    'a shared response that was read' => [
+        ['affects' => 'response:409', 'target' => '/responses/409/$ref', 'value' => '#/components/responses/Gone'], ['responses' => ['Gone' => ['description' => 'It is gone.']]], [],
+        static fn (array $out): bool => $out['responses']['409']['$ref'] === '#/components/responses/Gone',
     ],
     'a shared response nobody sent' => [
         ['affects' => 'response:409', 'target' => '/responses/409/$ref', 'value' => '#/components/responses/nowhere'], [], [],
