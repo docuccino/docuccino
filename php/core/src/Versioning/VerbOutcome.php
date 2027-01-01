@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Versioning;
+namespace Docuccino\Core\Versioning;
 
 /**
  * What one verb came to across every node the document publishes its schema at. A schema can be

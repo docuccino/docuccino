@@ -19,9 +19,10 @@ use Docuccino\Core\Extensions\Document\UirDocumentDraft;
 use Docuccino\Core\Pipeline\GenerationResult;
 use Docuccino\Core\SpecValidation\OpenApiMetaSchema;
 use Docuccino\Core\Support\JsonValue;
+use Docuccino\Core\Versioning\ApiVersionHeader;
+use Docuccino\Core\Versioning\ApiVersionTransformer;
+use Docuccino\Laravel\Config\ConfiguredDocuments;
 use Docuccino\Laravel\Config\DocumentConfigFactory;
-use Docuccino\Laravel\Versioning\ApiVersionHeader;
-use Docuccino\Laravel\Versioning\ApiVersionTransformer;
 use Docuccino\Laravel\Versioning\VersionChangeCollector;
 use Illuminate\Routing\Router;
 use Workbench\App\Http\Controllers\VersionedFormController;
@@ -338,7 +339,7 @@ it('refuses a components.parameters name something else already holds, and says 
     $config = app(DocumentConfigFactory::class)->make('v2026-06-01', versionedFormDocuments()['v2026-06-01']);
     $context = new DocumentContext($config, 'doc:v2026-06-01');
 
-    (new ApiVersionTransformer(new VersionChangeCollector(base_path()), app(ApiVersionHeader::class)))->transform($draft, $context);
+    (new ApiVersionTransformer(new VersionChangeCollector(base_path(), app(ConfiguredDocuments::class)), app(ApiVersionHeader::class)))->transform($draft, $context);
 
     $document = $draft->toArray();
     $names = array_keys($document['components']['parameters']);
@@ -374,7 +375,7 @@ it('says nothing about a name it never needed', function (): void {
     $config = app(DocumentConfigFactory::class)->make('v2026-06-01', versionedFormDocuments()['v2026-06-01']);
     $context = new DocumentContext($config, 'doc:v2026-06-01');
 
-    (new ApiVersionTransformer(new VersionChangeCollector(base_path()), app(ApiVersionHeader::class)))->transform($draft, $context);
+    (new ApiVersionTransformer(new VersionChangeCollector(base_path(), app(ConfiguredDocuments::class)), app(ApiVersionHeader::class)))->transform($draft, $context);
 
     expect(array_keys($draft->toArray()['components']['parameters']))->toBe(['XApiVersion'])
         ->and($draft->toArray()['components']['parameters']['XApiVersion']['name'])->toBe('X-Tenant')

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Versioning;
+namespace Docuccino\Core\Versioning;
 
 use Docuccino\Core\Diagnostics\Diagnostic;
 

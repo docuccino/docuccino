@@ -38,7 +38,7 @@ const FLOORS = [
     // Fully in-process-measurable: UIR model, canonicalizer, identities, drafts, emitters, diff, the
     // phpdoc type grammar, the contract checker. The floor sits at the measured integer and 98 is out of
     // reach:
-    // Measured 98.25% (23293/23707): 97% of it is 22995.79 statements, 297.21 of margin (1.25pp).
+    // Measured 98.25% (24391/24825): 97% of it is 24080.25 statements, 310.75 of margin (1.25pp).
     // It was ratcheted 96 → 97 back when
     // the figure was 97.51% over a denominator 1189 statements smaller, dipped to 97.39% as core absorbed
     // work at slightly under its own average, and has come back up without the floor needing to move
@@ -47,12 +47,12 @@ const FLOORS = [
     // Fully in-process-measurable: provider, registry, pipeline, commands, Integrations/, the
     // contract-testing assertions. The floor sat at 96 while 97 would have been a hair-trigger, and was to
     // ratchet once the figure cleared 97.20% — about 28 statements. It has:
-    // Measured 97.49% (18307/18779): 97% of it is 18215.63 statements, 91.37 of margin (0.49pp).
+    // Measured 97.43% (17292/17748): 97% of it is 17215.56 statements, 76.44 of margin (0.43pp).
     // The margin is thinner than `core`'s, and the risk it carries is a denominator change rather than a
     // lost proof — deleting about 1,200 fully covered adapter statements would drop the ratio under 97 with
     // no change in test quality. The record check further down fires at ten statements either way, so the
     // floor is not the only thing watching this number.
-    'laravel' => ['floor' => 97, 'measured' => 97.49],
+    'laravel' => ['floor' => 97, 'measured' => 97.43],
     // Deliberately LOW and not comparable to the others: this package's real analysis runs inside a
     // separate PHP subprocess (see docs/testing.md §"Why the coverage job excludes the fixture group"),
     // which pcov cannot instrument either way. Its behavioural proof is the `fixture` group, not this

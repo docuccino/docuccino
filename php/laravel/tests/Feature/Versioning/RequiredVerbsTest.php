@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Identity\IdentityGenerator;
+use Docuccino\Core\Versioning\SchemaFacet;
 use Docuccino\Laravel\Tests\Fixtures\SpatieData\ArticleData;
-use Docuccino\Laravel\Versioning\SchemaFacet;
 use Illuminate\Routing\Router;
 use Workbench\App\Data\FormData;
 use Workbench\App\Http\Controllers\VersionedFormController;

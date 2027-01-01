@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Versioning;
+namespace Docuccino\Core\Versioning;
 
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Diagnostics\Severity;
 use Docuccino\Core\Extensions\Context\DocumentConfig;
-use Docuccino\Core\Versioning\VersionOrder;
 
 /**
  * What one document's changes directory came to: the changes, the order their versions are written in,
@@ -24,11 +23,13 @@ final readonly class VersionChangeSet
     /**
      * @param  list<VersionChange>  $changes  newest first, then by class name
      * @param  list<Diagnostic>  $diagnostics
+     * @param  list<string>  $published  every version the API is published in, which its header lists
      */
     public function __construct(
         public array $changes,
         public ?VersionOrder $order,
         public array $diagnostics,
+        public array $published = [],
     ) {}
 
     /**
@@ -43,8 +44,9 @@ final readonly class VersionChangeSet
      *
      * @param  list<VersionChange>  $changes
      * @param  list<Diagnostic>  $diagnostics
+     * @param  list<string>  $published
      */
-    public static function ordered(array $changes, DocumentConfig $document, array $diagnostics): self
+    public static function ordered(array $changes, DocumentConfig $document, array $diagnostics, array $published = []): self
     {
         $versions = array_map(static fn (VersionChange $change): string => $change->since, $changes);
         $stated = $document->apiVersion();
@@ -65,7 +67,7 @@ final readonly class VersionChangeSet
             return self::unordered(sprintf(
                 'The versions this document declares are neither all dates nor all semver, so %d declared change(s) could not be placed in order and none was applied.',
                 count($changes),
-            ), $changes, $diagnostics);
+            ), $changes, $diagnostics, $published);
         }
 
         if ($stated !== null && ! $order->reads($stated)) {
@@ -74,7 +76,7 @@ final readonly class VersionChangeSet
                 $stated,
                 $order->name(),
                 count($changes),
-            ), $changes, $diagnostics);
+            ), $changes, $diagnostics, $published);
         }
 
         $placed = [];
@@ -94,7 +96,7 @@ final readonly class VersionChangeSet
 
         usort($placed, static fn (VersionChange $a, VersionChange $b): int => ($order->compare($b->since, $a->since) ?? 0) ?: strcmp($a->class, $b->class));
 
-        return new self($placed, $order, $diagnostics);
+        return new self($placed, $order, $diagnostics, $published);
     }
 
     /**
@@ -128,8 +130,9 @@ final readonly class VersionChangeSet
      *
      * @param  list<VersionChange>  $changes
      * @param  list<Diagnostic>  $diagnostics
+     * @param  list<string>  $published
      */
-    private static function unordered(string $message, array $changes, array $diagnostics): self
+    private static function unordered(string $message, array $changes, array $diagnostics, array $published): self
     {
         if ($changes !== []) {
             $diagnostics[] = new Diagnostic(
@@ -140,6 +143,6 @@ final readonly class VersionChangeSet
             );
         }
 
-        return new self([], null, $diagnostics);
+        return new self([], null, $diagnostics, $published);
     }
 }

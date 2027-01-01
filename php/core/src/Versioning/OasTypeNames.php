@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Versioning;
+namespace Docuccino\Core\Versioning;
 
 /**
  * OpenAPI's own type names, as a version verb may spell one in an attribute argument.

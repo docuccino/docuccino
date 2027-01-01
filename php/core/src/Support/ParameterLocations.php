@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Support;
+namespace Docuccino\Core\Support;
 
 use Docuccino\Core\Document\Parameter;
 

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Versioning;
+namespace Docuccino\Core\Versioning;
 
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Document\ChangedFieldExamples;
 use Docuccino\Core\Identity\IdentityGenerator;
-use Docuccino\Laravel\Support\ParameterLocations;
+use Docuccino\Core\Support\ParameterLocations;
 
 /**
  * `#[RenamedParameter]` as the transformer applies it: the parameter goes back to the name older

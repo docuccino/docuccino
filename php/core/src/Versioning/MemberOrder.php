@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Versioning;
+namespace Docuccino\Core\Versioning;
 
 /**
  * Where a verb that ADDS a member to a schema puts it, for both of the lists a member can be added to.

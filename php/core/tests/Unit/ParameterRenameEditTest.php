@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Docuccino\Core\Identity\IdentityGenerator;
-use Docuccino\Laravel\Versioning\ParameterRenameEdit;
-use Docuccino\Laravel\Versioning\VerbOutcome;
+use Docuccino\Core\Versioning\ParameterRenameEdit;
+use Docuccino\Core\Versioning\VerbOutcome;
 
 /*
  * The two nodes a real versioned build never hands `#[RenamedParameter]`, asked of the verb directly.
