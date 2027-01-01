@@ -28,6 +28,26 @@ final class Arr
     }
 
     /**
+     * Two rows by their first column that differs, text by its bytes. `<=>` reads two numeric strings as numbers,
+     * which ties `1e1` with `10` and puts `9` before `10`, `10` before `1a` and `1a` before `9`: no order at all.
+     *
+     * @param  list<mixed>  $a
+     * @param  list<mixed>  $b
+     */
+    public static function compare(array $a, array $b): int
+    {
+        foreach ($a as $column => $value) {
+            $other = $b[$column] ?? null;
+            $order = is_string($value) && is_string($other) ? strcmp($value, $other) : $value <=> $other;
+            if ($order !== 0) {
+                return $order;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
      * Sorted, deduped union of two arrays' values as strings — how a diff walks both sides stably.
      *
      * @param  list<int|string>  $a
@@ -38,7 +58,7 @@ final class Arr
     {
         $values = array_map(static fn (int|string $v): string => (string) $v, [...$a, ...$b]);
         $values = array_values(array_unique($values));
-        sort($values);
+        sort($values, SORT_STRING);
 
         return $values;
     }

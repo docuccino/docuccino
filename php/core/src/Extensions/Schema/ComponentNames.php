@@ -268,7 +268,7 @@ final class ComponentNames
     private static function award(array $ladders, array $rungs, array $claims, array $taken = []): array
     {
         $order = array_map(strval(...), array_keys($ladders));
-        usort($order, static fn (string $a, string $b): int => self::discriminant($claims[$a]) <=> self::discriminant($claims[$b])
+        usort($order, static fn (string $a, string $b): int => strcmp(self::discriminant($claims[$a]), self::discriminant($claims[$b]))
             ?: strcmp($claims[$a]['content'], $claims[$b]['content'])
             ?: strcmp($a, $b));
 

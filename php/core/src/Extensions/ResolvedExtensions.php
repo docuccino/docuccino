@@ -206,7 +206,7 @@ final readonly class ResolvedExtensions
         // Sorting is safe now every entry says where in its run it ran: two instances configured alike
         // contribute the same entry twice, which is what running an extension twice is — the count is
         // part of the set — and two configured differently no longer trade places silently.
-        sort($signature);
+        sort($signature, SORT_STRING);
 
         return $signature;
     }
@@ -232,7 +232,7 @@ final readonly class ResolvedExtensions
         }
 
         $classes = array_keys($classes);
-        sort($classes);
+        sort($classes, SORT_STRING);
 
         return $classes;
     }
@@ -278,7 +278,7 @@ final readonly class ResolvedExtensions
         }
 
         $classes = array_keys($classes);
-        sort($classes);
+        sort($classes, SORT_STRING);
 
         return $classes;
     }

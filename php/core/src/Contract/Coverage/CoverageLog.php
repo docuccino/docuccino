@@ -168,7 +168,7 @@ final readonly class CoverageLog
             return new CoverageScan([], [$directory]);
         }
 
-        sort($names);
+        sort($names, SORT_STRING);
 
         $files = [];
         $missing = [];

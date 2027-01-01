@@ -66,8 +66,8 @@ final class SecurityAudit
             }
         }
 
-        ksort($undefined);
-        ksort($undeclared);
+        ksort($undefined, SORT_STRING);
+        ksort($undeclared, SORT_STRING);
 
         $diagnostics = [];
 
@@ -188,7 +188,7 @@ final class SecurityAudit
         }
 
         $names = array_map(strval(...), array_keys($scopes));
-        sort($names);
+        sort($names, SORT_STRING);
 
         return $names;
     }

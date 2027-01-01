@@ -53,7 +53,7 @@ final class UndocumentedTagLint implements DocumentLint
             }
         }
 
-        ksort($undeclared);
+        ksort($undeclared, SORT_STRING);
 
         foreach ($undeclared as $tag => $signature) {
             $context->report(new Diagnostic(

@@ -81,8 +81,8 @@ final class DocumentDiffer
         $this->diffSecuritySchemes($old, $new, $oldRefs, $newRefs, $changes, $unreferenced);
         $this->diffPages($old, $new, $changes);
 
-        usort($changes, static fn (Change $a, Change $b): int => $a->sortKey() <=> $b->sortKey());
-        ksort($unreferenced);
+        usort($changes, static fn (Change $a, Change $b): int => strcmp($a->sortKey(), $b->sortKey()));
+        ksort($unreferenced, SORT_STRING);
 
         $disjoint = $pairing === Pairing::Identity ? IdentityOverlap::disjointKinds($old, $new) : [];
 

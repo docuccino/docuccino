@@ -132,7 +132,7 @@ final readonly class AcceptedCodes
             }
         }
 
-        ksort($tally);
+        ksort($tally, SORT_STRING);
 
         return $tally;
     }

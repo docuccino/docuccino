@@ -71,12 +71,12 @@ final class RouteNotes
     public function all(): array
     {
         $notes = $this->notes;
-        ksort($notes);
+        ksort($notes, SORT_STRING);
 
         foreach ($notes as $channel => $keys) {
-            ksort($keys);
+            ksort($keys, SORT_STRING);
             foreach ($keys as $key => $values) {
-                sort($values);
+                sort($values, SORT_STRING);
                 $keys[$key] = $values;
             }
 

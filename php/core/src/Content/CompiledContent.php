@@ -37,7 +37,7 @@ final readonly class CompiledContent
         foreach ($this->pages as $page) {
             $rows[] = $page->sourceFile."\0".$page->sourceHash;
         }
-        sort($rows);
+        sort($rows, SORT_STRING);
 
         return hash('sha256', implode("\n", $rows));
     }

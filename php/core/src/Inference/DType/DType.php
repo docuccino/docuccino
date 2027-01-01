@@ -113,7 +113,7 @@ abstract readonly class DType
             $byKey[$member->canonicalKey()] = $member;
         }
 
-        ksort($byKey);
+        ksort($byKey, SORT_STRING);
 
         return array_values($byKey);
     }

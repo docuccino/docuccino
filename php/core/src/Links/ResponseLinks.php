@@ -459,7 +459,7 @@ final class ResponseLinks
     private static function locationsOf(array $declares, string $name): array
     {
         $locations = array_keys(array_filter($declares, static fn (array $names): bool => isset($names[$name])));
-        sort($locations);
+        sort($locations, SORT_STRING);
 
         return $locations;
     }

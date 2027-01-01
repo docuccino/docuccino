@@ -91,7 +91,7 @@ final class ResponseShape
                     $members[self::describe($item, $depth + 1)] = true;
                 }
                 $shapes = array_keys($members);
-                sort($shapes);
+                sort($shapes, SORT_STRING);
 
                 return '['.implode('|', $shapes).']';
             }
@@ -101,7 +101,7 @@ final class ResponseShape
             foreach ($value as $key => $item) {
                 $members[] = self::keyKind((string) $key).':'.self::describe($item, $depth + 1);
             }
-            sort($members);
+            sort($members, SORT_STRING);
 
             return '{'.implode(',', $members).'}';
         }

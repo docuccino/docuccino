@@ -660,11 +660,11 @@ final class ComponentRegistry
     private function collisionsIn(string $bucket, string $help): array
     {
         $contests = $this->settled($bucket)[1];
-        ksort($contests);
+        ksort($contests, SORT_STRING);
 
         $out = [];
         foreach ($contests as $contested => $claimants) {
-            ksort($claimants);
+            ksort($claimants, SORT_STRING);
 
             $named = [];
             foreach ($claimants as $published => $identity) {

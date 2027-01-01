@@ -742,7 +742,7 @@ final class ResponseDraft
 
         $this->log?->keep(new ResponseExamplesFact($this->status, $mediaType, Contribution::fallback(), named: $named));
         $merged = ($this->illustratedExamples[$mediaType] ?? []) + $named;
-        ksort($merged);
+        ksort($merged, SORT_STRING);
         $this->illustratedExamples[$mediaType] = $merged;
     }
 
@@ -759,7 +759,7 @@ final class ResponseDraft
         if ($named !== []) {
             $this->log?->keep(new ResponseExamplesFact($this->status, $mediaType, Contribution::attribute(), named: $named));
             $merged = ($this->declaredExamples[$mediaType] ?? []) + $named;
-            ksort($merged);
+            ksort($merged, SORT_STRING);
             $this->declaredExamples[$mediaType] = $merged;
         }
 
@@ -871,7 +871,7 @@ final class ResponseDraft
 
         if ($declared !== []) {
             $merged = $declared + $illustrated;
-            ksort($merged);
+            ksort($merged, SORT_STRING);
 
             return [['examples' => $merged], false];
         }
@@ -952,7 +952,7 @@ final class ResponseDraft
             }
         }
 
-        ksort($placeholders);
+        ksort($placeholders, SORT_STRING);
 
         $facts = $component === null || (! $isNamed && ! $this->componentNamesResponse) ? [] : [self::COMPONENT => $component]
             + ($this->componentNamesResponse ? [self::COMPONENT_NAMES_RESPONSE => true] : [])

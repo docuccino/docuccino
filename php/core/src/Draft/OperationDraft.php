@@ -603,7 +603,7 @@ final class OperationDraft
 
         if ($named !== []) {
             $merged = ($this->requestExamples[$mediaType] ?? []) + $named;
-            ksort($merged);
+            ksort($merged, SORT_STRING);
             $this->requestExamples[$mediaType] = $merged;
         }
 

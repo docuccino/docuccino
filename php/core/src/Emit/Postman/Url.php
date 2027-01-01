@@ -362,7 +362,7 @@ final readonly class Url
     {
         $at = array_values(array_filter($parameters, static fn (array $p): bool => ($p['in'] ?? null) === $in));
 
-        usort($at, static fn (array $a, array $b): int => self::nameOf($a) <=> self::nameOf($b));
+        usort($at, static fn (array $a, array $b): int => strcmp(self::nameOf($a), self::nameOf($b)));
 
         return $at;
     }

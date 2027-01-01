@@ -5,7 +5,6 @@
 use crate::json;
 use crate::keywords::{Position, position_of};
 use crate::map::Map;
-use crate::php;
 use crate::value::Value;
 use std::collections::HashSet;
 
@@ -222,8 +221,7 @@ fn operation(node: Value) -> Value {
     )
 }
 
-/// Parameters by where they go, then by name, then by their bytes. Names are compared as PHP compares text, so
-/// `9` comes before `10`.
+/// Parameters by where they go, then by name, then by their bytes.
 fn parameters(node: Value) -> Value {
     let place = |parameter: &Value| match parameter.as_map().and_then(|parameter| parameter.text("in")) {
         Some("path") => 0,
@@ -235,10 +233,8 @@ fn parameters(node: Value) -> Value {
     };
     let name = |parameter: &Value| parameter.as_map().and_then(|parameter| parameter.text("name")).unwrap_or_default().to_owned();
 
-    let keyed: Vec<_> = node.into_items().into_iter().map(parameter).map(|node| (place(&node), name(&node), node)).collect();
-    let keyed = php::sort_by(keyed, |a, b| {
-        a.0.cmp(&b.0).then_with(|| php::compare_text(&a.1, &b.1)).then_with(|| json::stable(&a.2).cmp(&json::stable(&b.2)))
-    });
+    let mut keyed: Vec<_> = node.into_items().into_iter().map(parameter).map(|node| (place(&node), name(&node), node)).collect();
+    keyed.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)).then_with(|| json::stable(&a.2).cmp(&json::stable(&b.2))));
     Value::List(keyed.into_iter().map(|(_, _, parameter)| parameter).collect())
 }
 

@@ -60,7 +60,7 @@ final readonly class ExampleRedaction
     {
         $pointers = [];
         $redacted = $this->walk($body, '', false, false, $pointers, true, 0);
-        sort($pointers);
+        sort($pointers, SORT_STRING);
 
         return [$redacted, $pointers];
     }
@@ -75,7 +75,7 @@ final readonly class ExampleRedaction
     {
         $pointers = [];
         $this->walk($body, '', false, false, $pointers, false, 0);
-        sort($pointers);
+        sort($pointers, SORT_STRING);
 
         return $pointers;
     }

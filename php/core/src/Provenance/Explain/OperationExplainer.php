@@ -78,7 +78,7 @@ final class OperationExplainer
             $this->walk($document, $target, $ref, $ref, Pointer::of($segments), $nodes, $refs);
         }
 
-        usort($nodes, static fn (ExplainedNode $a, ExplainedNode $b): int => [self::rank($a->label), $a->label] <=> [self::rank($b->label), $b->label]);
+        usort($nodes, static fn (ExplainedNode $a, ExplainedNode $b): int => self::rank($a->label) <=> self::rank($b->label) ?: strcmp($a->label, $b->label));
 
         return $nodes;
     }
@@ -183,7 +183,7 @@ final class OperationExplainer
             }
         }
 
-        ksort($stacks);
+        ksort($stacks, SORT_STRING);
 
         $trails = [];
         foreach ($stacks as $field => $contributions) {
@@ -191,7 +191,7 @@ final class OperationExplainer
             // everything under it is what that value beat. Two contributions can share a rung —
             // specificity is what separated them — so the winner is pulled above its own shadow.
             usort($contributions, static function (FieldContribution $a, FieldContribution $b): int {
-                return [$b->layer->value, $b->won, $a->producer] <=> [$a->layer->value, $a->won, $b->producer];
+                return [$b->layer->value, $b->won] <=> [$a->layer->value, $a->won] ?: strcmp($a->producer, $b->producer);
             });
 
             $trails[] = new FieldTrail((string) $field, $contributions);
@@ -303,7 +303,7 @@ final class OperationExplainer
         }
 
         /** @var array<string, mixed> $facts */
-        ksort($facts);
+        ksort($facts, SORT_STRING);
 
         return $facts;
     }

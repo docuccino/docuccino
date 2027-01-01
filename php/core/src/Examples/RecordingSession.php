@@ -46,7 +46,7 @@ final readonly class RecordingSession
 
         $best = $this->best;
         $best[$key] = $example;
-        ksort($best);
+        ksort($best, SORT_STRING);
 
         return new self($this->original, $best);
     }

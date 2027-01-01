@@ -25,7 +25,7 @@ final readonly class TraceReport
     public function __construct(array $dependencyFiles = [])
     {
         $deps = array_values(array_unique(array_filter($dependencyFiles, 'is_string')));
-        sort($deps);
+        sort($deps, SORT_STRING);
         $this->dependencyFiles = $deps;
     }
 

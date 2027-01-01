@@ -24,7 +24,7 @@ final readonly class PackResolver
     /** @param list<Pack> $packs */
     public function resolve(array $packs): ResolvedPacks
     {
-        usort($packs, static fn (Pack $a, Pack $b): int => [$b->file->origin->value, $a->file->label] <=> [$a->file->origin->value, $b->file->label]);
+        usort($packs, static fn (Pack $a, Pack $b): int => $b->file->origin->value <=> $a->file->origin->value ?: strcmp($a->file->label, $b->file->label));
 
         [$packs, $diagnostics] = self::uniquelyNamed($packs);
 

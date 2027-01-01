@@ -55,9 +55,17 @@ fn layout(scientific: &str, most: i32, mark: char) -> String {
     format!("{sign}{before}.{after}")
 }
 
+/// PHP's `is_numeric` on text: a decimal number, space on either side allowed.
+pub fn is_numeric(text: &str) -> bool {
+    const SPACE: [char; 6] = [' ', '\t', '\n', '\r', '\u{b}', '\u{c}'];
+    let text = text.trim_matches(SPACE);
+    // All that Rust reads besides are `inf` and `nan`, signed or not.
+    text.ends_with(|last: char| last.is_ascii_digit() || last == '.') && text.parse::<f64>().is_ok()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{json_float, text_of_float};
+    use super::{is_numeric, json_float, text_of_float};
 
     #[test]
     fn writes_floats_as_json_encode_does() {
@@ -89,5 +97,11 @@ mod tests {
         ] {
             assert_eq!(text_of_float(number), text);
         }
+    }
+
+    #[test]
+    fn knows_a_number_when_it_sees_one() {
+        assert!(["5.", ".5", "+1", " 1 ", "1e-3", "01", "1e400"].iter().all(|text| is_numeric(text)));
+        assert!(["", " ", ".", "1e", "0x1F", "1_000", "1 2", "é", "inf", "-nan", "infinity"].iter().all(|text| !is_numeric(text)));
     }
 }

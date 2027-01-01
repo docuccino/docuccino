@@ -260,7 +260,7 @@ final class OpenApiMetaSchema
 
         foreach ($seen as $id => $pointers) {
             if (count($pointers) > 1) {
-                sort($pointers);
+                sort($pointers, SORT_STRING);
                 $findings[] = new Finding($pointers[0], 'operationId', sprintf('"%s" is used by %s', $id, implode(', ', $pointers)));
             }
         }

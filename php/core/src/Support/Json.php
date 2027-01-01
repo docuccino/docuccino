@@ -72,7 +72,11 @@ final class Json
         }
 
         if (is_array($value)) {
-            return $depth >= self::MAX_DEPTH ? self::TRUNCATED : self::members($value, $depth);
+            return match (true) {
+                $depth >= self::MAX_DEPTH => self::TRUNCATED,
+                array_is_list($value) => array_map(static fn (mixed $item): mixed => self::normalize($item, $depth + 1), $value),
+                default => self::members($value, $depth),
+            };
         }
 
         if (is_object($value)) {
@@ -91,8 +95,7 @@ final class Json
     }
 
     /**
-     * Members in ascending key order, each normalized. List keys are already ordered, so element order
-     * survives.
+     * Members in order of the bytes of their keys, each normalized.
      *
      * @param  array<array-key, mixed>  $value
      * @return array<string, mixed>
@@ -100,7 +103,7 @@ final class Json
     private static function members(array $value, int $depth): array
     {
         $keys = array_keys($value);
-        sort($keys);
+        sort($keys, SORT_STRING);
         $out = [];
         foreach ($keys as $key) {
             $out[self::text((string) $key)] = self::normalize($value[$key], $depth + 1);

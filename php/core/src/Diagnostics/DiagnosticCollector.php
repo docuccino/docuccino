@@ -6,6 +6,7 @@ namespace Docuccino\Core\Diagnostics;
 
 use Docuccino\Core\Extensions\Contracts\DocumentTransformer;
 use Docuccino\Core\Provenance\Source;
+use Docuccino\Core\Support\Arr;
 
 /**
  * The build's diagnostics sink. Returns them in insertion order ({@see all()}) or in a byte-stable
@@ -63,7 +64,7 @@ final class DiagnosticCollector
     {
         $diagnostics = $this->diagnostics;
 
-        usort($diagnostics, static fn (Diagnostic $a, Diagnostic $b): int => self::key($a) <=> self::key($b));
+        usort($diagnostics, static fn (Diagnostic $a, Diagnostic $b): int => Arr::compare(self::key($a), self::key($b)));
 
         return $diagnostics;
     }

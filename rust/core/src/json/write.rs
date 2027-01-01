@@ -125,8 +125,7 @@ fn compact_into(value: &Value, depth: usize, out: &mut String) -> Option<()> {
     Some(())
 }
 
-/// The compact form with every map's keys in order, so two values that say the same have the same bytes. The
-/// order is PHP's own of array keys, whole numbers among text, and is only ever compared with itself.
+/// The compact form with every map's keys in order, so two values that say the same have the same bytes.
 pub fn stable(value: &Value) -> String {
     compact(&ordered(value, 0)).unwrap_or_default()
 }
@@ -136,7 +135,8 @@ fn ordered(value: &Value, depth: usize) -> Value {
         Value::List(_) | Value::Map(_) | Value::Object(_) if depth >= MAX_DEPTH => "@docuccino:depth".into(),
         Value::List(items) => Value::List(items.iter().map(|item| ordered(item, depth + 1)).collect()),
         Value::Map(map) | Value::Object(map) => {
-            let members = php::sort_by(map.iter().collect(), |a, b| php::compare_keys(a.0, b.0));
+            let mut members: Vec<_> = map.iter().collect();
+            members.sort_by_key(|(key, _)| *key);
             let sorted: Map = members.into_iter().map(|(key, member)| (key.clone(), ordered(member, depth + 1))).collect();
             if matches!(value, Value::Object(_)) { Value::Object(sorted) } else { Value::from(sorted) }
         }
@@ -212,6 +212,6 @@ mod tests {
 
     #[test]
     fn writes_equal_values_alike() {
-        assert_eq!(stable(&value(r#"{"b":1,"10":2,"9":"/é😀"}"#)), r#"{"9":"\/\u00e9\ud83d\ude00","10":2,"b":1}"#);
+        assert_eq!(stable(&value(r#"{"b":1,"10":2,"9":"/é😀"}"#)), r#"{"10":2,"9":"\/\u00e9\ud83d\ude00","b":1}"#);
     }
 }

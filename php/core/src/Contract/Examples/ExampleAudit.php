@@ -204,7 +204,7 @@ final class ExampleAudit
         }
 
         $statuses = array_map(strval(...), array_keys($responses));
-        sort($statuses);
+        sort($statuses, SORT_STRING);
 
         foreach ($statuses as $status) {
             $raw = $responses[$status];
@@ -259,7 +259,7 @@ final class ExampleAudit
         }
 
         $names = array_map(strval(...), array_keys($schemas));
-        sort($names);
+        sort($names, SORT_STRING);
 
         return $names;
     }
@@ -313,7 +313,7 @@ final class ExampleAudit
         }
 
         $mediaTypes = array_map(strval(...), array_keys($content));
-        sort($mediaTypes);
+        sort($mediaTypes, SORT_STRING);
 
         $sites = [];
         foreach ($mediaTypes as $mediaType) {
@@ -366,7 +366,7 @@ final class ExampleAudit
 
         if (is_array($examples)) {
             $names = array_map(strval(...), array_keys($examples));
-            sort($names);
+            sort($names, SORT_STRING);
 
             foreach ($names as $name) {
                 $example = $examples[$name];
@@ -429,7 +429,7 @@ final class ExampleAudit
             }
 
             $names = array_map(strval(...), array_keys($children));
-            sort($names);
+            sort($names, SORT_STRING);
 
             foreach ($names as $name) {
                 foreach ($this->inSchema([...$segments, $keyword, $name]) as $site) {

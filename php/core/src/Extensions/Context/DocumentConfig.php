@@ -416,8 +416,8 @@ final readonly class DocumentConfig
             }
         }
 
-        usort($rows, static fn (array $a, array $b): int => [$a['weight'], $a['entry']['name']] <=> [$b['weight'], $b['entry']['name']]);
-        usort($duplicates, static fn (array $a, array $b): int => $a['tag'] <=> $b['tag']);
+        usort($rows, static fn (array $a, array $b): int => $a['weight'] <=> $b['weight'] ?: strcmp($a['entry']['name'], $b['entry']['name']));
+        usort($duplicates, static fn (array $a, array $b): int => strcmp($a['tag'], $b['tag']));
 
         /** @var list<TagEntry> $tags */
         $tags = array_map(static fn (array $row): array => $row['entry'], $rows);
