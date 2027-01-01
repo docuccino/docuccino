@@ -118,6 +118,7 @@ return [
     'Docuccino\Core\Lint\\' => 'shared',
     'Docuccino\Core\Overlay\\' => 'shared',
     'Docuccino\Core\Packs\\' => 'shared',
+    'Docuccino\Core\Packs\PackMiddleware' => 'assemble',
     'Docuccino\Core\Packs\PackRules' => 'assemble',
     'Docuccino\Core\Patch\\' => 'assemble',
     'Docuccino\Core\Patch\Contribution' => 'shared',
