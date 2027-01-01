@@ -52,7 +52,7 @@ final class DeclaredErrorComponentsExtension implements OperationExtension
             }
         }
 
-        ksort($declared);
+        ksort($declared, SORT_STRING);
 
         foreach ($declared as $key => $name) {
             $status = (string) $key;

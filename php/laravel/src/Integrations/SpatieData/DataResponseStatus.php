@@ -93,7 +93,7 @@ final class DataResponseStatus implements ResponseStatusResolver
 
         // All-or-nothing: one computed arm leaves the whole override unresolved rather than partial.
         if ($foldable && $statuses !== []) {
-            sort($statuses);
+            sort($statuses, SORT_NUMERIC);
 
             // One status is already right. Several are both true only where the route itself doesn't
             // settle the choice, and {@see RouteConditionalStatus} is what asks whether it does.

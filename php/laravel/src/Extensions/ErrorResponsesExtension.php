@@ -105,7 +105,7 @@ final class ErrorResponsesExtension implements OperationExtension
             }
         }
 
-        ksort($illegal);
+        ksort($illegal, SORT_STRING);
         foreach ($illegal as $declaration) {
             $this->reportIllegalName($context, $declaration);
         }
@@ -282,7 +282,7 @@ final class ErrorResponsesExtension implements OperationExtension
      */
     private function reportContest(RouteContext $context, string $status, array $declarations): void
     {
-        ksort($declarations);
+        ksort($declarations, SORT_STRING);
 
         $claims = [];
         foreach ($declarations as $name => $declaration) {

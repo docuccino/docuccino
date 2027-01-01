@@ -28,7 +28,7 @@ final class PassportDigestContributor implements EnvironmentDigestContributor
         $path = $this->config->get('passport.path');
 
         $scopes = $this->runtime->scopes;
-        ksort($scopes);
+        ksort($scopes, SORT_STRING);
         $parts = [
             'appurl',
             $appUrl,

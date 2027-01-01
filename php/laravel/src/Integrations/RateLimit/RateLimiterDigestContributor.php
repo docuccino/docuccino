@@ -37,7 +37,7 @@ final class RateLimiterDigestContributor implements EnvironmentDigestContributor
             }
 
             $names = array_map(strval(...), array_keys($value));
-            sort($names);
+            sort($names, SORT_STRING);
 
             return implode("\0", ['rate-limiters', ...$names]);
         } catch (Throwable) {

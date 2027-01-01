@@ -205,7 +205,7 @@ final class ModelSchema implements TypeToSchema
             // `serializeDate()`, so a key it retypes is no longer a date the override weakened.
             // Sorted, because the sentence publishes these names: a report is a function of which
             // attributes lost a format, never of the order the property walk met them in.
-            sort($weakenedDates);
+            sort($weakenedDates, SORT_STRING);
             $weakenedDates = array_values(array_diff(
                 $weakenedDates,
                 $this->applyAccessors($fqcn, $facts, $properties, $required, $context),

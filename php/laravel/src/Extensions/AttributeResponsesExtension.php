@@ -159,7 +159,7 @@ final class AttributeResponsesExtension implements OperationExtension
             $illegal[$status."\0".$name] = [$status, $name];
         }
 
-        ksort($illegal);
+        ksort($illegal, SORT_STRING);
 
         foreach ($illegal as [$status, $name]) {
             $context->components()->addDiagnostic(new Diagnostic(
@@ -194,7 +194,7 @@ final class AttributeResponsesExtension implements OperationExtension
             $unnamed[$status] = true;
         }
 
-        ksort($unnamed);
+        ksort($unnamed, SORT_STRING);
 
         foreach (array_keys($unnamed) as $status) {
             $context->components()->addDiagnostic(new Diagnostic(
@@ -232,7 +232,7 @@ final class AttributeResponsesExtension implements OperationExtension
             $illegal[$status."\0".$name] = [$status, $name];
         }
 
-        ksort($illegal);
+        ksort($illegal, SORT_STRING);
 
         foreach ($illegal as [$status, $name]) {
             $context->components()->addDiagnostic(new Diagnostic(

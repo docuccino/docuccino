@@ -96,7 +96,7 @@ final class RouteConstraints
                 $constraints[$name] = self::unanchored($expression);
             }
         }
-        ksort($constraints);
+        ksort($constraints, SORT_STRING);
 
         return $constraints;
     }

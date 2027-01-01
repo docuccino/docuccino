@@ -180,7 +180,7 @@ final class RuntimeAdapter implements RuntimeAdapterContract
         }
 
         $normalised = array_keys($this->analysedFiles);
-        sort($normalised);
+        sort($normalised, SORT_STRING);
 
         // Prime BOTH services. A file missing from the pathRoutingParser's set goes to CleaningParser,
         // which deletes method bodies, and MethodReturnStatementsNode then silently reports zero returns.
@@ -276,7 +276,7 @@ final class RuntimeAdapter implements RuntimeAdapterContract
             }
         }
 
-        sort($files);
+        sort($files, SORT_STRING);
 
         return $files;
     }
@@ -367,7 +367,7 @@ final class RuntimeAdapter implements RuntimeAdapterContract
             return [];
         }
 
-        sort($stubs);
+        sort($stubs, SORT_STRING);
 
         return $stubs;
     }

@@ -44,7 +44,7 @@ final class LeakageDigestContributor implements EnvironmentDigestContributor
         // digested `allow: ['/a,/b']` — the mis-spelling of a two-entry list — exactly as the two-entry
         // list it safelists nothing like.
         $allow = $this->options->allow;
-        sort($allow);
+        sort($allow, SORT_STRING);
 
         $parts = ['leakage-allow', ...$allow, 'leakage-patterns'];
         foreach ($this->options->patterns as $token => $label) {

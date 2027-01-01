@@ -64,7 +64,7 @@ final readonly class OperationLookup
             }
         }
 
-        usort($operations, static fn (OperationMatch $a, OperationMatch $b): int => [$a->path, $a->method, $a->document] <=> [$b->path, $b->method, $b->document]);
+        usort($operations, static fn (OperationMatch $a, OperationMatch $b): int => strcmp($a->path, $b->path) ?: strcmp($a->method, $b->method) ?: strcmp($a->document, $b->document));
 
         return $operations;
     }
@@ -310,8 +310,8 @@ final readonly class OperationLookup
         }
 
         foreach ($index as $key => $entry) {
-            sort($entry['name']);
-            sort($entry['action']);
+            sort($entry['name'], SORT_STRING);
+            sort($entry['action'], SORT_STRING);
             $index[$key] = $entry;
         }
 

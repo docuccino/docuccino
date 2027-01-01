@@ -216,7 +216,7 @@ final class RequestHeadersExtension implements OperationExtension
             $locations,
         )));
 
-        usort($sources, static fn (Source $a, Source $b): int => [$a->file, $a->line ?? 0] <=> [$b->file, $b->line ?? 0]);
+        usort($sources, static fn (Source $a, Source $b): int => strcmp($a->file, $b->file) ?: ($a->line ?? 0) <=> ($b->line ?? 0));
 
         return $sources[0] ?? $context->actionSource();
     }

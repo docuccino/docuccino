@@ -46,7 +46,7 @@ final class RouteSurvey
             }
         }
 
-        sort($paths);
+        sort($paths, SORT_STRING);
 
         return $paths;
     }
@@ -71,7 +71,7 @@ final class RouteSurvey
             $prefixes[] = new RoutePrefix((string) $prefix, $count);
         }
 
-        usort($prefixes, static fn (RoutePrefix $a, RoutePrefix $b): int => [$b->count, $a->prefix] <=> [$a->count, $b->prefix]);
+        usort($prefixes, static fn (RoutePrefix $a, RoutePrefix $b): int => $b->count <=> $a->count ?: strcmp($a->prefix, $b->prefix));
 
         return $prefixes;
     }

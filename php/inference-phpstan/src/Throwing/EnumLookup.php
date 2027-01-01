@@ -139,7 +139,7 @@ final class EnumLookup
         foreach (array_filter($thrown) as $class) {
             $outcomes[$class] = count(array_keys($thrown, $class, true)) === count($thrown);
         }
-        ksort($outcomes);
+        ksort($outcomes, SORT_STRING);
 
         return $outcomes;
     }

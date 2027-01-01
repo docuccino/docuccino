@@ -69,12 +69,12 @@ final class ThrowSiteStatus
         // the rest cannot speak for: the call may raise it, at a status nobody read.
         if ($gaveUp === [] && ! $forClass) {
             $statuses = array_values(array_unique($statuses));
-            sort($statuses);
+            sort($statuses, SORT_NUMERIC);
 
             return ['statuses' => $statuses, 'spoke' => true, 'read' => null];
         }
 
-        sort($gaveUp);
+        sort($gaveUp, SORT_STRING);
 
         return ['statuses' => [], 'spoke' => true, 'read' => $gaveUp[0] ?? null];
     }

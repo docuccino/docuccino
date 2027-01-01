@@ -53,7 +53,7 @@ final class GatePoliciesDigestContributor implements EnvironmentDigestContributo
                 $shadowable[$class] = $resolved;
             }
         }
-        ksort($records);
+        ksort($records, SORT_STRING);
 
         $parts = ['gate-policies'];
         foreach ($records as $class => $resolved) {

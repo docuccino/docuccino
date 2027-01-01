@@ -193,7 +193,7 @@ final class HandlerResponseBuilder
             $illegal[$declaration->symbol."\0".$declaration->name] = $declaration;
         }
 
-        ksort($illegal);
+        ksort($illegal, SORT_STRING);
 
         foreach ($illegal as $declaration) {
             $components->addDiagnostic(ErrorComponentDiagnostic::illegalName(
