@@ -86,6 +86,8 @@ fact, and no `group`.
 
 A bundle is still not as public as its document. The `allow` lists of the lints and the `patterns` of the leakage lint are
 in it, and no document shows those. The core takes a directory that `settings` names only inside the project it runs in.
+A part of a setting that cannot be used is left out and named, and what is beside it stays. A `security.document` nested
+too deep has the whole bundle refused, as a document without it would say that anybody may call.
 
 ### Facts
 

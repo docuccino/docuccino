@@ -154,9 +154,9 @@ it('says what it cannot send or read', function (array $raw, ?array $settings, s
 })->with([
     'a directory of the machine' => [['content' => ['dir' => '/home/a/pages']], null, 'settings.document.content.dir is not a path inside the project.'],
     'one above the project' => [['examples' => ['recordings' => '../recordings']], null, 'settings.document.examples.recordings is not a path inside the project.'],
-    'a value nested too deep' => [['info' => ['x-deep' => $deep]], null, 'settings.document.info '.UnreadableBundleException::TOO_DEEP.'.'],
-    'an allow list nested too deep' => [[], null, 'settings.lint.descriptions '.UnreadableBundleException::TOO_DEEP.'.', ['descriptions' => ['allow' => [$deep]]]],
-    'patterns nested too deep' => [[], null, 'settings.lint.leakage '.UnreadableBundleException::TOO_DEEP.'.', ['leakage' => ['patterns' => ['a' => $deep]]]],
+    'a value nested too deep' => [['info' => ['x-deep' => $deep]], null, 'settings.document.info.x-deep '.UnreadableBundleException::TOO_DEEP.'.'],
+    'what is no name in an allow list' => [[], null, 'settings.lint.descriptions.allow.0 is not text.', ['descriptions' => ['allow' => [$deep]]]],
+    'what is no label of a pattern' => [[], null, 'settings.lint.leakage.patterns.a is not text.', ['leakage' => ['patterns' => ['a' => $deep]]]],
     'no hash' => [[], ['key' => 'a', 'configHash' => 'abc'], 'settings.configHash is not 64 hexadecimal digits.'],
     'a setting nothing reads' => [[], ['key' => 'a', 'configHash' => str_repeat('a', 64), 'document' => ['tags' => ['map' => ['a' => 'b']]]], 'settings.document.tags.map is not a setting this reads.'],
     'a switch that is none' => [[], ['key' => 'a', 'configHash' => str_repeat('a', 64), 'isOnlyDocument' => 1], 'settings.isOnlyDocument is not true or false.'],
@@ -194,6 +194,7 @@ it('takes no setting of a wrong shape, from either end', function (string $setti
 })->with([
     ...$wrong,
     'servers' => ['servers', 'x', 'is not a list of objects'],
+    'a server that is a list' => ['servers', [[1]], 'is not a list of objects'],
     'a server' => ['servers', ['x'], 'is not a list of objects'],
     'info' => ['info', ['x'], 'is not an object'],
     'schemes' => ['security.schemes', 'x', 'is not an object'],
@@ -204,6 +205,68 @@ it('takes no setting of a wrong shape, from either end', function (string $setti
     'a style' => ['representation.nullable', 'x', 'is not '.implode(' or ', RepresentationPolicy::NULLABLE_STYLES)],
     'a section' => ['content', 'x', 'is not an object'],
 ]);
+
+/*
+ * One part of a setting that cannot be used says nothing of the part beside it. What is lost with it could be who may
+ * call, and a document would then say that anybody may.
+ */
+it('leaves out the part that is wrong and keeps what is beside it', function (string $setting, mixed $value, string $problem) use ($config, $sent, $document): void {
+    $raw = $document;
+    $part = &$raw;
+    foreach (explode('.', $setting) as $member) {
+        $part = &$part[$member];
+    }
+    $part = $value;
+    unset($part);
+    $expected = $document;
+    $part = &$expected;
+    $members = explode('.', $setting);
+    foreach (array_slice($members, 0, -1) as $member) {
+        $part = &$part[$member];
+    }
+    unset($part[$members[count($members) - 1]], $part);
+
+    $read = FactsBundle::read($sent($config($raw), problems: $writer = new ValueReader));
+    BundleSettings::read((object) ['key' => 'a', 'configHash' => str_repeat('a', 64), 'document' => $raw], $reader = new ValueReader);
+
+    expect($writer->problems())->toBe(["settings.document.{$setting} {$problem}."])
+        ->and($reader->problems())->toBe($writer->problems())
+        ->and($read->problems())->toBe([])
+        ->and($read->document->raw)->toEqual($expected)
+        ->and($read->document->documentSecurity())->toBe([['bearer' => []]]);
+})->with([
+    'a scheme, in a member of its own' => ['security.schemes.bearer.x-note', $deep, UnreadableBundleException::TOO_DEEP],
+    'a server' => ['servers.0.variables', $deep, UnreadableBundleException::TOO_DEEP],
+    'the inputs of a workflow' => ['workflows.open-ticket.inputs.properties', $deep, UnreadableBundleException::TOO_DEEP],
+    'an output' => ['workflows.open-ticket.outputs.id', $deep, UnreadableBundleException::TOO_DEEP],
+    'a scheme that is none' => ['security.schemes.other', 'x', 'is not an object'],
+    'what a tag is called' => ['tags.definitions.1.name', 5, 'is not text'],
+    'where a tag goes' => ['tags.definitions.0.weight', 'first', 'is not a whole number'],
+    'what a tag is under' => ['tags.definitions.1.parent', ['B'], 'is not text'],
+    'what a workflow says' => ['workflows.open-ticket.summary', ['s'], 'is not text'],
+    'the inputs as a list' => ['workflows.open-ticket.inputs', ['s'], 'is not an object'],
+    'an example of a format' => ['representation.examples.formats.date', $deep, 'is not text'],
+]);
+
+/** As deep as a bundle may be, counted from the outside: one level less is read, and nothing is written that is not. */
+it('takes a setting of every depth a bundle can have', function () use ($config, $sent): void {
+    $nested = static fn (int $levels): array => array_reduce(range(2, $levels), static fn (array $inner): array => ['a' => $inner], []);
+    // The bundle, its settings, the document and `info` are around it.
+    $around = 4;
+    foreach ([UnreadableBundleException::MAX_NESTING - $around => [], UnreadableBundleException::MAX_NESTING - $around + 1 => ['settings.document.info.x-a.b '.UnreadableBundleException::TOO_DEEP.'.']] as $levels => $problems) {
+        $read = FactsBundle::read($sent($config(['info' => ['x-a.b' => $nested($levels)]]), problems: $writer = new ValueReader));
+
+        expect($writer->problems())->toBe($problems)->and($read->problems())->toBe([]);
+    }
+});
+
+it('makes nothing of a bundle whose requirement is nested too deep', function () use ($config, $sent, $deep): void {
+    $raw = ['security' => ['document' => [['bearer' => $deep]]]];
+    $refused = 'settings.document.security.document '.UnreadableBundleException::TOO_DEEP;
+
+    expect(fn () => $sent($config($raw)))->toThrow(UnreadableBundleException::class, $refused)
+        ->and(fn () => BundleSettings::read((object) ['document' => $raw], new ValueReader))->toThrow(UnreadableBundleException::class, $refused);
+});
 
 /** The requirement stays, for the document's audit to report: without it the document would say that anybody may call. */
 it('leaves out no requirement that it cannot read', function (): void {
