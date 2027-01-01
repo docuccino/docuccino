@@ -120,7 +120,7 @@ final class SchemaDraft
         }
         $this->thrown[] = ['schema' => $schema, 'by' => $by, 'name' => $name];
         foreach ($schema as $keyword => $value) {
-            $this->guard->apply($keyword, $value, $by);
+            $this->guard->apply((string) $keyword, $value, $by);
         }
     }
 
@@ -134,7 +134,7 @@ final class SchemaDraft
         if ($this->answered === null) {
             $this->answered = new PatchGuard;
             foreach ($this->thrown === [] ? $this->guard->contributions() : [] as $keyword => ['value' => $value, 'by' => $by]) {
-                $this->answered->apply($keyword, $value, $by);
+                $this->answered->apply((string) $keyword, $value, $by);
             }
         }
 
@@ -221,9 +221,9 @@ final class SchemaDraft
             $standing = $this->guard->resolved();
             foreach (SchemaKeywords::survivors($schema, $standing) as $keyword => $survivor) {
                 if ($survivor === null) {
-                    $this->guard->apply($keyword, Remove::value(), $by);
+                    $this->guard->apply((string) $keyword, Remove::value(), $by);
                 } elseif ($survivor[0] !== $standing[$keyword]) {
-                    $this->guard->apply($keyword, $survivor[0], $by);
+                    $this->guard->apply((string) $keyword, $survivor[0], $by);
                 }
             }
 
@@ -413,7 +413,7 @@ final class SchemaDraft
     public function absorb(self $other): void
     {
         foreach ($other->guard->contributions() as $keyword => $write) {
-            $this->guard->apply($keyword, $write['value'], $write['by']);
+            $this->guard->apply((string) $keyword, $write['value'], $write['by']);
         }
 
         foreach ($other->properties as $name => $property) {

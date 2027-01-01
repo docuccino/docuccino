@@ -400,7 +400,7 @@ impl Downlevel<'_> {
                 "downlevel.null-type",
                 format!("Rewrote the null-only type at {at} as `{{type: object, nullable: true, enum: [null]}}`; OpenAPI 3.0 has no `null` type."),
             ));
-            return Map::spread([schema, null]);
+            return Map::overlaid([schema, null]);
         }
         if !stated.is_array() {
             return schema;
@@ -468,7 +468,7 @@ impl Downlevel<'_> {
                 let nullable = || Map::new().with("nullable", true);
 
                 if apart && only.text("type").is_some() && !only.has("$ref") {
-                    schema = admit_null(Map::spread([rest, only, nullable()]));
+                    schema = admit_null(Map::overlaid([rest, only, nullable()]));
                     continue;
                 }
                 let discriminated = only.get("discriminator").is_some() && (only.get("oneOf").is_some() || only.get("anyOf").is_some());
@@ -477,9 +477,9 @@ impl Downlevel<'_> {
                         let mut all_of = rest.clone();
                         put_in_all_of(&mut all_of, reference.to_owned());
                         let all_of = Map::new().with("allOf", all_of.take("allOf").unwrap_or_default());
-                        Some(Map::spread([rest, all_of, nullable()]))
+                        Some(Map::overlaid([rest, all_of, nullable()]))
                     }
-                    _ if discriminated && apart => Some(Map::spread([rest, only, nullable()])),
+                    _ if discriminated && apart => Some(Map::overlaid([rest, only, nullable()])),
                     _ => None,
                 };
                 if let Some(folded) = folded {

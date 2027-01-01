@@ -30,25 +30,6 @@ use Docuccino\Core\Support\JsonValue;
 const FEWEST = ['fixture' => 150, 'bundle' => 5, 'odd' => 240, 'random' => 100, 'output' => 300, 'arazzo output' => 15];
 
 /**
- * Where the PHP core stops and rust/core does not, so there is nothing to compare: why, the message of its error, and the
- * documents that show it. Random ones may too. Once PHP no longer stops, the comparison fails until the line is gone.
- */
-const PHP_STOPS = [
-    'PHP stops on a member named by a number in a schema of several types' => [
-        '/SchemaKeywords::typesOf\(\): Argument #1 \(\$keyword\) must be of type string, int given/', ['odd/null-types', 'odd/type-list-numeric-key'],
-    ],
-    'PHP stops on a tag named by a number' => [
-        '/Folders::parentOf\(\): Argument #2 \(\$name\) must be of type string, int given/', ['odd/postman-tag-number'],
-    ],
-    'PHP stops on a security scheme named by a number' => [
-        '/Url::variable\(\): Argument #1 \(\$key\) must be of type string, int given/', ['odd/postman-scheme-number'],
-    ],
-    'PHP stops on a member named by a number in a `not` or a `contains`' => [
-        '/SchemaExampleFactory::keyword\(\): Argument #1 \(\$keyword\) must be of type string, int given/', ['odd/postman-not-number'],
-    ],
-];
-
-/**
  * Every output compared, by name: the format, rust/core's arguments and PHP's options.
  *
  * @return array<string, array{string, list<string>, EmitOptions}>
@@ -123,18 +104,6 @@ function rust_answer(array $rust, string $json, string $format, array $arguments
     return [$head[0], $read((int) $head[1]), $read((int) $head[2])];
 }
 
-/** The reason in {@see PHP_STOPS}, or null for an error nobody knows about or a document that should not cause it. */
-function why_php_stops(string $document, string $error): ?string
-{
-    foreach (PHP_STOPS as $why => [$message, $documents]) {
-        if (preg_match($message, $error) === 1 && (str_starts_with($document, 'random/') || in_array($document, $documents, true))) {
-            return $why;
-        }
-    }
-
-    return null;
-}
-
 /** Both sides of the first byte that differs. */
 function first_difference(string $php, string $rust): string
 {
@@ -189,10 +158,7 @@ function compare_part(iterable $documents, string $batch, string $keep): void
                 continue;
             }
             $php = $listed ? ['refused', $reason, ''] : php_answer($json, $format, $options);
-            $known = $php[0] === 'stopped' ? why_php_stops($name, $php[1]) : null;
-            if ($known !== null) {
-                $found['left out'][$known] = ($found['left out'][$known] ?? 0) + 1;
-            } elseif ($php === $rust && $php[0] !== 'stopped') {
+            if ($php === $rust && $php[0] !== 'stopped') {
                 $how = $php[0] === 'written' && $php[1] === '' ? 'empty' : $php[0];
                 $found['outputs'][$job][$how] = ($found['outputs'][$job][$how] ?? 0) + 1;
             } else {
@@ -259,11 +225,6 @@ function too_few(array $found, int $random): array
         }
     }
 
-    foreach (array_keys(PHP_STOPS) as $why) {
-        if (($found['left out'][$why] ?? 0) === 0) {
-            $short[] = "nothing was left out because $why, so take that out of PHP_STOPS";
-        }
-    }
     $refusals = array_sum(array_map(static fn (array $refused): int => count($refused[2]), refused_documents()));
     $count = $found['refused as listed'] ?? 0;
     if ($count !== $refusals) {

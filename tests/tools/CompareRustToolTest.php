@@ -34,12 +34,11 @@ it('has too few when one kind of document or one output is missing, and only the
     $found = [
         'documents' => [...FEWEST, 'random' => 200],
         'outputs' => array_map(static fn (): array => ['written' => FEWEST['output']], rust_jobs()),
-        'left out' => array_fill_keys(array_keys(PHP_STOPS), 1),
         'refused as listed' => array_sum(array_map(static fn (array $refused): int => count($refused[2]), refused_documents())),
     ];
     expect(too_few($found, 200))->toBe([])
         ->and(too_few($found, 201))->toHaveCount(1)
-        ->and(too_few(['documents' => [], 'outputs' => []], 10))->toHaveCount(5 + count(rust_jobs()) + count(PHP_STOPS));
+        ->and(too_few(['documents' => [], 'outputs' => []], 10))->toHaveCount(5 + count(rust_jobs()));
 
     // No random documents is too few, whatever was asked for, and a refusal more is as wrong as one less.
     $none = $found;
@@ -51,21 +50,6 @@ it('has too few when one kind of document or one output is missing, and only the
         $short = $found;
         $short['outputs'][$job] = ['empty' => 1000, 'refused' => 1000];
         expect(too_few($short, 200))->toHaveCount(1);
-    }
-});
-
-it('leaves out an error it knows, and only for a random document or one it names', function (): void {
-    $known = 'Url::variable(): Argument #1 ($key) must be of type string, int given, called in a.php';
-    $why = 'PHP stops on a security scheme named by a number';
-
-    expect(why_php_stops('odd/postman-scheme-number', $known))->toBe($why)
-        ->and(why_php_stops('random/1-2', $known))->toBe($why)
-        ->and(why_php_stops('odd/nothing', $known))->toBeNull()
-        ->and(why_php_stops('fixture/core/a', $known))->toBeNull()
-        ->and(why_php_stops('random/1-2', 'Url::variable(): Argument #1 ($key) must be of type string, null given'))->toBeNull();
-
-    foreach (array_merge(...array_column(PHP_STOPS, 1)) as $document) {
-        expect(odd_documents())->toHaveKey($document);
     }
 });
 

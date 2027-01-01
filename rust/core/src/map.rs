@@ -127,18 +127,11 @@ impl Map {
         self.0.keys().enumerate().all(|(index, key)| php::is_index(key, index))
     }
 
-    /// PHP's `[...$a, ...$b]`. A member with a text key replaces the one before it, and one whose key is a whole
-    /// number is **numbered again from 0**, so `{"5": x}` comes out as `{"0": x}`.
-    pub fn spread<const N: usize>(maps: [Map; N]) -> Map {
+    /// Each of them over the one before it. A member in both keeps its place and takes the later value.
+    pub fn overlaid<const N: usize>(maps: [Map; N]) -> Map {
         let mut out = Map::new();
-        let mut next = 0;
         for (key, value) in maps.into_iter().flatten() {
-            if php::is_int_key(&key) {
-                out.set(next.to_string(), value);
-                next += 1;
-            } else {
-                out.set(key, value);
-            }
+            out.set(key, value);
         }
         out
     }
