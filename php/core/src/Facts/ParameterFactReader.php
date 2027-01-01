@@ -117,7 +117,7 @@ final class ParameterFactReader
 
         $isLiteral = array_key_exists('schema', $fact);
         // Its own limits are for later, as an unchecked default past them is published in words.
-        $type = array_filter($schema, static fn (string $keyword): bool => ! FactType::isConstraint($keyword), ARRAY_FILTER_USE_KEY);
+        $type = array_filter($schema, static fn (int|string $keyword): bool => ! FactType::isConstraint((string) $keyword), ARRAY_FILTER_USE_KEY);
         if ($fact['default'] === null || (! $declared && (SchemaKeywords::survivor($schema, 'default', $fact['default']) === null
             || (! $isLiteral && ! FactType::accepts($type, $fact['default']))))) {
             $reader->report($at.'.default', 'is no value of the type');
