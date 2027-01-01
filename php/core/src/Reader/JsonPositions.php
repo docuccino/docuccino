@@ -6,7 +6,7 @@ namespace Docuccino\Core\Reader;
 
 /**
  * Where things are written in JSON text, as byte offsets: the pointers a {@see PointerTrie} seeks, the first
- * place text stops being JSON, and the first place it nests past a depth.
+ * place text stops being JSON, the first it nests past a depth, and the first it names a member twice.
  *
  * A member is placed at the quote that opens its name and an item at its first character. Placing reads
  * text `json_decode` has already read, so it reads only structure and the names on a sought path, and steps
@@ -137,6 +137,34 @@ final class JsonPositions
                 $depth--;
             }
 
+            $at++;
+        }
+
+        return null;
+    }
+
+    /** Where $text, which must be JSON, first names a member its object has already, or null where it never does. */
+    public static function duplicate(string $text): ?int
+    {
+        $length = strlen($text);
+        $open = [];
+        $depth = $at = 0;
+        while (($at += strcspn($text, '{}[]"', $at)) < $length) {
+            if ($text[$at] === '"') {
+                $end = self::stringEnd($text, $at);
+                if (($text[self::skipSpace($text, $end)] ?? '') === ':') {
+                    $name = json_decode(substr($text, $at, $end - $at));
+                    if (! is_string($name) || isset($open[$depth][$name])) {
+                        return $at;
+                    }
+                    $open[$depth][$name] = true;
+                }
+                $at = $end;
+
+                continue;
+            }
+
+            $open[$text[$at] === '{' || $text[$at] === '[' ? ++$depth : $depth--] = [];
             $at++;
         }
 

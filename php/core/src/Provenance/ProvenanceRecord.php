@@ -12,6 +12,9 @@ use Docuccino\Core\Support\Hydrate;
  */
 final readonly class ProvenanceRecord
 {
+    /** The producer of what a file of `additions` holds: a person wrote it, and no code was read for it. */
+    public const string BY_HAND = 'integration:additions';
+
     /**
      * @param  list<string>  $fields
      * @param  list<OverrodeEntry>  $overrode

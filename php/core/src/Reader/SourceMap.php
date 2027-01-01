@@ -107,6 +107,12 @@ final class SourceMap
         return $this->one(JsonPositions::deeperThan($this->text, $levels));
     }
 
+    /** Where JSON text first names a member its object has already, or null where it never does. */
+    public function jsonDuplicate(): ?SourcePosition
+    {
+        return $this->one(JsonPositions::duplicate($this->text));
+    }
+
     /** Where the first byte that is not UTF-8 is, or null where every one is. */
     public function encodingError(): ?SourcePosition
     {

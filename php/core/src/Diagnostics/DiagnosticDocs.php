@@ -24,6 +24,7 @@ final class DiagnosticDocs
      * @var array<string, string>
      */
     private const SECTIONS = [
+        'additions' => 'additions',
         'arazzo' => 'arazzo-workflow-descriptions',
         'attribute' => 'attributes',
         'authorization' => 'authorization',

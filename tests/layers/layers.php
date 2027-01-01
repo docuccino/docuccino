@@ -14,6 +14,7 @@ declare(strict_types=1);
  */
 return [
     'Docuccino\Attributes\\' => 'assemble',
+    'Docuccino\Core\Additions\\' => 'assemble',
     'Docuccino\Core\Canonical\\' => 'shared',
     'Docuccino\Core\Config\\' => 'shared',
     'Docuccino\Core\Content\\' => 'shared',

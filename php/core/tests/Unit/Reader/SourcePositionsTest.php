@@ -507,6 +507,21 @@ it('says only the line where symfony/yaml stops, and no place for a refusal abou
     'an empty document' => ['   ', ReadFailure::Syntax, null],
 ]);
 
+it('says where JSON names a member its object has already', function (string $json, ?array $expected): void {
+    $position = (new SourceMap($json))->jsonDuplicate();
+
+    expect($position === null ? null : [$position->line, $position->column])->toBe($expected);
+})->with([
+    'in one object' => ["{\"a\": 1,\n \"b\": 2, \"a\" : 3}", [2, 10]],
+    'past an object with a name of its own' => ['{"a": {"b": {"a": 1}}, "a": 2}', [1, 24]],
+    'spelt with an escape' => ['{"a": 1, "\u0061": 2}', [1, 10]],
+    'in a list' => ['[{"a": 1}, {"a": 1, "a": 2}]', [1, 21]],
+    'a name that looks like a number' => ['{"1": 1, "1": 2}', [1, 10]],
+    'one name in two objects' => ['{"a": {"a": [{"a": 1}, {"a": 2}]}, "b": {"a": 1}}', null],
+    'a name that is a value as well' => ['{"a": "a", "b": ["a", "a"], "c": "{\\"a\\": 1, \\"a\\": 2}"}', null],
+    'nothing' => ['', null],
+]);
+
 it('says nothing is wrong with text that is JSON throughout, nests shallowly, and is UTF-8', function (): void {
     // The halves of a surrogate pair, together, are one character.
     $map = new SourceMap('{"a": ["😀", 1.5e3, true, null]}');

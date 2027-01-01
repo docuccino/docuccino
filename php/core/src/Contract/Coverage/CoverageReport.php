@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Docuccino\Core\Contract\Coverage;
 
 use Docuccino\Core\Contract\ContractIndex;
+use Docuccino\Core\Provenance\ProvenanceRecord;
+use Docuccino\Core\Support\Hydrate;
 use Docuccino\Core\Support\PlainText;
 
 /**
@@ -22,6 +24,9 @@ use Docuccino\Core\Support\PlainText;
  * Ids, never paths: an id survives a path rename, so a renamed route reads as still covered rather
  * than as one operation appearing and another vanishing.
  *
+ * What was written by hand (`additions`) is in neither number: no code of this application answers it, so a
+ * test of this application proves nothing about it. The report names it instead.
+ *
  * Every label and id printed here came off an artifact nobody re-read first, so they go through
  * {@see PlainText}. The report is rendered whole, and neither destination is a diagnostic: a CLI adds
  * only its own markup escaping over the top, and a suite reads the same text out of an assertion.
@@ -30,8 +35,9 @@ final readonly class CoverageReport
 {
     /**
      * @param  list<OperationCoverage>  $rows
+     * @param  list<string>  $byHand  the label of each operation and webhook written by hand
      */
-    private function __construct(public array $rows) {}
+    private function __construct(public array $rows, public array $byHand = []) {}
 
     /**
      * @param  list<string>  $exercised  what the run reached, as coverage log entries: an operation id
@@ -57,8 +63,14 @@ final readonly class CoverageReport
             }
         }
 
-        $rows = [];
+        $rows = $byHand = [];
         foreach ($index->operations() as $operation) {
+            if (self::isByHand($operation->operation)) {
+                $byHand[] = $operation->label();
+
+                continue;
+            }
+
             $reached = $operation->id !== null && isset($touched[$operation->id]);
 
             // Which response a status was checked against is the operation's own grammar, so a coverage
@@ -97,6 +109,12 @@ final readonly class CoverageReport
         // records that id only where the payload was checked AGAINST the documented body and agreed,
         // never for having asserted about one — the same rule the statuses above are credited on.
         foreach ($index->webhooks() as $webhook) {
+            if (self::isByHand($webhook->operation)) {
+                $byHand[] = $webhook->label();
+
+                continue;
+            }
+
             $reached = $webhook->id !== null && isset($touched[$webhook->id]);
 
             $rows[] = new OperationCoverage(
@@ -107,7 +125,7 @@ final readonly class CoverageReport
             );
         }
 
-        return new self($rows);
+        return new self($rows, $byHand);
     }
 
     /**
@@ -204,7 +222,7 @@ final readonly class CoverageReport
         // Last, and printed whether or not anything is missing: a document can be at 100% and still name
         // a response no run could ever have exercised, and that is exactly when the short denominator
         // needs explaining.
-        return implode("\n", [...$lines, ...$this->unreachable()]);
+        return implode("\n", [...$lines, ...$this->unreachable(), ...$this->byHand()]);
     }
 
     /**
@@ -287,6 +305,33 @@ final readonly class CoverageReport
                 implode(', ', $named),
             ),
         ];
+    }
+
+    /**
+     * As the operation's provenance says. An export without provenance cannot say.
+     *
+     * @param  array<string, mixed>  $operation
+     */
+    private static function isByHand(array $operation): bool
+    {
+        $records = Hydrate::listOfMaps(Hydrate::map($operation['x-docuccino'] ?? null)['provenance'] ?? null) ?? [];
+
+        return in_array(ProvenanceRecord::BY_HAND, array_column($records, 'producer'), true);
+    }
+
+    /** @return list<string> */
+    private function byHand(): array
+    {
+        $count = count($this->byHand);
+
+        return $count === 0 ? [] : ['', sprintf(
+            '%d documented %s written by hand in an additions file and not read from your code, so no test here can prove %s and %s in neither count above: %s.',
+            $count,
+            $count === 1 ? 'operation is' : 'operations are',
+            $count === 1 ? 'it' : 'them',
+            $count === 1 ? 'it is' : 'they are',
+            implode(', ', array_map(PlainText::of(...), $this->byHand)),
+        )];
     }
 
     /** The statuses of one operation the run never reached, as the column names them. */
