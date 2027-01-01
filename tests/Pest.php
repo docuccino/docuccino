@@ -65,6 +65,7 @@ use Docuccino\Core\Inference\SourceLocation;
 use Docuccino\Core\Inference\TraceReport;
 use Docuccino\Core\Inference\TraceVisitor;
 use Docuccino\Core\Inference\TypeEngine;
+use Docuccino\Core\Packs\PackMiddleware;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Pipeline\Assembler;
 use Docuccino\Core\Pipeline\BuildWorkers;
@@ -6327,4 +6328,18 @@ function layerCrossings(array $file, array $layers): array
         str_contains($use, '\\') => preg_match('/^(Symfony|Opis)\\\\/', $use) !== 1,
         default => str_starts_with($use, 'Reflect'),
     }));
+}
+
+/**
+ * What a pack Docuccino ships makes of one middleware entry.
+ *
+ * @return list<array{grant: string, match: string, values: list<string>, realm: string|null}>
+ */
+function packedRequirements(string $pack, string $middleware): array
+{
+    [$name, $arguments] = [...explode(':', $middleware, 2), ''];
+    $class = app('router')->getMiddleware()[$name] ?? $name;
+    $requirement = PackMiddleware::requirement($pack::authenticators()[$class] ?? [], explode(',', $arguments));
+
+    return $requirement === null ? [] : [$requirement];
 }

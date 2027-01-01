@@ -26,9 +26,11 @@ use Docuccino\Laravel\Tests\Fixtures\Packs\EnsureOwnAbility;
 use Docuccino\Laravel\Tests\Fixtures\Packs\EnsureRole;
 use Docuccino\Laravel\Tests\Fixtures\Packs\EnsureStaffRole;
 use Docuccino\Laravel\Tests\Fixtures\Packs\QuotaExceeded;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Routing\Router;
+use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 
 /*
@@ -233,6 +235,14 @@ it('reports an exception of no known status once, however many routes and caller
         ->and(json_encode($this->reports['pack.status-unknown']))->toContain('EnsureRole (pack \"own\")');
 });
 
+it("lets the application's own pack describe a middleware of the framework or of a package Docuccino knows", function (): void {
+    setBuild('documents.default.integrations.permission.enabled', true);
+    $operation = ($this->build)(['own' => "middleware:\n  ".Authenticate::class.": { denied: 404 }\n  ".RoleMiddleware::class.": { denied: 410 }\n"], ['auth', RoleMiddleware::class.':a']);
+
+    expect($operation)->not->toHaveKey('x-permissions')
+        ->and(array_map(strval(...), array_keys($operation['responses'])))->toBe(['404', '410']);
+});
+
 it('says of an entry that states no requirement only that a middleware refused', function (): void {
     ($this->build)(['own' => "middleware:\n  ".EnsureRole::class.": { denied: 404 }\n"], ['role:a']);
 
@@ -251,6 +261,22 @@ it('hears the packs in a builder kept across requests', function (): void {
     app()->forgetScopedInstances();
     // And forgets them where they are no longer listed.
     expect(($this->build)([], ['role:a'], builder: $builder))->not->toHaveKey('x-permissions');
+});
+
+it('says the same in each of two documents of one process', function (): void {
+    $documents = [];
+    foreach (['first', 'second'] as $key) {
+        $documents[$key] = ['info' => ['title' => $key, 'version' => '1'], 'routes' => ['include' => ['api/*']], 'error_responses' => 'default', 'integrations' => ['permission' => ['enabled' => $key === 'second']]];
+    }
+    setDocuments($documents);
+    file_put_contents($this->project.'/own.yaml', "pack: 1\nname: own\n".($this->role)());
+    setBuild('packs', ['own.yaml']);
+    app(Router::class)->get('api/packed', static fn () => response()->json([]))->middleware(['role:a', RoleMiddleware::class.':b']);
+    app()->instance(TypeEngine::class, new StubTypeEngine);
+    $builder = app(DocumentBuilder::class);
+    $asked = static fn (string $key): array => array_column($builder->build($key, app(TypeEngine::class))->document->toArray()['paths']['/api/packed']['get']['x-permissions'], 'values');
+
+    expect([$asked('first'), $asked('second'), $asked('first')])->toBe([[['a']], [['b'], ['a']], [['a']]]);
 });
 
 it('uses neither of two packs that describe one middleware', function (): void {
@@ -290,4 +316,19 @@ it('reports a middleware name the application does not have, once for each name'
     ($this->build)([], ['role:a']);
 
     expect($this->reports['route.middleware-unknown'])->toBe(['The middleware "rolle" is no alias, group or class the application has, so nothing it asks of a caller is documented. 1 other route names it too.']);
+});
+
+/** An application may give the package's middleware another name, and the requirement it enforces is the same. */
+it("documents spatie's middleware under an alias of the application's", function (): void {
+    setBuild('documents.default.integrations.permission.enabled', true);
+    app(Router::class)->aliasMiddleware('can-do', PermissionMiddleware::class);
+    app(Router::class)->aliasMiddleware('permission', EnsureRole::class);
+
+    expect(($this->build)([], ['can-do:edit,web'])['x-permissions'])->toBe([['type' => 'permission', 'values' => ['edit'], 'guard' => 'web']]);
+});
+
+it('does not take a middleware of the application for the package\'s because of its alias', function (): void {
+    setBuild('documents.default.integrations.permission.enabled', true);
+
+    expect(($this->build)([], ['role:admin']))->not->toHaveKey('x-permissions');
 });
