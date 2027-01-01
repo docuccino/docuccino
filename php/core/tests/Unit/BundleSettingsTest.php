@@ -54,6 +54,7 @@ $read = [
     'tagDefaultStrategy' => ['tags.default_strategy'],
     'tagDefinitions' => ['tags.definitions.*.name', 'tags.definitions.*.summary', 'tags.definitions.*.description', 'tags.definitions.*.parent', 'tags.definitions.*.kind', 'tags.definitions.*.weight'],
     'tagGroups' => [],
+    'withTags' => [],
     'contentDir' => ['content.dir'],
     'recordingsDir' => ['examples.recordings'],
     'workflows' => ['workflows.*.summary', 'workflows.*.description', 'workflows.*.inputs', 'workflows.*.outputs'],
@@ -114,7 +115,7 @@ it('reads every option of the representation policy', function () use ($document
 
 it('sends nothing the core does not read', function () use ($document, $config, $sent): void {
     $secret = static fn (array $settings): array => [...$settings, 'note' => 'SECRET'];
-    $document = $secret([...$document, 'export' => ['path' => 'SECRET'], 'routes' => ['filter' => 'SECRET'], 'overlays' => ['SECRET'], 'integrations' => ['a' => 'SECRET'], 'webhooks' => ['dir' => 'SECRET'],
+    $document = $secret([...$document, 'export' => ['path' => 'SECRET'], 'routes' => ['filter' => 'SECRET'], 'overlays' => ['SECRET'], 'additions' => ['SECRET'], 'integrations' => ['a' => 'SECRET'], 'webhooks' => ['dir' => 'SECRET'],
         'security' => $secret([...$document['security'], 'auth_middleware' => 'SECRET', 'default' => [['SECRET' => []]]]),
         'tags' => $secret([...$document['tags'], 'mapper' => 'SECRET', 'map' => ['a' => 'SECRET'], 'definitions' => array_map($secret, $document['tags']['definitions'])]),
         'workflows' => array_map($secret, $document['workflows']),

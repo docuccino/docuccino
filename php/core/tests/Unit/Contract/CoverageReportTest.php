@@ -49,6 +49,23 @@ it('lists every documented operation in the document order, with the responses i
     ]);
 });
 
+it('leaves what was written by hand out of both counts, and names it', function (): void {
+    $operation = static fn (string $id, string $producer): array => [
+        'x-docuccino' => ['id' => $id, 'provenance' => [['producer' => $producer, 'layer' => 'integration']]],
+        'responses' => ['200' => ['description' => 'OK']],
+    ];
+    $report = CoverageReport::of(ContractIndex::fromArray([
+        'openapi' => '3.2.0',
+        'info' => ['title' => 'T', 'version' => '1'],
+        'paths' => ['/a' => ['get' => $operation('op:v1:aaaaaaaaaaaaaaaa', 'inference')], '/b' => ['get' => $operation('op:v1:bbbbbbbbbbbbbbbb', 'integration:additions')]],
+        'webhooks' => ['c' => ['post' => $operation('op:v1:cccccccccccccccc', 'integration:additions')]],
+    ]), ['op:v1:aaaaaaaaaaaaaaaa@200', 'op:v1:bbbbbbbbbbbbbbbb@200']);
+
+    expect(array_map(static fn (OperationCoverage $row): string => $row->label, $report->rows))->toBe(['GET /a'])
+        ->and($report->percentage())->toBe(100.0)
+        ->and($report->render())->toContain('2 documented operations are written by hand in an additions file', 'GET /b, POST webhooks.c.');
+});
+
 it('counts a delivery the run recorded, and one it never did', function (): void {
     // The outbound half of the gate. Without this the report calls a document complete while every
     // webhook in it is unmeasured — the reading more generous than the truth the whole report exists to

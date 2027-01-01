@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Docuccino\Core\Pipeline;
 
 use Closure;
+use Docuccino\Core\Additions\Additions;
 use Docuccino\Core\Content\CompiledContent;
 use Docuccino\Core\Content\ContentResolver;
 use Docuccino\Core\Diagnostics\Diagnostic;
@@ -26,6 +27,7 @@ use Docuccino\Core\Provenance\MessagePaths;
 use Docuccino\Core\Provenance\RootRelativeSourcePathResolver;
 use Docuccino\Core\Provenance\SourcePathResolver;
 use Docuccino\Core\Spec\UirSpec;
+use Docuccino\Core\Support\Hydrate;
 use Throwable;
 
 /**
@@ -65,6 +67,7 @@ final class Assembler
      * @param  list<OperationFragment>  $fragments
      * @param  list<OverlayDocument>  $overlayDocuments
      * @param  list<DocumentTransformer>  $transformers
+     * @param  array<string, string>  $additions  as {@see Additions::merge()} takes them
      */
     public function assemble(
         array $fragments,
@@ -75,6 +78,7 @@ final class Assembler
         array $transformers,
         string $generatorVersion,
         CompiledContent $content = new CompiledContent,
+        array $additions = [],
     ): AssemblyResult {
         /** @var list<Diagnostic> $diagnostics */
         $diagnostics = [];
@@ -153,6 +157,20 @@ final class Assembler
         $doc = $this->publishSchemaNames($doc, $components->schemaRenames());
         $doc = ComponentNames::rename($doc, $responseRenames, 'responses');
         $doc = $this->publishSecuritySchemeNames($doc, $schemeRenames);
+
+        // Only now, so that no file can change what the code's own components are called. From here on what a
+        // file adds is like the rest.
+        if ($additions !== []) {
+            [$doc, $problems] = Additions::merge($doc, $additions, $document, $documentId, $this->identity);
+            $diagnostics = [...$diagnostics, ...$problems];
+            $tagGroups = $document->tagGroups(
+                self::carriedTags(Hydrate::mapOfArrays($doc['paths'] ?? null), Hydrate::mapOfArrays($doc['webhooks'] ?? null)),
+                Hydrate::listOfMaps($doc['tags'] ?? null),
+            );
+            if ($tagGroups !== []) {
+                $doc['x-tagGroups'] = $tagGroups;
+            }
+        }
 
         // Over every finished component and under the published names, so whether a union is
         // discriminated is a function of its members' bodies and never of which one a route met first.

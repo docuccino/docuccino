@@ -70,6 +70,7 @@ final readonly class DocumentCompiler
      * @param  (Closure(UirDocument): void)|null  $meanwhile  what the caller does with the finished document
      *                                                        while it is checked against its schema: handed
      *                                                        it once, before that check has answered
+     * @param  array<string, string>  $additions  the text of each file of OpenAPI written by hand, by its path
      */
     public function compile(
         DocumentConfig $document,
@@ -81,6 +82,7 @@ final readonly class DocumentCompiler
         array $transformers = [],
         array $collectors = [],
         ?Closure $meanwhile = null,
+        array $additions = [],
     ): GenerationResult {
         $fragments = OperationFragment::inOrder($fragments);
         foreach ($fragments as $fragment) {
@@ -99,6 +101,7 @@ final readonly class DocumentCompiler
             $transformers,
             $this->generatorVersion,
             $content,
+            $additions,
         );
         $published = UirDocument::fromArray($assembly->document);
         foreach ($this->schemaErrors($assembly->document, $published, $meanwhile) as $message) {
@@ -122,6 +125,7 @@ final readonly class DocumentCompiler
      * @param  list<DocumentTransformer>  $transformers
      * @param  list<RouteNoteCollector>  $collectors
      * @param  (Closure(UirDocument): void)|null  $meanwhile
+     * @param  array<string, string>  $additions  read by the caller, since a bundle names no file to read
      */
     public function compileBundle(
         string $json,
@@ -131,6 +135,7 @@ final readonly class DocumentCompiler
         array $transformers = [],
         array $collectors = [],
         ?Closure $meanwhile = null,
+        array $additions = [],
     ): GenerationResult {
         $bundle = FactsBundle::read($json, $document);
         $document = $bundle->document;
@@ -189,7 +194,7 @@ final readonly class DocumentCompiler
 
         [$transformers, $collectors] = self::joining($transformers, $collectors, $bundle->versions() ?? new DeclaredVersions, $bundle->lint);
 
-        return $this->compile($document, $fragments, $components, [...$bundle->diagnostics(), ...$unread, ...$refused], $content, $overlays, $transformers, $collectors, $meanwhile);
+        return $this->compile($document, $fragments, $components, [...$bundle->diagnostics(), ...$unread, ...$refused], $content, $overlays, $transformers, $collectors, $meanwhile, $additions);
     }
 
     /**

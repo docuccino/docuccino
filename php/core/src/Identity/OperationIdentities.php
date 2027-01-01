@@ -35,9 +35,10 @@ final readonly class OperationIdentities
     {
         $parameters = [];
         foreach ($operation->parameters as $parameter) {
-            $parameters[] = $parameter->withIdentity(
-                $this->identity->parameterId($operationId, $parameter->in ?? '', $parameter->name ?? ''),
-            );
+            // One stated elsewhere (a `$ref`) has no name here, and every such one would share an id.
+            $parameters[] = $parameter->withIdentity($parameter->name === null
+                ? null
+                : $this->identity->parameterId($operationId, $parameter->in ?? '', $parameter->name));
         }
 
         $responses = [];

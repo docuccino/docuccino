@@ -80,6 +80,7 @@ final readonly class DocumentConfig
      * @param  string  $versioning  the versioning policy keyword (`semver|date|none`)
      * @param  TagMapper|null  $tagMapper  resolved tag mapper (identity when null)
      * @param  array<string, mixed>  $raw  the full config array for this document
+     * @param  list<string>  $additions  files and folders of OpenAPI written by hand, relative to the project
      */
     public function __construct(
         public string $key,
@@ -110,6 +111,7 @@ final readonly class DocumentConfig
         // The hash of the settings as they were, where `$raw` is only a part of them: a facts bundle brings no more
         // than the core reads.
         private ?string $configHash = null,
+        public array $additions = [],
     ) {}
 
     /** Apply the document's tag mapper (identity when none is configured). */
@@ -301,6 +303,22 @@ final readonly class DocumentConfig
     }
 
     /**
+     * {@see tagDefinitions()} with more after them, and the parent links of those that were dropped.
+     *
+     * @internal
+     *
+     * @param  list<array<string, mixed>>  $more  Tag Objects under names the definitions do not have
+     * @return array{tags: list<TagEntry>, issues: list<array{tag: string, parent: string, cycle: bool}>}
+     */
+    public function withTags(array $more = []): array
+    {
+        /** @var list<TagEntry> $tags */
+        $tags = [...$this->tagDefinitions(), ...$more];
+
+        return $this->linkTagParents($tags);
+    }
+
+    /**
      * The tag forest as `x-tagGroups`: one group per parentless tag, listing itself and every descendant
      * an operation carries, in {@see tagDefinitions()} order. Empty when no tag declares a parent, so a
      * flat document changes not a byte.
@@ -311,11 +329,13 @@ final readonly class DocumentConfig
      * viewer could hide. A childless root that does carry operations keeps its singleton group.
      *
      * @param  list<string>  $carried  the tags the document's operations carry
+     * @param  list<array<string, mixed>>|null  $all  the document's tags, where it has more than the settings define
      * @return list<array{name: string, tags: list<string>}>
      */
-    public function tagGroups(array $carried): array
+    public function tagGroups(array $carried, ?array $all = null): array
     {
-        $tags = $this->tagDefinitions();
+        /** @var list<TagEntry> $tags */
+        $tags = $all ?? $this->tagDefinitions();
 
         $children = [];
         $parented = [];
