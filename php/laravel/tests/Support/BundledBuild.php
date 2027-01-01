@@ -26,7 +26,7 @@ use Docuccino\Laravel\Registry\ExtensionRegistry;
  * What core alone makes of the facts bundle of a build: its text, the document's settings and its content, and
  * nothing of the adapter or of the application. Every golden is held to it ({@see assertGolden()}).
  *
- * @phpstan-type Kept array{config: DocumentConfig, result: GenerationResult, fragments: list<OperationFragment>, components: ComponentRegistry, reported: list<Diagnostic>}
+ * @phpstan-type Kept array{config: DocumentConfig, result: GenerationResult, fragments: list<OperationFragment>, components: ComponentRegistry, reported: list<Diagnostic>, registered: ComponentRegistry}
  */
 final class BundledBuild
 {
@@ -46,7 +46,7 @@ final class BundledBuild
     {
         $found = [];
         $result = ($generator ?? app(DocumentGenerator::class))->generate($config, app(TypeEngine::class), assembling: static function (array $fragments, ComponentRegistry $components, array $reported) use (&$found): void {
-            $found = ['fragments' => $fragments, 'components' => $components, 'reported' => $reported];
+            $found = ['fragments' => $fragments, 'registered' => clone $components, 'components' => $components, 'reported' => $reported];
         });
         self::kept()->built[] = ['config' => $config, 'result' => $result, ...$found];
 
@@ -109,7 +109,7 @@ final class BundledBuild
     private static function bundle(array $kept): string
     {
         $problems = new ValueReader;
-        $json = FactsWriter::write($kept['fragments'], $kept['components'], $kept['config'], app(MessagePaths::class), $kept['reported'], $problems);
+        $json = FactsWriter::write($kept['fragments'], $kept['registered'], $kept['components'], $kept['config'], app(MessagePaths::class), $kept['reported'], $problems);
         expect($problems->problems())->toBe([]);
 
         return WrittenBundle::checked($json);

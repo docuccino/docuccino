@@ -100,7 +100,7 @@ final class DocumentGenerator
      * @param  list<class-string|object>  $configExtensions
      * @param  list<OverlayDocument>  $overlays
      * @param  (Closure(UirDocument): void)|null  $meanwhile  {@see DocumentCompiler::compile()}
-     * @param  (Closure(list<OperationFragment>, ComponentRegistry, list<Diagnostic>): void)|null  $assembling  given what a facts bundle is written from: what was found in the application, and what was reported of it. Being there is what has each fragment keep its facts
+     * @param  (Closure(list<OperationFragment>, ComponentRegistry, list<Diagnostic>): void)|null  $assembling  given what a facts bundle is written from: what was found in the application, and what was reported of it. The document takes out of the registry what it does not publish, so copy it here. Being there is what has each fragment keep its facts
      */
     public function generate(
         DocumentConfig $document,

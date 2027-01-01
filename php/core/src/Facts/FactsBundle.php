@@ -22,8 +22,8 @@ use stdClass;
 /**
  * The types and facts read out of a bundle (docs/design/multi-language.md §4), facts by their operation.
  *
- * What cannot be read is left out and named in {@see problems()}, and reading never throws.
- * Its size is limited here, and what each type may spell by {@see TypeReader}.
+ * What cannot be read is left out and named in {@see problems()}. Only what no document can be made of throws
+ * ({@see UnreadableBundleException}): its size is limited here, and what each type may spell by {@see TypeReader}.
  *
  * @phpstan-type Entry array{facts: array<array-key, Fact>, unread: list<string>, group: string|null, name: string|null, route: string|null, links: OperationLinks|null, steps: list<array{workflow: string, step: array<string, mixed>}>}
  *
@@ -90,7 +90,8 @@ final class FactsBundle
         }
 
         try {
-            $sent = JsonValue::decode($json, UnreadableBundleException::MAX_NESTING);
+            // PHP counts what is inside the innermost value as a level too.
+            $sent = JsonValue::decode($json, UnreadableBundleException::MAX_NESTING + 1);
         } catch (JsonException $failure) {
             throw $failure->getCode() === JSON_ERROR_DEPTH
                 ? UnreadableBundleException::tooDeep('bundle')
@@ -349,7 +350,7 @@ final class FactsBundle
                 // An extension may write a reference to nothing, which is published as in a normal build. One to a
                 // type the bundle does have is lost with it.
                 $schemas[self::partOf($at, $part)] = $fact instanceof OpenApiFact
-                    ? ['allOf' => array_map(static fn (string $key): array => ['$ref' => TypeReferences::to($key)], array_filter(ComponentNames::referenced($schema), fn (string $key): bool => $this->isSent(TypeReferences::to($key))))]
+                    ? ['allOf' => array_map(static fn (string $key): array => ['$ref' => TypeReferences::to($key)], array_filter(ComponentNames::referenced($schema), fn (string $key): bool => isset($this->sent[TypeReferences::to($key)])))]
                     : $schema;
             }
         }
@@ -389,12 +390,6 @@ final class FactsBundle
                 }
             }
         }
-    }
-
-    /** Whether the bundle has what `$reference` names, read or not. */
-    private function isSent(string $reference): bool
-    {
-        return isset($this->sent[$reference]);
     }
 
     /** @param  array<string, string>  $lost  what {@see TypeReferences::lost()} answers */
@@ -661,7 +656,7 @@ final class FactsBundle
         foreach ($value as $index => $sent) {
             $fact = FactReader::read($sent, "{$at}[{$index}]", $this->reader);
             foreach ($fact instanceof ResponseFact || $fact instanceof OpenApiFact ? $fact->sharedResponses() : [] as $shared) {
-                if (! isset($this->responses[$shared]) && ($fact instanceof ResponseFact || $this->isSent(ResponseFact::SHARED.$shared))) {
+                if (! isset($this->responses[$shared]) && ($fact instanceof ResponseFact || isset($this->sent[ResponseFact::SHARED.$shared]))) {
                     $this->reader->report("{$at}[{$index}].".($fact instanceof ResponseFact ? 'sharedResponse' : 'value'), "names `{$shared}`, which is no response that was read");
                     $fact = null;
                 }
