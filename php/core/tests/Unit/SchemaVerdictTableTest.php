@@ -364,6 +364,11 @@ function schemaVerdictTable(): array
             ['$ref' => 'https://example.com/tag.json'],
             ['$ref' => 'https://example.com/label.json'],
         ],
+        'A schema gives way to a `$ref` the diff cannot read' => [
+            'schema.ref-changed', true, true,
+            ['type' => 'object', 'properties' => ['a' => ['type' => 'string']], 'required' => ['a']],
+            ['$ref' => '#/components/schemas/Gone'],
+        ],
     ];
 }
 
@@ -375,21 +380,34 @@ function schemaVerdictTable(): array
  * @param  array<string, mixed>  $new
  * @return list<Change>
  */
-function schemaVerdictChanges(array $old, array $new, bool $sent, bool $read, bool $shared): array
+function schemaVerdictChanges(array $old, array $new, bool $sent, bool $read, bool $shared, string $call = 'paths'): array
 {
-    $document = static function (array $schema) use ($sent, $read, $shared): UirDocument {
+    $document = static function (array $schema) use ($sent, $read, $shared, $call): UirDocument {
         $tag = ['type' => 'object', 'properties' => ['name' => ['type' => 'string']], 'required' => ['name']];
         $content = ['content' => ['application/json' => ['schema' => $shared ? ['$ref' => '#/components/schemas/Subject'] : $schema]]];
+
+        // A webhook or a callback is a call the client answers, so it reads the body and sends the response.
+        [$body, $answer] = $call === 'paths' ? [$sent, $read] : [$read, $sent];
+        $item = ['post' => [
+            'operationId' => 'things.store',
+            ...($body ? ['requestBody' => $content] : []),
+            'responses' => ['200' => ['description' => 'ok'] + ($answer ? $content : [])],
+        ]];
+        $inCallback = static fn (array $item): array => ['/things' => ['post' => ['operationId' => 'subscribe', 'callbacks' => ['stored' => ['{$request.body#/url}' => $item]], 'responses' => ['204' => ['description' => 'ok']]]]];
 
         return UirDocument::fromArray([
             'openapi' => '3.2.0',
             'info' => ['title' => 'API', 'version' => '1.0.0'],
-            'paths' => ['/things' => ['post' => [
-                'operationId' => 'things.store',
-                ...($sent ? ['requestBody' => $content] : []),
-                'responses' => ['200' => ['description' => 'ok'] + ($read ? $content : [])],
-            ]]],
-            'components' => ['schemas' => ['Tag' => $tag, 'Label' => $tag] + ($shared ? ['Subject' => $schema] : [])],
+            ...match ($call) {
+                'webhooks' => ['webhooks' => ['thing.stored' => $item]],
+                'pathItems' => ['webhooks' => ['thing.stored' => ['$ref' => '#/components/pathItems/Thing']]],
+                'callbacks' => ['paths' => $inCallback($item)],
+                default => ['paths' => ['/things' => $item]],
+            },
+            'components' => [
+                'schemas' => ['Tag' => $tag, 'Label' => $tag] + ($shared ? ['Subject' => $schema] : []),
+                ...($call === 'pathItems' ? ['pathItems' => ['Thing' => $item]] : []),
+            ],
         ]);
     };
 
@@ -398,19 +416,21 @@ function schemaVerdictChanges(array $old, array $new, bool $sent, bool $read, bo
 
 it('gives every change to a schema the verdict its direction earns', function (string $code, bool $request, bool $response, array $old, array $new): void {
     $places = [
-        'a request body' => [true, false, false, $request],
-        'a response' => [false, true, false, $response],
-        'a component only requests name' => [true, false, true, $request],
-        'a component only responses name' => [false, true, true, $response],
+        'what a client sends' => [true, false, false, $request],
+        'what a client reads' => [false, true, false, $response],
+        'a component a client only sends' => [true, false, true, $request],
+        'a component a client only reads' => [false, true, true, $response],
         // One schema, two audiences: it breaks where it breaks either.
-        'a component both name' => [true, true, true, $request || $response],
+        'a component it sends and reads' => [true, true, true, $request || $response],
     ];
 
-    foreach ($places as $place => [$sent, $read, $shared, $breaking]) {
-        $changes = schemaVerdictChanges($old, $new, $sent, $read, $shared);
+    foreach (['paths', 'webhooks', 'pathItems', 'callbacks'] as $call) {
+        foreach ($places as $place => [$sent, $read, $shared, $breaking]) {
+            $changes = schemaVerdictChanges($old, $new, $sent, $read, $shared, $call);
 
-        expect(array_map(static fn (Change $change): array => [$change->code, $change->breaking], $changes))
-            ->toBe([[$code, $breaking]], $place);
+            expect(array_map(static fn (Change $change): array => [$change->code, $change->breaking], $changes))
+                ->toBe([[$code, $breaking]], "{$place}, in {$call}");
+        }
     }
 })->with(schemaVerdictTable());
 
