@@ -98,7 +98,7 @@ final readonly class JoinedBody
      */
     public static function named(array $schema, ?ErrorName $name): array
     {
-        $facts = array_filter([ResponseDraft::COMPONENT => $name?->name, ResponseDraft::COMPONENT_DESCRIPTION => $name?->description]);
+        $facts = array_filter([ResponseDraft::COMPONENT => $name?->name, ResponseDraft::COMPONENT_DESCRIPTION => $name?->description], static fn (?string $said): bool => $said !== null && $said !== '');
 
         return $facts === [] ? $schema : Arr::stringKeyed(array_replace_recursive($schema, ['x-docuccino' => ['facts' => $facts]]));
     }

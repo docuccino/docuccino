@@ -82,8 +82,16 @@ final readonly class ResponseFact implements TypedFact
     {
         $headers = $this->headers;
         foreach ($headers ?? [] as $name => $header) {
-            if (isset($schemas[self::HEADER.$name])) {
-                $headers[$name] = [...array_diff_key((array) $header, ['content' => true]), 'schema' => $schemas[self::HEADER.$name]];
+            $schema = $schemas[self::HEADER.$name] ?? null;
+            if ($schema !== null) {
+                $header = (array) $header;
+                $headers[$name] = match (true) {
+                    is_array($header['schema'] ?? null) => [...$header, 'schema' => $schema],
+                    // A header without a `schema` was given out whole by {@see schemas()}, and comes back whole.
+                    $schema !== [] || $header === [] => $schema,
+                    // What it referred to is lost.
+                    default => [...array_diff_key($header, ['content' => true, '$ref' => true]), 'schema' => []],
+                };
             }
         }
 

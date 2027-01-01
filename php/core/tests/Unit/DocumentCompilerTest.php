@@ -57,6 +57,16 @@ it('makes a valid OpenAPI document of what a Go application sends', function (st
         ->and(array_column(array_map(static fn ($diagnostic): array => $diagnostic->toArray(), $result->diagnostics), 'code'))->toBe(['go.handler-opaque']);
 })->with(array_keys(OpenApiMetaSchema::SCHEMAS));
 
+it('publishes a header as it was written in OpenAPI', function (array $header, array $expected) use ($sent, $settings, $compile, $operation, $answer): void {
+    $result = $compile($sent($operation([[...$answer, 'headers' => [['name' => 'X-A', 'openapi' => $header]]]], [])), $settings());
+
+    expect(array_diff_key($result->document->toArray()['paths']['/a']['get']['responses']['200']['headers']['X-A'], ['x-docuccino' => true]))->toBe($expected)
+        ->and(array_column(array_map(static fn ($diagnostic): array => $diagnostic->toArray(), $result->diagnostics), 'code'))->toBe(['go.handler-opaque']);
+})->with([
+    'with its type under `content`' => [$filter = ['description' => 'Which.', 'content' => ['application/json' => ['schema' => ['type' => 'object']]]], $filter],
+    'with its type under `schema`' => [$plain = ['description' => 'Which.', 'deprecated' => true, 'schema' => ['type' => 'string']], $plain],
+]);
+
 it('publishes everything it was sent', function () use ($sent, $settings, $compile): void {
     $document = json_decode(Formats::emit('openapi-3.1', $compile($sent(), $settings())->document, new EmitOptions)->output, true);
     $schema = static fn (string $name): array => ['$ref' => '#/components/schemas/'.$name];

@@ -247,3 +247,8 @@ it('leaves a status a mapper answers with a shared response to that response', f
     // A reference states no body to join, so the returned one is not published: OpenAPI has no union of responses.
     expect($operation->freeze()->responses['409']->ref)->toBe('#/components/responses/Problem');
 });
+
+it('names a body after an error called by a number', function (): void {
+    expect(JoinedBody::named([], new ErrorName('0')))->toBe(['x-docuccino' => ['facts' => [ResponseDraft::COMPONENT => '0']]])
+        ->and(JoinedBody::named([], null))->toBe([]);
+});

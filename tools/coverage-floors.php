@@ -38,12 +38,12 @@ const FLOORS = [
     // Fully in-process-measurable: UIR model, canonicalizer, identities, drafts, emitters, diff, the
     // phpdoc type grammar, the contract checker. The floor sits at the measured integer and 98 is out of
     // reach:
-    // Measured 98.25% (24391/24825): 97% of it is 24080.25 statements, 310.75 of margin (1.25pp).
+    // Measured 98.28% (24875/25311): 97% of it is 24551.67 statements, 323.33 of margin (1.28pp).
     // It was ratcheted 96 → 97 back when
     // the figure was 97.51% over a denominator 1189 statements smaller, dipped to 97.39% as core absorbed
     // work at slightly under its own average, and has come back up without the floor needing to move
     // either time — the ordinary shape for a package this size, and why 97 is where it stays.
-    'core' => ['floor' => 97, 'measured' => 98.25],
+    'core' => ['floor' => 97, 'measured' => 98.28],
     // Fully in-process-measurable: provider, registry, pipeline, commands, Integrations/, the
     // contract-testing assertions. The floor sat at 96 while 97 would have been a hair-trigger, and was to
     // ratchet once the figure cleared 97.20% — about 28 statements. It has:
@@ -151,11 +151,11 @@ const FLOORS = [
     // private guards a declaring callee calls to be read (`PrivateHelpers`, unit-tested in process); the
     // closures a declaring callee writes are read only under real analysis, the fixture group's. 59 would
     // leave 45.16 statements of margin; the floor is left at 58 here.
-    // Measured 61.93% (4010/6475): 58% of it is 3755.50 statements, 254.50 of margin.
+    // Measured 62.06% (4028/6491): 58% of it is 3764.78 statements, 263.22 of margin.
     // The record leaves out the rows that only run on the newest PHP (clone-with), which the
     // coverage job's PHP 8.4 skips; a run on 8.5 reads 3 statements higher. Read the same way as
     // before: mostly proven out-of-process, never untested.
-    'inference-phpstan' => ['floor' => 58, 'measured' => 61.93],
+    'inference-phpstan' => ['floor' => 58, 'measured' => 62.06],
 ];
 
 /*
