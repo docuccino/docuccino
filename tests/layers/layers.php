@@ -131,6 +131,7 @@ return [
     'Docuccino\Core\Pipeline\IgnoredHeaderAudit' => 'shared',
     'Docuccino\Core\Pipeline\OperationFragment' => 'assemble',
     'Docuccino\Core\Pipeline\OperationPipeline' => 'source',
+    'Docuccino\Core\Pipeline\PublishedOperations' => 'assemble',
     'Docuccino\Core\Pipeline\RestoredComponents' => 'assemble',
     'Docuccino\Core\Pipeline\SecurityAudit' => 'shared',
     'Docuccino\Core\Pipeline\TaskRunner' => 'assemble',

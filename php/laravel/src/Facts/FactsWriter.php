@@ -24,6 +24,7 @@ use Docuccino\Core\Facts\ValueReader;
 use Docuccino\Core\Facts\WorkflowStepReader;
 use Docuccino\Core\Links\OperationLinks;
 use Docuccino\Core\Pipeline\OperationFragment;
+use Docuccino\Core\Pipeline\PublishedOperations;
 use Docuccino\Core\Provenance\ClassNames;
 use Docuccino\Core\Provenance\MessagePaths;
 use Docuccino\Core\Support\Hydrate;
@@ -45,15 +46,17 @@ final class FactsWriter
     /**
      * @param  list<OperationFragment>  $fragments  of a build that kept its facts
      * @param  ComponentRegistry  $found  every component the build registered, which is more than the document publishes
-     * @param  ComponentRegistry  $components  once the document is assembled, since only then is it settled which of them it publishes
      * @param  list<Diagnostic>  $reported  every report made before the document was assembled
      * @param  DeclaredVersions|null  $versions  what the application says of the versions of its API, where the document is one
      * @param  list<DocumentTransformer>  $ownTransformers  the application's own, which are PHP and so run nowhere but in it: the bundle says of each that what it changes is missing
      * @param  array<string, mixed>  $lint  the `lint` of `docuccino.yaml`
      * @param  ValueReader  $problems  told of whatever the core would refuse, which is left out: a path of this machine, or a value too deep to read
      */
-    public static function write(array $fragments, ComponentRegistry $found, ComponentRegistry $components, DocumentConfig $document, MessagePaths $paths, array $reported = [], ValueReader $problems = new ValueReader, ?DeclaredVersions $versions = null, array $ownTransformers = [], array $lint = []): string
+    public static function write(array $fragments, ComponentRegistry $found, DocumentConfig $document, MessagePaths $paths, array $reported = [], ValueReader $problems = new ValueReader, ?DeclaredVersions $versions = null, array $ownTransformers = [], array $lint = []): string
     {
+        $fragments = OperationFragment::inOrder($fragments);
+        $components = clone $found;
+        PublishedOperations::of($fragments)->retainIn($components);
         // Everything a fact names, published or not, and each by the name it is published under or would be.
         $all = clone $found;
         $all->retain([
