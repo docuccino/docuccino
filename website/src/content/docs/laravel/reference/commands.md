@@ -317,7 +317,9 @@ reported once, at `components.schemas.<Name>`, instead of once under every opera
 the sides differ — inline against a pointer, or one component against another — the shapes are compared.
 A pointer that moved between component names keeps `schema.ref-changed`, non-breaking on its own because
 the name is published rather than the contract, and the two bodies are compared beside it, so a
-repointing that also narrows is reported as a narrowing.
+repointing that also narrows is reported as a narrowing. It is breaking by itself only where the new
+name, or an old one outside the document, leads to no schema the diff can read, since what moved is then
+unknown.
 
 A `components.schemas` entry that nothing in either document references is a schema no operation can reach,
 so no edit to it can change a request or a response. Its changes are still reported — a component name
@@ -436,7 +438,7 @@ the diff does not compare these four at all today, so changing one produces no e
 `schema.type-added` and a set shrunk is `schema.type-narrowed`, both breaking on either side; a set grown
 is `schema.type-widened` and the constraint leaving is `schema.type-removed`, both safe on a request and
 breaking on a **response**; and two sets neither of which contains the other are `schema.type-changed`,
-breaking. The `null` member of a union is not read here at all — it is the same statement as
+breaking. An integer is a number, so `integer` becoming `number` is a set grown. The `null` member of a union is not read here at all — it is the same statement as
 `nullable: true` and is read once, below — so migrating a schema between the two spellings reports
 nothing rather than a phantom widening.
 
@@ -449,6 +451,15 @@ and a widening is safe on a request — old writers stay valid — and breaking 
 reader meets a value it has no case for and a strongly-typed generated client fails outright. A change
 nothing can order is breaking too, for the reason a false alarm costs you one look and a false "safe"
 costs your consumers a broken client. Everything below is that one rule applied to another keyword.
+
+**A member a response stops requiring is breaking.** A client reads it without checking, and it may now be
+missing. So `schema.required-removed` gates a response and is safe on a request, while
+`schema.required-added` is the other way round. A `readOnly` member is never sent and a `writeOnly` one
+never comes back, so neither counts on that side. A `format` leaving or changing on a response is breaking
+too, because a generated client picks the type of the value by it.
+
+**A schema both sides use is held to both.** A component that a request sends and a response returns breaks
+where the change breaks either one.
 
 **Composition and conditional keywords are read, each on its own terms**, because their direction is not
 the same. `allOf` is an intersection, so a branch added narrows the contract (`schema.all-of-branch-added`)
@@ -557,6 +568,85 @@ rather than inside one is not read: an `example` or `examples` on a media type �
 [recorded example](/laravel/documenting/examples/) is published — the same pair on a parameter, and
 `info.title`/`info.description` on the document. A re-recorded example therefore produces no changeset
 entry at all, and never has.
+
+**The verdict for every change to a schema**, on the side that sends it and the side that reads it:
+
+| Change | `code` | Request | Response |
+| --- | --- | --- | --- |
+| A `type` arrives where there was none | `schema.type-added` | breaking | breaking |
+| The `type` leaves | `schema.type-removed` | safe | breaking |
+| A type joins | `schema.type-widened` | safe | breaking |
+| `integer` becomes `number` | `schema.type-widened` | safe | breaking |
+| A type goes | `schema.type-narrowed` | breaking | breaking |
+| `number` becomes `integer` | `schema.type-narrowed` | breaking | breaking |
+| One type replaces another | `schema.type-changed` | breaking | breaking |
+| `null` is admitted | `schema.nullable-widened` | safe | breaking |
+| `null` is withdrawn | `schema.nullable-narrowed` | breaking | breaking |
+| `nullable` becomes something that is no boolean | `schema.nullable-changed` | breaking | breaking |
+| A `format` arrives | `schema.format-changed` | breaking | safe |
+| The `format` leaves | `schema.format-changed` | safe | breaking |
+| One `format` replaces another | `schema.format-changed` | breaking | breaking |
+| An `enum` arrives | `schema.enum-added` | breaking | breaking |
+| The `enum` leaves | `schema.enum-removed` | safe | breaking |
+| A value joins an `enum` | `schema.enum-value-added` | safe | breaking |
+| A value leaves an `enum` | `schema.enum-value-removed` | breaking | breaking |
+| A limit is added or tightened | `schema.refinement-narrowed` | breaking | breaking |
+| A limit is relaxed or removed | `schema.refinement-widened` | safe | breaking |
+| A `pattern` or a `const` is rewritten | `schema.refinement-changed` | breaking | breaking |
+| A member becomes `required` | `schema.required-added` | breaking | safe |
+| A `readOnly` member becomes `required` | `schema.required-added` | safe | safe |
+| A member is no longer `required` | `schema.required-removed` | safe | breaking |
+| A `writeOnly` member is no longer `required` | `schema.required-removed` | safe | safe |
+| A member becomes `required` beside another | `schema.dependent-required-added` | breaking | safe |
+| A member is no longer `required` beside another | `schema.dependent-required-removed` | safe | breaking |
+| A property is added | `schema.property-added` | safe | safe |
+| A property is removed | `schema.property-removed` | safe | breaking |
+| A property is removed where undeclared ones are refused | `schema.property-removed` | breaking | breaking |
+| A property is forbidden | `schema.always-invalid-added` | breaking | breaking |
+| A forbidden property is allowed | `schema.always-invalid-removed` | safe | safe |
+| Undeclared properties are refused | `schema.always-invalid-added` | breaking | breaking |
+| Undeclared properties are allowed | `schema.always-invalid-removed` | safe | safe |
+| Undeclared properties get a `type` | `schema.type-added` | breaking | breaking |
+| Undeclared properties lose their `type` | `schema.type-removed` | safe | breaking |
+| Anything else stops admitting any value | `schema.always-invalid-added` | breaking | breaking |
+| Anything else starts admitting a value | `schema.always-invalid-removed` | safe | breaking |
+| An `allOf` arrives | `schema.all-of-branch-added` | breaking | breaking |
+| The `allOf` leaves | `schema.all-of-branch-removed` | safe | breaking |
+| A branch joins an `allOf` | `schema.all-of-branch-added` | breaking | breaking |
+| A branch leaves an `allOf` | `schema.all-of-branch-removed` | safe | breaking |
+| An `anyOf` arrives | `schema.any-of-branch-added` | breaking | breaking |
+| The `anyOf` leaves | `schema.any-of-branch-removed` | safe | breaking |
+| A branch joins an `anyOf` | `schema.any-of-branch-added` | safe | breaking |
+| A branch leaves an `anyOf` | `schema.any-of-branch-removed` | breaking | breaking |
+| A `oneOf` arrives | `schema.one-of-branch-added` | breaking | breaking |
+| The `oneOf` leaves | `schema.one-of-branch-removed` | safe | breaking |
+| A branch joins a `oneOf` | `schema.one-of-branch-added` | safe | breaking |
+| A branch leaves a `oneOf` | `schema.one-of-branch-removed` | breaking | breaking |
+| A `not` arrives | `schema.not-added` | breaking | breaking |
+| The `not` leaves | `schema.not-removed` | safe | breaking |
+| Anything changes inside a `not` or an `if` | `schema.type-widened` | breaking | breaking |
+| A `contains` arrives | `schema.contains-added` | breaking | breaking |
+| The `contains` leaves | `schema.contains-removed` | safe | breaking |
+| The count of a `contains` is tightened | `schema.contains-bound-narrowed` | breaking | breaking |
+| The count of a `contains` is relaxed | `schema.contains-bound-widened` | safe | breaking |
+| A `discriminator` arrives | `schema.discriminator-added` | breaking | breaking |
+| The `discriminator` leaves | `schema.discriminator-removed` | safe | breaking |
+| A tag joins a `discriminator` | `schema.discriminator-widened` | safe | breaking |
+| A tag leaves a `discriminator` | `schema.discriminator-narrowed` | breaking | breaking |
+| A tag names another schema, or the tag property is renamed | `schema.discriminator-changed` | breaking | breaking |
+| A definition joins `$defs` | `schema.definition-added` | safe | safe |
+| A definition leaves `$defs` | `schema.definition-removed` | breaking | breaking |
+| An `$anchor` arrives | `schema.identity-changed` | safe | safe |
+| An `$id` arrives, or either is changed or removed | `schema.identity-changed` | breaking | breaking |
+| The `$schema` changes | `schema.dialect-changed` | breaking | breaking |
+| A `title`, a `description` or an example changes | `schema.annotation-changed` | safe | safe |
+| A `$ref` names another component that says the same | `schema.ref-changed` | safe | safe |
+| A `$ref` names something the diff cannot read | `schema.ref-changed` | breaking | breaking |
+
+A limit is any of `minLength`, `maximum`, `multipleOf`, `uniqueItems` and the rest of their kind. Some
+rows are stricter than the contract asks. A response that only promises more, such as an `enum` that lost a
+value, can't surprise a client that is running, but a type generated from it may lose a case your
+consumers' code names.
 
 Whether an example is *valid* is a different question, and the diff never asks it. Every example the
 document publishes is held to the schema beside it on every build, so an example that stopped matching

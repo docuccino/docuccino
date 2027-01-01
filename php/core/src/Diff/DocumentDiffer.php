@@ -611,8 +611,9 @@ final class DocumentDiffer
      *
      * A schema BOTH documents reach only from writer positions ({@see SchemaDirection}) compares with
      * request semantics — an enum value added there stays non-breaking, a required property added becomes
-     * breaking — while one a response, webhook or callback can reach, in either document, keeps the
-     * conservative reader-side flag.
+     * breaking — while one a response, webhook or callback can reach, in either document, compares with
+     * the reader's. One that both documents also send is held to both: a change breaks where it breaks
+     * either side.
      *
      * @param  list<Change>  $changes
      * @param  array<string, true>  $unreferenced
@@ -647,11 +648,20 @@ final class DocumentDiffer
                 $entry = $newSchemas[$key];
                 $unreachable = ! $oldReach->reaches($oldSchemas[$key]['name']) && ! $newReach->reaches($entry['name']);
                 $requestOnly = $oldDirection->requestOnly($oldSchemas[$key]['name']) && $newDirection->requestOnly($entry['name']);
+                $written = $oldDirection->written($oldSchemas[$key]['name']) && $newDirection->written($entry['name']);
+                $compare = fn (bool $request): array => $this->schemas->compare($oldSchemas[$key]['schema'], $entry['schema'], 'components.schemas.'.$entry['name'], $key, request: $request, oldRefs: $oldRefs, newRefs: $newRefs, subject: ChangeSubject::schema($entry['name']));
+                $found = $compare($requestOnly);
+                // The direction decides a verdict and never which changes there are, so the two lists pair.
+                $sent = $written && ! $requestOnly && $found !== [] ? $compare(true) : [];
 
-                foreach ($this->schemas->compare($oldSchemas[$key]['schema'], $entry['schema'], 'components.schemas.'.$entry['name'], $key, request: $requestOnly, oldRefs: $oldRefs, newRefs: $newRefs, subject: ChangeSubject::schema($entry['name'])) as $change) {
+                foreach ($found as $i => $change) {
+                    if (($sent[$i] ?? $change)->breaking && ! $change->breaking) {
+                        $change = $change->withBreaking(true);
+                    }
+
                     if ($unreachable && $change->breaking) {
                         $unreferenced['components.schemas.'.$entry['name']] = true;
-                        $change = new Change($change->kind, $change->target, $change->id, $change->path, false, $change->code, $change->fields, $change->subject);
+                        $change = $change->withBreaking(false);
                     }
 
                     $changes[] = $change;

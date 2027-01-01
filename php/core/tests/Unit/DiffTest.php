@@ -765,6 +765,9 @@ it('classifies a format tightened on a request schema as breaking, but not on a 
     $resChanges = changesByCode(diffOf($old, $resNew));
     expect($resChanges)->toHaveKey('schema.format-changed');
     expect($resChanges['schema.format-changed']->breaking)->toBeFalse();
+
+    // Response: the format goes again → breaking, since a client typed the value by it.
+    expect(changesByCode(diffOf($resNew, $old))['schema.format-changed']->breaking)->toBeTrue();
 });
 
 it('classifies a removed response media type as breaking', function (): void {
