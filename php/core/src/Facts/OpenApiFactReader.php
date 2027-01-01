@@ -23,6 +23,10 @@ final class OpenApiFactReader
 
             return null;
         }
+        $left = UnreadableBundleException::MAX_NESTING - substr_count($target, '/');
+        if ($left < 1 || TypeReader::nestsPast([$fact['value']], $left + 1)) {
+            throw UnreadableBundleException::tooDeep($at);
+        }
         if (($fact['affects'] ?? null) !== OpenApiFact::affects($target)) {
             $reader->report($at.'.affects', 'is not what its `target` is part of');
 

@@ -62,6 +62,21 @@ final class ValueReader
         return $this->unlisted === 0 ? $this->problems : [...$this->problems, "bundle has {$this->unlisted} more problems, which are not listed."];
     }
 
+    /**
+     * Refuses the whole bundle where a part it must have is missing.
+     *
+     * @param  array<array-key, mixed>  $object
+     * @param  list<string>  $members
+     */
+    public static function required(array $object, array $members, string $at): void
+    {
+        foreach ($members as $member) {
+            if (! array_key_exists($member, $object)) {
+                throw new UnreadableBundleException($at, "has no `{$member}`", UnreadableBundleException::REWRITE);
+            }
+        }
+    }
+
     /** How many of the problems there are may mean that something takes more than was read of it. */
     public function losses(): int
     {

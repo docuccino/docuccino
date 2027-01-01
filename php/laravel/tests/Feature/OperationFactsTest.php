@@ -190,7 +190,7 @@ it('runs the stand-in where the extension it replaces runs', function (): void {
 it('leaves out what the bundle may not publish', function (bool $cached): void {
     $bundle = json_decode(BundledBuild::collect('stated')[0]);
     $either = array_values(array_filter($bundle->operations, static fn (stdClass $each): bool => $each->path === '/api/stated/either' && $each->method === 'GET'));
-    $either[0]->facts[] = (object) ['fact' => 'acme.new', 'affects' => 'security'];
+    $either[0]->facts[] = (object) ['fact' => 'native', 'affects' => 'security', 'producer' => 'inference', 'layer' => 'inference'];
     $bundle->operations = array_values(array_filter($bundle->operations, static fn (stdClass $each): bool => $each->path !== '/api/stated/nothing'));
     $read = FactsBundle::read((string) json_encode($bundle));
     if ($cached) {

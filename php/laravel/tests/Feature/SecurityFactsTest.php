@@ -212,7 +212,7 @@ it('never publishes an operation as easier to call than it is', function (string
     expect($tried)->toBeGreaterThan(0);
 })->with(['found', 'configured', 'documented'])->with([
     'not a fact' => [fn (stdClass $fact) => null],
-    'a kind from a later version' => [fn (stdClass $fact) => (object) [...(array) $fact, 'fact' => 'security.v2']],
+    'something seen and not translated' => [fn (stdClass $fact) => (object) [...(array) $fact, 'fact' => 'native']],
     'about something else' => [fn (stdClass $fact) => (object) [...(array) $fact, 'affects' => 'query']],
     'a member from a later version' => [fn (stdClass $fact) => (object) [...(array) $fact, 'alsoNeeds' => ['mfa']]],
     'a layer it may not claim' => [fn (stdClass $fact) => (object) [...(array) $fact, 'layer' => 'config']],
