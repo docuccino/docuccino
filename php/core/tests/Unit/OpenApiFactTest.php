@@ -143,6 +143,7 @@ it('refuses one with nowhere to go, or that is not whole', function (array $with
         'a required in words' => [$at('/parameters/query:a/schema/required/b', 'query', 'yes'), $nowhere],
         'a note that is no text' => [[...$at('/description', 'operation'), 'isNote' => true], $nowhere],
         'a note on something else' => [[...$at('/summary', 'operation', 'a'), 'isNote' => true], $nowhere],
+        'a note inside a description' => [[...$at('/parameters/query:a/description/b', 'query', 'a'), 'isNote' => true], $nowhere],
         'a finding nobody knows' => [$at('/responses/200/x-docuccino/facts/a', 'response:200'), $nowhere],
         'an example of a body with no name' => [$at('/requestBody/content/a~1b/examples', 'body', []), $nowhere],
         'a response with no name' => [$at('/responses//description', 'response', 'Late.'), $nowhere],

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docuccino\Core\Facts;
 
-use Closure;
 use Docuccino\Core\Contract\Pointer;
 use Docuccino\Core\Document\Parameter;
 use Docuccino\Core\Draft\OperationDraft;
@@ -29,12 +28,30 @@ final readonly class OpenApiFact implements TypedFact
 
     private const string SECURITY = '/security';
 
-    /** The members a draft reads as a value of one type, and would drop where they were of another. */
-    private const array READ_AS = [
-        'operation' => ['operationId' => 'text', 'summary' => 'text', 'description' => 'text', 'deprecated' => 'flag', 'tags' => 'names', 'security' => 'objects'],
-        'parameter' => ['description' => 'text', 'required' => 'flag', 'deprecated' => 'flag'],
-        'response' => ['$ref' => 'text', 'description' => 'text', 'headers' => 'object'],
-        'schema' => ['description' => 'text', 'required' => 'names'],
+    /**
+     * Every place a value can go to, by the part of the operation it is in, and what it has to be there. `*` is any name,
+     * and a `?` has a null take away what is there. Any other value is taken as it is, and the finished document checked.
+     */
+    private const array PLACES = [
+        'operation' => [
+            '/operationId' => '?text', '/summary' => '?text', '/description' => '?text', '/deprecated' => '?flag',
+            '/tags' => '?names', '/security' => '?objects', '/*' => 'any',
+        ],
+        'parameter' => [
+            '' => '?nothing', '/description' => '?text', '/required' => '?flag', '/deprecated' => '?flag',
+            '/examples/*' => 'array', '/x-docuccino/facts/*' => 'any', '/*' => 'any',
+        ],
+        'response' => [
+            '' => '?nothing', '/$ref' => '?text', '/description' => '?text', '/headers' => '?object',
+            '/x-docuccino/facts/component' => 'name', '/x-docuccino/facts/statusUnplaced' => 'flag',
+            '/x-docuccino/facts/schemaDescriptions/*' => 'text', '/*' => 'any',
+        ],
+        'media type' => ['' => '?nothing'],
+        'schema' => [
+            '' => '?nothing', '/description' => '?text', '/required' => '?names', '/required/*' => 'flag',
+            '/x-docuccino/mock' => '?object', '/x-docuccino/facts/*' => 'any', '/*' => 'any',
+        ],
+        'body' => ['/example' => 'any', '/examples/*' => 'array'],
     ];
 
     /**
@@ -102,12 +119,45 @@ final readonly class OpenApiFact implements TypedFact
     /** Whether there is such a place, and the value is one that can go there. */
     public function canApply(): bool
     {
-        return $this->write() !== null;
+        [$in, $place] = $this->place();
+        $must = match (true) {
+            $this->isNote && $place === '/description' && $in !== 'response' => 'text',
+            $this->isNote && $in === 'operation' => null,
+            $this->isWhole && $in === 'schema' && $place === '' => '?object',
+            default => self::PLACES[$in][$place] ?? null,
+        };
+
+        return $must !== null && ($this->value === null && $must[0] === '?' || match (ltrim($must, '?')) {
+            'any' => true,
+            'text' => is_string($this->value),
+            'flag' => is_bool($this->value),
+            'array' => is_array($this->value),
+            'object' => self::isObject($this->value),
+            'nothing' => self::isObject($this->value) && (array) $this->value === [],
+            'name' => is_array($this->value) && is_string($this->value['component'] ?? null),
+            'names' => is_array($this->value) && array_is_list($this->value) && array_filter($this->value, is_string(...)) === $this->value,
+            default => is_array($this->value) && array_is_list($this->value) && array_filter($this->value, self::isObject(...)) === $this->value,
+        });
     }
 
     public function applyTo(OperationDraft $operation): void
     {
-        ($this->write() ?? static fn (): null => null)($operation);
+        if (! $this->canApply()) {
+            return;
+        }
+        [$in, $place, $name, $properties] = $this->place();
+        [$member, $key, , $mediaType] = [...self::segments($this->target), '', '', '', ''];
+        [$location, $called] = [...explode(':', $key, 2), ''];
+        $isTaken = $place === '' && $this->value === null;
+
+        match (true) {
+            $in === 'body' => $operation->declareRequestBodyExamples(self::segments($this->target)[2], $place === '/example' ? [] : [$name => $this->members()], $place === '/example' ? $this->value : null),
+            $in === 'operation' => $this->write($operation, $place, $name),
+            $in === 'parameter' => $isTaken ? $operation->removeParameter($location, $called) : $this->write($operation->parameter($location, $called), $place, $name),
+            $in === 'response' => $isTaken ? $operation->removeResponse($key) : $this->write($operation->response($key), $place, $name),
+            $in === 'media type' => $isTaken ? $operation->response($key)->retireContent($mediaType, $this->by) : $operation->response($key)->content($mediaType),
+            default => $this->toSchema($member === 'parameters' ? $operation->parameter($location, $called)->schema() : $operation->response($key)->content($mediaType), $properties, $place, $name),
+        };
     }
 
     public function schemas(): array
@@ -206,207 +256,103 @@ final readonly class OpenApiFact implements TypedFact
     }
 
     /**
-     * What it writes, or null where it has no place or a value that cannot go there.
+     * Where the target leads: the part of the operation it is in and its place there, as {@see PLACES} has them, the last
+     * name in it, and the properties between a schema and the one that is meant.
      *
-     * @return (Closure(OperationDraft): mixed)|null
+     * @return array{string, string, string, list<string>}
      */
-    private function write(): ?Closure
+    private function place(): array
     {
-        $segments = self::segments($this->target);
-        [$member, $key] = [...$segments, null, null];
-        $value = $this->value;
-
-        return match (true) {
-            $member === null || $member === '' => null,
-            $key === null && $this->isNote => $member === 'description' && is_string($value) ? fn (OperationDraft $on) => $on->declareDescriptionNote($value, $this->by) : null,
-            $key === null => $this->member('operation', $member, static fn (OperationDraft $on): OperationDraft => $on),
-            $member === 'parameters' => $this->parameter($key, array_slice($segments, 2)),
-            $member === 'responses' => $this->response($key, array_slice($segments, 2)),
-            $member === 'requestBody' => $this->requestExample(array_slice($segments, 1)),
-            default => null,
+        $steps = self::segments($this->target);
+        [$member, $key] = [...$steps, null];
+        [$in, $within] = match (true) {
+            $member !== '' && $key === null => ['operation', $steps],
+            $member === 'parameters' && self::location((string) $key) !== null => ['parameter', array_slice($steps, 2)],
+            $member === 'responses' && self::statusOf((string) $key) !== null => ['response', array_slice($steps, 2)],
+            $member === 'requestBody' && $key === 'content' && isset($steps[2]) => ['body', array_slice($steps, 3)],
+            default => ['', []],
         };
-    }
-
-    /**
-     * Whether a member that a draft reads as one type is of it. A draft takes any other member as it is, and
-     * the finished document is checked.
-     *
-     * @param  'operation'|'parameter'|'response'|'schema'  $of
-     * @param  Closure(OperationDraft): (OperationDraft|ParameterDraft|ResponseDraft|SchemaDraft)  $draft
-     * @return (Closure(OperationDraft): mixed)|null
-     */
-    private function member(string $of, string $member, Closure $draft): ?Closure
-    {
-        $isRead = $this->value === null || match (self::READ_AS[$of][$member] ?? null) {
-            'text' => is_string($this->value),
-            'flag' => is_bool($this->value),
-            'object' => self::isObject($this->value),
-            'names' => is_array($this->value) && array_is_list($this->value) && array_filter($this->value, is_string(...)) === $this->value,
-            'objects' => is_array($this->value) && array_is_list($this->value) && array_filter($this->value, self::isObject(...)) === $this->value,
-            null => true,
-        };
-
-        return $isRead ? fn (OperationDraft $on) => $draft($on)->set($member, $this->value ?? Remove::value(), $this->by) : null;
-    }
-
-    /**
-     * @param  list<string>  $within
-     * @return (Closure(OperationDraft): mixed)|null
-     */
-    private function parameter(string $named, array $within): ?Closure
-    {
-        $in = self::location($named);
-        if ($in === null) {
-            return null;
+        if ($in === 'response' && ($within[0] ?? null) === 'content' && isset($within[1])) {
+            [$in, $within] = ['media type', array_slice($within, 2)];
         }
-        $name = substr($named, strlen($in) + 1);
-        $parameter = static fn (OperationDraft $on): ParameterDraft => $on->parameter($in, $name);
-        [$member, $key] = [...$within, null, null];
-
-        return match (true) {
-            $member === null && $this->value === null => static fn (OperationDraft $on) => $on->removeParameter($in, $name),
-            $member === null => $this->isNothing() ? $parameter : null,
-            $member === 'schema' => $this->schema(static fn (OperationDraft $on): SchemaDraft => $parameter($on)->schema(), array_slice($within, 1)),
-            $member === 'description' && $this->isNote => $this->note($parameter),
-            $member === 'examples' && $key !== null => count($within) === 2 && is_array($this->value) ? fn (OperationDraft $on) => $parameter($on)->declareExamples([$key => $this->members()]) : null,
-            $member === 'x-docuccino' && $key === 'facts' => count($within) === 3 ? fn (OperationDraft $on) => $parameter($on)->setDocuccinoFact($within[2], $this->value) : null,
-            default => $key === null ? $this->member('parameter', $member, $parameter) : null,
-        };
-    }
-
-    /**
-     * @param  list<string>  $within
-     * @return (Closure(OperationDraft): mixed)|null
-     */
-    private function response(string $status, array $within): ?Closure
-    {
-        if (self::statusOf($status) === null) {
-            return null;
+        if (in_array($in, ['parameter', 'media type'], true) && ($within[0] ?? null) === 'schema') {
+            [$in, $within] = ['schema', array_slice($within, 1)];
         }
-        $response = static fn (OperationDraft $on): ResponseDraft => $on->response($status);
-        [$member, $key, $part] = [...$within, null, null, null];
+        $properties = [];
+        while ($in === 'schema' && ($within[0] ?? null) === 'properties' && isset($within[1])) {
+            $properties[] = $within[1];
+            $within = array_slice($within, 2);
+        }
 
-        return match (true) {
-            $member === null && $this->value === null => static fn (OperationDraft $on) => $on->removeResponse($status),
-            $member === null => $this->isNothing() ? $response : null,
-            $member === 'content' && $key !== null => match (true) {
-                $part === 'schema' => $this->schema(static fn (OperationDraft $on): SchemaDraft => $response($on)->content($key), array_slice($within, 3)),
-                $part !== null => null,
-                $this->value === null => fn (OperationDraft $on) => $response($on)->retireContent($key, $this->by),
-                default => $this->isNothing() ? static fn (OperationDraft $on) => $response($on)->content($key) : null,
-            },
-            $member === 'x-docuccino' && $key === 'facts' => $this->responseFact($response, (string) $part, array_slice($within, 3)),
-            default => $key === null ? $this->member('response', $member, $response) : null,
-        };
+        $place = Pointer::of($within);
+        $name = (string) array_pop($within);
+
+        return [$in, isset(self::PLACES[$in][$place]) ? $place : Pointer::of($within).'/*', $name, $properties];
     }
 
-    /**
-     * @param  Closure(OperationDraft): ResponseDraft  $response
-     * @param  list<string>  $within
-     * @return (Closure(OperationDraft): mixed)|null
-     */
-    private function responseFact(Closure $response, string $fact, array $within): ?Closure
+    /** @param  list<string>  $properties */
+    private function toSchema(SchemaDraft $schema, array $properties, string $place, string $name): void
+    {
+        $isTaken = $place === '' && $this->value === null;
+        $last = $isTaken ? array_pop($properties) : null;
+        foreach ($properties as $property) {
+            $schema = $schema->property($property);
+        }
+
+        if ($last !== null) {
+            $schema->removeProperty($last);
+        } elseif ($isTaken) {
+            foreach ($schema->guard()->fields() as $field) {
+                $schema->set($field, Remove::value(), $this->by);
+            }
+        } elseif ($place === '' && $this->isWhole) {
+            $schema->declareShape($this->members(), $this->by);
+        } else {
+            $this->write($schema, $place, $name);
+        }
+    }
+
+    private function write(OperationDraft|ParameterDraft|ResponseDraft|SchemaDraft $draft, string $place, string $name): void
     {
         $value = $this->value;
+        $isNote = $this->isNote && $place === '/description' && is_string($value);
 
-        return match ($fact) {
-            ResponseDraft::COMPONENT => $within === [] ? $this->componentClaim($response) : null,
-            ResponseDraft::STATUS_UNPLACED => $within === [] && is_bool($value) ? static fn (OperationDraft $on) => $response($on)->recordStatusPlacement($value) : null,
-            ResponseDraft::SCHEMA_DESCRIPTIONS => count($within) === 1 && is_string($value) ? static fn (OperationDraft $on) => $response($on)->describeReferencedSchema($within[0], $value) : null,
-            default => null,
+        match (true) {
+            $place === '' => null,
+            $isNote && $draft instanceof OperationDraft => $draft->declareDescriptionNote($value, $this->by),
+            $isNote && ! $draft instanceof ResponseDraft => $draft->declareDescriptionNote($value, $this->by, $this->inDescription),
+            $place === '/examples/*' && $draft instanceof ParameterDraft => $draft->declareExamples([$name => $this->members()]),
+            $place === '/required/*' && $draft instanceof SchemaDraft => $draft->stateMemberRequired($name, $value === true, $this->by),
+            $place === '/x-docuccino/mock' && $draft instanceof SchemaDraft => $draft->assignMock($value === null ? null : $this->members()),
+            $place === '/x-docuccino/facts/*' && ! $draft instanceof ResponseDraft && ! $draft instanceof OperationDraft => $draft->setDocuccinoFact($name, $value),
+            $place === '/x-docuccino/facts/component' && $draft instanceof ResponseDraft => $this->claimName($draft, $this->members()),
+            $place === '/x-docuccino/facts/statusUnplaced' && $draft instanceof ResponseDraft => $draft->recordStatusPlacement($value === true),
+            $place === '/x-docuccino/facts/schemaDescriptions/*' && $draft instanceof ResponseDraft && is_string($value) => $draft->describeReferencedSchema($name, $value),
+            default => $draft->set($name, $value ?? Remove::value(), $this->by),
         };
     }
 
     /**
      * What the error is called, in the members a `response` fact says it in ({@see ErrorName::toArray()}).
      *
-     * @param  Closure(OperationDraft): ResponseDraft  $response
-     * @return (Closure(OperationDraft): mixed)|null
+     * @param  array<string, mixed>  $claim
      */
-    private function componentClaim(Closure $response): ?Closure
+    private function claimName(ResponseDraft $response, array $claim): void
     {
-        $claim = is_array($this->value) ? $this->value : [];
-        $name = $claim['component'] ?? null;
         $description = $claim['componentDescription'] ?? null;
-
-        return is_string($name) ? fn (OperationDraft $on) => $response($on)->claimComponentName(
-            $name,
+        $response->claimComponentName(
+            is_string($claim['component']) ? $claim['component'] : '',
             $this->by,
             isStatusDefault: ($claim['componentChosen'] ?? null) === false,
             namesResponse: ($claim['componentCovers'] ?? null) === 'response',
             description: is_string($description) ? $description : null,
-        ) : null;
-    }
-
-    /**
-     * An example of the body, which is written whole and so has no other place inside it.
-     *
-     * @param  list<string>  $within
-     * @return (Closure(OperationDraft): mixed)|null
-     */
-    private function requestExample(array $within): ?Closure
-    {
-        [$content, $mediaType, $member, $name] = [...$within, '', '', '', ''];
-
-        return $content !== 'content' ? null : match ([$member, count($within)]) {
-            ['example', 3] => fn (OperationDraft $on) => $on->declareRequestBodyExamples($mediaType, [], $this->value),
-            ['examples', 4] => is_array($this->value) ? fn (OperationDraft $on) => $on->declareRequestBodyExamples($mediaType, [$name => $this->members()]) : null,
-            default => null,
-        };
-    }
-
-    /**
-     * @param  Closure(OperationDraft): SchemaDraft  $schema
-     * @param  list<string>  $within
-     * @return (Closure(OperationDraft): mixed)|null
-     */
-    private function schema(Closure $schema, array $within): ?Closure
-    {
-        [$keyword, $key] = [...$within, null, null];
-        if ($keyword === 'properties' && $key !== null) {
-            return count($within) === 2 && $this->value === null
-                ? static fn (OperationDraft $on) => $schema($on)->removeProperty($key)
-                : $this->schema(static fn (OperationDraft $on): SchemaDraft => $schema($on)->property($key), array_slice($within, 2));
-        }
-        $value = $this->value;
-
-        return match (true) {
-            $keyword === null && $value === null => function (OperationDraft $on) use ($schema): void {
-                foreach ($schema($on)->guard()->fields() as $field) {
-                    $schema($on)->set($field, Remove::value(), $this->by);
-                }
-            },
-            $keyword === null && $this->isWhole => self::isObject($value) ? fn (OperationDraft $on) => $schema($on)->declareShape($this->members(), $this->by) : null,
-            $keyword === null => $this->isNothing() ? $schema : null,
-            $keyword === 'required' && $key !== null => count($within) === 2 && is_bool($value) ? fn (OperationDraft $on) => $schema($on)->stateMemberRequired($key, $value, $this->by) : null,
-            $keyword === 'description' && $this->isNote => $this->note($schema),
-            $keyword === 'x-docuccino' && $key === 'mock' => count($within) === 2 && ($value === null || self::isObject($value)) ? fn (OperationDraft $on) => $schema($on)->assignMock($value === null ? null : $this->members()) : null,
-            $keyword === 'x-docuccino' && $key === 'facts' => count($within) === 3 ? static fn (OperationDraft $on) => $schema($on)->setDocuccinoFact($within[2], $value) : null,
-            default => $key === null ? $this->member('schema', $keyword, $schema) : null,
-        };
-    }
-
-    /**
-     * @param  Closure(OperationDraft): (ParameterDraft|SchemaDraft)  $to
-     * @return (Closure(OperationDraft): mixed)|null
-     */
-    private function note(Closure $to): ?Closure
-    {
-        $note = $this->value;
-
-        return is_string($note) ? fn (OperationDraft $on) => $to($on)->declareDescriptionNote($note, $this->by, $this->inDescription) : null;
+        );
     }
 
     /** @return array<string, mixed> */
     private function members(): array
     {
         return Arr::stringKeyed((array) $this->value);
-    }
-
-    /** `{}`, which says of a node only that it is there. */
-    private function isNothing(): bool
-    {
-        return self::isObject($this->value) && (array) $this->value === [];
     }
 
     private static function isObject(mixed $value): bool
