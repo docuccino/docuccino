@@ -30,6 +30,7 @@ final readonly class RenameEdit implements VersionVerb
         private string $from,
         private string $to,
         private SchemaFacet $facet,
+        private ?string $schemaId = null,
     ) {}
 
     /** Today's name of the member, which older documents publish under another — and may give to another field. */
@@ -50,7 +51,7 @@ final readonly class RenameEdit implements VersionVerb
 
     public function identity(IdentityGenerator $identity): string
     {
-        return $this->facet()->identityOf($this->schema, $identity);
+        return $this->facet()->identityOf($this->schema, $identity, $this->schemaId);
     }
 
     public function apply(array $schema, PublishedSchemas $published, VerbOutcome &$outcome): array

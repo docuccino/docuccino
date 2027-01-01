@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docuccino\Core\Versioning;
 
-use Docuccino\Core\Extensions\Schema\SchemaIdentity;
 use Docuccino\Core\Identity\IdentityGenerator;
 
 /**
@@ -12,7 +11,7 @@ use Docuccino\Core\Identity\IdentityGenerator;
  * is a request body on the way in and a response on the way out — and the document identifies them
  * separately, so a verb that resolved the wrong one would rewrite a schema the author never named.
  *
- * The mint is {@see SchemaIdentity::publishedId()}, which is also what the recovery chain wrote the
+ * The mint is {@see IdentityGenerator::facetId()}, which is also what the recovery chain wrote the
  * ids with. Asking it here rather than spelling `#request` again is the whole point: a reader with its
  * own copy of the qualifier finds nothing the day the producer's copy moves, and reports that the
  * document publishes no such schema.
@@ -32,11 +31,11 @@ enum SchemaFacet
      */
     case Values;
 
-    /** The identity of the node this facet of `$fqcn` is published under. */
-    public function identityOf(string $fqcn, IdentityGenerator $identity): string
+    /** The identity of the node this facet of `$fqcn` is published under, by the id it pins where it pins one. */
+    public function identityOf(string $fqcn, IdentityGenerator $identity, ?string $pinned = null): string
     {
-        return $identity->namedSchemaId(SchemaIdentity::publishedId(
-            ltrim($fqcn, '\\'),
+        return $identity->namedSchemaId(IdentityGenerator::facetId(
+            $pinned ?? ltrim($fqcn, '\\'),
             $this === self::Request ? 'request' : '',
         ));
     }

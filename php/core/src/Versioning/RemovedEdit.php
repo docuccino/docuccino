@@ -41,6 +41,8 @@ final readonly class RemovedEdit implements VersionVerb
         private string $type,
         private bool $required,
         private string $description,
+        private ?string $schemaId = null,
+        private ?string $typeId = null,
     ) {}
 
     public function schema(): string
@@ -55,7 +57,7 @@ final readonly class RemovedEdit implements VersionVerb
 
     public function identity(IdentityGenerator $identity): string
     {
-        return $this->facet()->identityOf($this->schema, $identity);
+        return $this->facet()->identityOf($this->schema, $identity, $this->schemaId);
     }
 
     public function apply(array $schema, PublishedSchemas $published, VerbOutcome &$outcome): array
@@ -157,7 +159,7 @@ final readonly class RemovedEdit implements VersionVerb
             return [];
         }
 
-        $ref = $published->refFor(ltrim($type, '\\'), SchemaFacet::Response);
+        $ref = $published->refFor(ltrim($type, '\\'), SchemaFacet::Response, $this->typeId);
 
         return $ref === null ? OasTypeNames::read($type) : ['$ref' => $ref];
     }

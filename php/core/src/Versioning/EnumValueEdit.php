@@ -49,6 +49,7 @@ final readonly class EnumValueEdit implements VersionVerb
         private bool $publishedBefore,
         private string $name = '',
         private string $description = '',
+        private ?string $schemaId = null,
     ) {}
 
     public function schema(): string
@@ -63,7 +64,7 @@ final readonly class EnumValueEdit implements VersionVerb
 
     public function identity(IdentityGenerator $identity): string
     {
-        return $this->facet()->identityOf($this->enum, $identity);
+        return $this->facet()->identityOf($this->enum, $identity, $this->schemaId);
     }
 
     public function apply(array $schema, PublishedSchemas $published, VerbOutcome &$outcome): array
@@ -316,7 +317,7 @@ final readonly class EnumValueEdit implements VersionVerb
             return null;
         }
 
-        $ref = $published->refFor($this->enum, SchemaFacet::Values);
+        $ref = $published->refFor($this->enum, SchemaFacet::Values, $this->schemaId);
         $body = $ref === null ? null : $published->body($ref);
 
         if ($body === null || ! isset($body['x-enumDescriptions'])) {
@@ -354,7 +355,7 @@ final readonly class EnumValueEdit implements VersionVerb
             return null;
         }
 
-        $ref = $published->refFor($this->enum, SchemaFacet::Values);
+        $ref = $published->refFor($this->enum, SchemaFacet::Values, $this->schemaId);
         $body = $ref === null ? null : $published->body($ref);
         $names = $body === null ? null : ($body['x-enum-varnames'] ?? $body['x-enumNames'] ?? null);
 

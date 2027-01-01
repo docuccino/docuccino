@@ -181,6 +181,11 @@ uses()->afterEach(function (): void {
     dirname(__DIR__).'/tests/tools',
 );
 
+// An older version of an API is the same document made from a facts bundle, whatever a change declares.
+uses()->afterEach(function (): void {
+    BundledBuild::holdAll();
+})->in(dirname(__DIR__).'/php/laravel/tests/Feature/Versioning');
+
 /**
  * Bind the deterministic workbench stub {@see TypeEngine} the Laravel feature tests build against.
  */

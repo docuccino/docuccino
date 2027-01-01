@@ -34,6 +34,7 @@ final readonly class RequiredEdit implements VersionVerb
         private SchemaFacet $facet,
         private bool $requiredBefore,
         private string $declaration,
+        private ?string $schemaId = null,
     ) {}
 
     public function schema(): string
@@ -48,7 +49,7 @@ final readonly class RequiredEdit implements VersionVerb
 
     public function identity(IdentityGenerator $identity): string
     {
-        return $this->facet->identityOf($this->schema, $identity);
+        return $this->facet->identityOf($this->schema, $identity, $this->schemaId);
     }
 
     public function apply(array $schema, PublishedSchemas $published, VerbOutcome &$outcome): array

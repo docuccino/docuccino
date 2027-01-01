@@ -57,6 +57,15 @@
     },
     "operations": { "type": "array", "items": { "$ref": "#/$defs/operation" } },
     "webhooks": { "description": "Each request the application sends to somebody else, once per name and method.", "type": "array", "items": { "$ref": "#/$defs/webhook" } },
+    "apiVersions": {
+      "description": "Where the document is one version of an API: the versions there are, and what changed in each. The core makes the older document out of today's.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "published": { "description": "Every version the API is published in, as the version header lists them.", "type": "array", "items": { "type": "string" } },
+        "changes": { "description": "In any order: the core goes by `since`.", "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/versionChange" } }
+      }
+    },
     "diagnostics": { "description": "What the adapter reports itself. What docuccino.yaml says wrong is the core's to report.", "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/diagnostic" } }
   },
   "$defs": {
@@ -155,6 +164,143 @@
       "else": { "required": ["order"] }
     },
     "words": { "description": "Every path in it is relative to the project.", "type": "string", "maxLength": 65536, "pattern": "\\S" },
+    "versionChange": {
+      "description": "One change to the API. An edit says what the API did before it, and names what it is about as the code spells it today.",
+      "type": "object",
+      "required": ["name", "since", "edits"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "description": "What a report calls the change.", "$ref": "#/$defs/spelling" },
+        "since": { "description": "The version it shipped in, a date or semver as the document's own is.", "type": "string" },
+        "description": { "description": "What the change means to somebody who calls the API.", "type": "string" },
+        "appliesTo": { "description": "The operations it is about, every one where this is left out: `GET /api/things`, an operation id, or either with a `*`.", "type": "array", "items": { "type": "string" } },
+        "edits": { "description": "Edits of one kind in the order they are applied. The core orders the kinds.", "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/versionEdit" } }
+      }
+    },
+    "changedType": { "description": "The name of a type in the application's own language, whose shape the document publishes.", "type": "string" },
+    "pinnedId": { "description": "The identity that type pins for itself, as the `id` of an entry of `types`. Left out where it pins none.", "type": "string" },
+    "versionEdit": {
+      "type": "object",
+      "required": ["edit"],
+      "oneOf": [
+        {
+          "description": "A field the API may have left out before.",
+          "required": ["edit", "schema", "field"],
+          "additionalProperties": false,
+          "properties": {
+            "edit": { "const": "responseField.madeRequired" },
+            "schema": { "$ref": "#/$defs/changedType" },
+            "field": { "type": "string" },
+            "schemaId": { "$ref": "#/$defs/pinnedId" }
+          }
+        },
+        {
+          "description": "A field the API always sent before.",
+          "required": ["edit", "schema", "field"],
+          "additionalProperties": false,
+          "properties": {
+            "edit": { "const": "responseField.madeOptional" },
+            "schema": { "$ref": "#/$defs/changedType" },
+            "field": { "type": "string" },
+            "schemaId": { "$ref": "#/$defs/pinnedId" }
+          }
+        },
+        {
+          "description": "A field the API sent before, under the name it had.",
+          "required": ["edit", "schema", "field"],
+          "additionalProperties": false,
+          "properties": {
+            "edit": { "const": "responseField.removed" },
+            "schema": { "$ref": "#/$defs/changedType" },
+            "field": { "type": "string" },
+            "schemaId": { "$ref": "#/$defs/pinnedId" },
+            "type": { "description": "What it held: a type of the application, or a type name of OpenAPI.", "type": "string" },
+            "typeId": { "$ref": "#/$defs/pinnedId" },
+            "required": { "description": "Whether the older versions always sent it.", "type": "boolean" },
+            "description": { "type": "string" }
+          }
+        },
+        {
+          "description": "`from` is the older name and `to` today's.",
+          "required": ["edit", "schema", "from", "to"],
+          "additionalProperties": false,
+          "properties": {
+            "edit": { "const": "responseField.renamed" },
+            "schema": { "$ref": "#/$defs/changedType" },
+            "from": { "type": "string" },
+            "to": { "type": "string" },
+            "schemaId": { "$ref": "#/$defs/pinnedId" }
+          }
+        },
+        {
+          "description": "A field a client had to send before.",
+          "required": ["edit", "schema", "field"],
+          "additionalProperties": false,
+          "properties": {
+            "edit": { "const": "requestField.madeOptional" },
+            "schema": { "$ref": "#/$defs/changedType" },
+            "field": { "type": "string" },
+            "schemaId": { "$ref": "#/$defs/pinnedId" }
+          }
+        },
+        {
+          "description": "`from` is the older name and `to` today's.",
+          "required": ["edit", "schema", "from", "to"],
+          "additionalProperties": false,
+          "properties": {
+            "edit": { "const": "requestField.renamed" },
+            "schema": { "$ref": "#/$defs/changedType" },
+            "from": { "type": "string" },
+            "to": { "type": "string" },
+            "schemaId": { "$ref": "#/$defs/pinnedId" }
+          }
+        },
+        {
+          "description": "A value the API did not have before.",
+          "required": ["edit", "schema", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "edit": { "const": "enumValue.added" },
+            "schema": { "$ref": "#/$defs/changedType" },
+            "value": { "type": ["string", "integer"] },
+            "schemaId": { "$ref": "#/$defs/pinnedId" }
+          }
+        },
+        {
+          "description": "A value the API had before.",
+          "required": ["edit", "schema", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "edit": { "const": "enumValue.removed" },
+            "schema": { "$ref": "#/$defs/changedType" },
+            "value": { "type": ["string", "integer"] },
+            "schemaId": { "$ref": "#/$defs/pinnedId" },
+            "name": { "description": "What an SDK calls the value.", "type": "string" },
+            "description": { "type": "string" }
+          }
+        },
+        {
+          "description": "`from` is the older name and `to` today's.",
+          "required": ["edit", "in", "from", "to"],
+          "additionalProperties": false,
+          "properties": {
+            "edit": { "const": "parameter.renamed" },
+            "in": { "description": "`query`, `header` or `cookie`.", "type": "string" },
+            "from": { "type": "string" },
+            "to": { "type": "string" }
+          }
+        },
+        {
+          "description": "An operation the older versions do not have.",
+          "required": ["edit", "operation"],
+          "additionalProperties": false,
+          "properties": {
+            "edit": { "const": "operation.added" },
+            "operation": { "description": "As `appliesTo` names one.", "type": "string" }
+          }
+        }
+      ]
+    },
     "diagnostic": {
       "type": "object",
       "required": ["severity", "code", "message"],

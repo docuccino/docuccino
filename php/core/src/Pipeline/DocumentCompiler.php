@@ -35,6 +35,10 @@ use Docuccino\Core\Overlay\OverlayDocument;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\SpecValidation\Finding;
 use Docuccino\Core\SpecValidation\Validator;
+use Docuccino\Core\Versioning\ApiVersionHeader;
+use Docuccino\Core\Versioning\ApiVersionTransformer;
+use Docuccino\Core\Versioning\DeclaredVersions;
+use Docuccino\Core\Versioning\RenamedResponseMembers;
 use Docuccino\Core\Workflows\DeclaredSteps;
 use Docuccino\Core\Workflows\WorkflowAssembly;
 
@@ -174,23 +178,27 @@ final readonly class DocumentCompiler
             help: 'Look there in what the adapter sent. It is misspelt, or this version of Docuccino does not read it.',
         ), $bundle->problems());
 
-        [$transformers, $collectors] = self::joining($transformers, $collectors);
+        [$transformers, $collectors] = self::joining($transformers, $collectors, $bundle->versions() ?? new DeclaredVersions);
 
         return $this->compile($document, $fragments, $components, [...$bundle->diagnostics(), ...$unread, ...$refused], $content, $overlays, $transformers, $collectors, $meanwhile);
     }
 
     /**
-     * The same with what joins the links and what puts the workflows together among them: a new one of each, after
-     * everything that writes the document and before the lints that close the list. A caller that places its own, as
-     * a transformer and a collector, keeps that one.
+     * The same with what makes an older version of the API, what joins the links and what puts the workflows together
+     * among them: a new one of each, after everything that writes the document and before the lints that close the
+     * list. A caller that places its own, as a transformer and a collector, keeps that one.
      *
      * @param  list<DocumentTransformer>  $transformers
      * @param  list<RouteNoteCollector>  $collectors
      * @return array{list<DocumentTransformer>, list<RouteNoteCollector>}
      */
-    private static function joining(array $transformers, array $collectors): array
+    private static function joining(array $transformers, array $collectors, DeclaredVersions $versions): array
     {
-        $joins = [ResponseLinkAssembly::class => new ResponseLinkAssembly, WorkflowAssembly::class => new WorkflowAssembly];
+        $joins = [
+            ApiVersionTransformer::class => new ApiVersionTransformer($versions, new ApiVersionHeader),
+            ResponseLinkAssembly::class => new ResponseLinkAssembly(new RenamedResponseMembers($versions)),
+            WorkflowAssembly::class => new WorkflowAssembly,
+        ];
         $at = 0;
         foreach ($transformers as $index => $transformer) {
             unset($joins[$transformer::class]);
@@ -201,7 +209,7 @@ final readonly class DocumentCompiler
 
         $joins = array_values($joins);
 
-        return [[...array_slice($transformers, 0, $at), ...$joins, ...array_slice($transformers, $at)], [...$collectors, ...$joins]];
+        return [[...array_slice($transformers, 0, $at), ...$joins, ...array_slice($transformers, $at)], [...$collectors, ...array_values(array_filter($joins, static fn (object $join): bool => $join instanceof RouteNoteCollector))]];
     }
 
     /**

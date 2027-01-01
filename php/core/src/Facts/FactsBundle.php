@@ -16,6 +16,7 @@ use Docuccino\Core\Support\Arr;
 use Docuccino\Core\Support\Json;
 use Docuccino\Core\Support\JsonValue;
 use Docuccino\Core\Support\ReasonPhrase;
+use Docuccino\Core\Versioning\DeclaredVersions;
 use JsonException;
 use stdClass;
 
@@ -64,6 +65,8 @@ final class FactsBundle
     /** @var list<array{string, string}> the method and the name of each webhook */
     private array $webhooks = [];
 
+    private ?DeclaredVersions $versions = null;
+
     /** @var list<Diagnostic> */
     private array $diagnostics = [];
 
@@ -111,7 +114,7 @@ final class FactsBundle
         }
 
         ValueReader::required($root, ['adapter', 'packages', 'types', 'operations'], 'bundle');
-        $reader->reportUnread($root, ['facts', 'adapter', 'packages', 'securitySchemes', 'responses', 'types', 'operations', 'webhooks', 'diagnostics'], 'bundle');
+        $reader->reportUnread($root, ['facts', 'adapter', 'packages', 'securitySchemes', 'responses', 'types', 'operations', 'webhooks', 'apiVersions', 'diagnostics'], 'bundle');
 
         if (array_key_exists('securitySchemes', $root)) {
             $bundle->securitySchemes($root['securitySchemes']);
@@ -140,6 +143,10 @@ final class FactsBundle
             }
         }
         $bundle->widenWhatIsLost();
+
+        if (array_key_exists('apiVersions', $root)) {
+            $bundle->versions = ApiVersionsReader::read($root['apiVersions'], 'apiVersions', $reader);
+        }
 
         if (array_key_exists('diagnostics', $root)) {
             $bundle->diagnostics = DiagnosticReader::read($root['diagnostics'], $reader);
@@ -309,6 +316,12 @@ final class FactsBundle
         }
 
         return $slots;
+    }
+
+    /** The versions the API is published in and what changed between them, or null where the bundle does not say. */
+    public function versions(): ?DeclaredVersions
+    {
+        return $this->versions;
     }
 
     /**

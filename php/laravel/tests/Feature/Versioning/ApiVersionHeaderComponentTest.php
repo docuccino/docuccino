@@ -523,6 +523,8 @@ it('exports the shared header as a bare pointer from every operation', function 
     $artifact = (string) file_get_contents($out);
     @unlink($out);
 
+    // The command builds out of reach of the bundle check, so the same document is built here for it.
+    generateDocument(key: 'v2026-06-01');
     assertGolden('versioned-forms.openapi32.ids.json', $artifact);
 
     $graph = json_decode($artifact, flags: JSON_THROW_ON_ERROR);

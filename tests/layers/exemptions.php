@@ -42,8 +42,4 @@ return [
     'Docuccino\Core\Provenance\Source' => [
         'Docuccino\Core\Provenance\RootRelativeSourcePathResolver',
     ],
-    // To be removed: a versioned change should arrive with the published id, once only those that apply are looked up.
-    'Docuccino\Core\Versioning\SchemaFacet' => [
-        'Docuccino\Core\Extensions\Schema\SchemaIdentity',
-    ],
 ];
