@@ -3,7 +3,6 @@
 use super::Collection;
 use crate::diagnostic::Diagnostic;
 use crate::map::Map;
-use crate::php::{compare_text, sort_by};
 use crate::value::Value;
 
 /// Which grant to use of several.
@@ -89,8 +88,7 @@ fn preferred(requirement: &Map, schemes: &Map) -> Option<String> {
         };
         fits.then(|| (SCHEMES.iter().position(|scheme| *scheme == name), key))
     });
-    let ranked = sort_by(usable.collect(), |a, b| a.0.cmp(&b.0).then_with(|| compare_text(a.1, b.1)));
-    ranked.first().map(|(_, key)| (*key).clone())
+    usable.min().map(|(_, key)| key.clone())
 }
 
 fn http_scheme(scheme: &Map) -> String {

@@ -460,7 +460,7 @@ final class RouteContext implements OperationContext
     public function dependencyFiles(): array
     {
         $files = array_values(array_unique([...$this->analysis()->dependencyFiles, ...$this->dependencies->files()]));
-        sort($files);
+        sort($files, SORT_STRING);
 
         return $files;
     }

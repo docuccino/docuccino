@@ -194,7 +194,7 @@ final class WorkflowReferences
     /** @param  list<string>  $names */
     private static function listed(array $names): string
     {
-        sort($names);
+        sort($names, SORT_STRING);
 
         return implode(', ', array_map(static fn (string $name): string => sprintf('`%s`', $name), $names));
     }

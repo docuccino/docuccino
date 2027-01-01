@@ -38,7 +38,7 @@ final class StatusCodes
         if ($codes === []) {
             return null;
         }
-        ksort($codes);
+        ksort($codes, SORT_NUMERIC);
 
         return array_values($codes);
     }

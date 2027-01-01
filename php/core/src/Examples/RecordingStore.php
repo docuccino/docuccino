@@ -135,7 +135,7 @@ final readonly class RecordingStore
             }
         }
 
-        sort($files);
+        sort($files, SORT_STRING);
 
         return $files;
     }

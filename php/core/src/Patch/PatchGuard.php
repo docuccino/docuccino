@@ -8,6 +8,7 @@ use Docuccino\Core\Facts\FactLog;
 use Docuccino\Core\Provenance\OverrodeEntry;
 use Docuccino\Core\Provenance\Provenance;
 use Docuccino\Core\Provenance\ProvenanceRecord;
+use Docuccino\Core\Support\Arr;
 use Docuccino\Core\Support\JsonValue;
 
 /**
@@ -263,7 +264,7 @@ final class PatchGuard
             }
 
             $fields = $group['fields'];
-            sort($fields);
+            sort($fields, SORT_STRING);
 
             $records[] = new ProvenanceRecord(
                 producer: $group['contribution']->producer,
@@ -276,8 +277,7 @@ final class PatchGuard
         }
 
         usort($records, static function (ProvenanceRecord $a, ProvenanceRecord $b): int {
-            return [$a->layer, $a->producer, self::sourceKey($a)]
-                <=> [$b->layer, $b->producer, self::sourceKey($b)];
+            return Arr::compare([$a->layer, $a->producer, self::sourceKey($a)], [$b->layer, $b->producer, self::sourceKey($b)]);
         });
 
         return new Provenance($records);

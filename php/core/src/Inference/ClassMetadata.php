@@ -30,7 +30,7 @@ final readonly class ClassMetadata
     public function toArray(): array
     {
         $deps = array_values(array_unique($this->dependencyFiles));
-        sort($deps);
+        sort($deps, SORT_STRING);
 
         $out = [
             'fqcn' => $this->fqcn,

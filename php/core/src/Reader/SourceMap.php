@@ -151,7 +151,7 @@ final class SourceMap
     private function at(array $offsets): array
     {
         $offsets = array_unique($offsets);
-        sort($offsets);
+        sort($offsets, SORT_NUMERIC);
 
         $positions = [];
         $line = $column = 1;

@@ -277,7 +277,7 @@ final class TypeArguments
     private function words(array $members, string $between, int $gained): string
     {
         $words = array_map(fn (mixed $member): string => $this->word(is_array($member) ? $member : [], $gained), $members);
-        usort($words, static fn (string $a, string $b): int => [$a === 'Null', $a] <=> [$b === 'Null', $b]);
+        usort($words, static fn (string $a, string $b): int => ($a === 'Null') <=> ($b === 'Null') ?: strcmp($a, $b));
 
         return implode($between, $words);
     }

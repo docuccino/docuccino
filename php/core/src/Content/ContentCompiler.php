@@ -154,7 +154,7 @@ final readonly class ContentCompiler
             }
         }
 
-        sort($files);
+        sort($files, SORT_STRING);
 
         return $files;
     }

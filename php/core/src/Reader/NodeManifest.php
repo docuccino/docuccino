@@ -208,7 +208,7 @@ final class NodeManifest
         }
 
         $rank = static fn (DocumentNode $node): int => (int) array_search($node->kind, NodeKind::cases(), true);
-        usort($this->nodes, static fn (DocumentNode $a, DocumentNode $b): int => [$rank($a), $a->key, $a->pointer] <=> [$rank($b), $b->key, $b->pointer]);
+        usort($this->nodes, static fn (DocumentNode $a, DocumentNode $b): int => $rank($a) <=> $rank($b) ?: strcmp($a->key, $b->key) ?: strcmp($a->pointer, $b->pointer));
 
         return $this->nodes;
     }

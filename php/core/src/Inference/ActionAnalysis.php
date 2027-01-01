@@ -36,7 +36,7 @@ final readonly class ActionAnalysis
     public function toArray(): array
     {
         $deps = array_values(array_unique($this->dependencyFiles));
-        sort($deps);
+        sort($deps, SORT_STRING);
 
         return [
             'returns' => array_map(static fn (ReturnSite $r): array => $r->toArray(), $this->returns),

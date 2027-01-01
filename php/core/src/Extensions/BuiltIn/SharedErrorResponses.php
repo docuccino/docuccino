@@ -195,7 +195,7 @@ final class SharedErrorResponses implements DocumentTransformer
     private static function describedBody(array $occurrence): array
     {
         $described = $occurrence['described'];
-        ksort($described);
+        ksort($described, SORT_STRING);
 
         if (count($described) !== 1 || isset($occurrence['body']['description'])) {
             return $occurrence['body'];
@@ -224,12 +224,12 @@ final class SharedErrorResponses implements DocumentTransformer
         foreach ($bodies as $key => $body) {
             if (count($body['described']) > 1 && isset($names[$key])) {
                 $sentences = $body['described'];
-                ksort($sentences);
+                ksort($sentences, SORT_STRING);
                 $disputed[$names[$key]] = array_values($sentences);
             }
         }
 
-        ksort($disputed);
+        ksort($disputed, SORT_STRING);
 
         $out = [];
         foreach ($disputed as $name => $sentences) {
@@ -315,7 +315,7 @@ final class SharedErrorResponses implements DocumentTransformer
     private static function spoken(array $occurrence): array
     {
         $votes = $occurrence['prose'];
-        ksort($votes);
+        ksort($votes, SORT_STRING);
 
         $spoken = [];
         $stated = 0;
@@ -342,7 +342,7 @@ final class SharedErrorResponses implements DocumentTransformer
      */
     private static function disagreements(array $bodies): array
     {
-        ksort($bodies);
+        ksort($bodies, SORT_STRING);
 
         $out = [];
         foreach ($bodies as $occurrence) {
@@ -812,9 +812,9 @@ final class SharedErrorResponses implements DocumentTransformer
             $values = self::collapse($illustrations[$mediaType] ?? [], $filled[$mediaType] ?? []);
             $names = $authored[$mediaType] ?? [];
             $contested = $disputed[$mediaType] ?? [];
-            ksort($values);
-            ksort($names);
-            ksort($contested);
+            ksort($values, SORT_STRING);
+            ksort($names, SORT_STRING);
+            ksort($contested, SORT_STRING);
 
             if ($names === [] && $contested === [] && count($values) === 1) {
                 $media[self::EXAMPLE] = reset($values);
@@ -824,7 +824,7 @@ final class SharedErrorResponses implements DocumentTransformer
             }
 
             $merged = $names + self::named($values, $contested, array_keys($names));
-            ksort($merged);
+            ksort($merged, SORT_STRING);
 
             $media[self::EXAMPLES] = $merged;
             $content[$mediaType] = $media;
@@ -984,7 +984,7 @@ final class SharedErrorResponses implements DocumentTransformer
         }
 
         foreach ($contested as $name => $examples) {
-            ksort($examples);
+            ksort($examples, SORT_STRING);
             foreach ($examples as $content => $example) {
                 $claim = Json::stable([(string) $name, $content]);
                 $claims[$claim] = ['base' => (string) $name, 'identity' => null, 'namespace' => [], 'content' => (string) $content];
@@ -1003,7 +1003,7 @@ final class SharedErrorResponses implements DocumentTransformer
             $examples[$name] = $bodies[$claim];
         }
 
-        ksort($examples);
+        ksort($examples, SORT_STRING);
 
         return $examples;
     }
@@ -1268,7 +1268,7 @@ final class SharedErrorResponses implements DocumentTransformer
         // and is only sorted away on emit — is a function of the bodies rather than of the order the
         // document walk met them.
         $ordered = $names;
-        ksort($ordered);
+        ksort($ordered, SORT_STRING);
 
         $bucket = $existing;
         foreach ($ordered as $key => $name) {
@@ -1297,12 +1297,12 @@ final class SharedErrorResponses implements DocumentTransformer
      */
     private static function collisions(array $contests, array $names, string $bucket): array
     {
-        ksort($contests);
+        ksort($contests, SORT_STRING);
 
         $out = [];
         foreach ($contests as $asked => $claimants) {
             $published = array_map(static fn (string $key): string => $names[$key] ?? $key, $claimants);
-            sort($published);
+            sort($published, SORT_STRING);
 
             // A lone claimant climbed past a name it never contested with another body.
             $incumbent = count($claimants) === 1;
@@ -1583,7 +1583,7 @@ final class SharedErrorResponses implements DocumentTransformer
             }
         }
 
-        ksort($rejected);
+        ksort($rejected, SORT_STRING);
 
         $out = [];
         foreach ($rejected as [$name, $producer]) {

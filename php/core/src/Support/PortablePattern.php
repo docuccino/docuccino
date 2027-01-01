@@ -522,7 +522,7 @@ final class PortablePattern
      */
     private static function members(array $members): string
     {
-        ksort($members);
+        ksort($members, SORT_NUMERIC);
         $codes = array_keys($members);
         $text = '';
         $count = count($codes);

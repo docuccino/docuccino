@@ -6,7 +6,6 @@ use crate::diagnostic::Diagnostic;
 use crate::emit::example::illustration;
 use crate::emit::server_variables;
 use crate::map::Map;
-use crate::php::{compare_text, sort_by};
 use crate::value::Value;
 use std::ops::Range;
 
@@ -117,7 +116,11 @@ impl Collection<'_> {
         if let Some(accept) = self.accept(operation) {
             headers.derived("Accept", &accept, true);
         }
-        let named = |place: &str| sort_by(placed(parameters, place).collect(), |a, b| compare_text(name_of(a), name_of(b)));
+        let named = |place: &str| {
+            let mut named: Vec<_> = placed(parameters, place).collect();
+            named.sort_by_key(|parameter| name_of(parameter));
+            named
+        };
         for parameter in named("header") {
             let name = name_of(parameter);
             // OpenAPI has these three stated elsewhere, and says to ignore them as parameters.

@@ -194,7 +194,7 @@ final readonly class ContractOperation
             }
         }
 
-        usort($keys, static fn (string $a, string $b): int => [self::rank($a), self::code($a), $a] <=> [self::rank($b), self::code($b), $b]);
+        usort($keys, static fn (string $a, string $b): int => [self::rank($a), self::code($a)] <=> [self::rank($b), self::code($b)] ?: strcmp($a, $b));
 
         return $keys;
     }

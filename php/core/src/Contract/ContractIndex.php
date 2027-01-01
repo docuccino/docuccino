@@ -440,7 +440,7 @@ final class ContractIndex
         }
 
         $templates = array_map(strval(...), array_keys($paths));
-        sort($templates);
+        sort($templates, SORT_STRING);
 
         $operations = [];
         foreach ($templates as $template) {

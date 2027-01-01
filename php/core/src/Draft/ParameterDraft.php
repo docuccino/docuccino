@@ -110,7 +110,7 @@ final class ParameterDraft
             $this->log?->at('examples', (string) $name)->wrote($example);
         }
         $merged = $this->declaredExamples + $named;
-        ksort($merged);
+        ksort($merged, SORT_STRING);
         $this->declaredExamples = $merged;
     }
 

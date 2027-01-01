@@ -37,7 +37,7 @@ final class ResponseHeaders
         }
 
         $names = array_map(strval(...), array_keys($headers));
-        sort($names);
+        sort($names, SORT_STRING);
 
         $out = [];
         foreach ($names as $name) {

@@ -109,8 +109,8 @@ final class IgnoredHeaderAudit
             }
         }
 
-        ksort($sharedParameters);
-        ksort($sharedResponses);
+        ksort($sharedParameters, SORT_STRING);
+        ksort($sharedResponses, SORT_STRING);
 
         $shared = [];
 
@@ -269,7 +269,7 @@ final class IgnoredHeaderAudit
             }
         }
 
-        ksort($names);
+        ksort($names, SORT_STRING);
 
         return $names;
     }

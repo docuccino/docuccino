@@ -316,12 +316,12 @@ final class Canonicalizer
         $keyed = [];
         foreach ($node as $parameter) {
             $canonical = $this->canonicalizeParameter($parameter);
-            $keyed[] = [[$this->parameterRank($canonical), $this->parameterName($canonical)], $canonical];
+            $keyed[] = [$this->parameterRank($canonical), $this->parameterName($canonical), $canonical];
         }
 
-        usort($keyed, static fn (array $a, array $b): int => ($a[0] <=> $b[0]) ?: (Json::stable($a[1]) <=> Json::stable($b[1])));
+        usort($keyed, static fn (array $a, array $b): int => $a[0] <=> $b[0] ?: strcmp($a[1], $b[1]) ?: strcmp(Json::stable($a[2]), Json::stable($b[2])));
 
-        return array_column($keyed, 1);
+        return array_column($keyed, 2);
     }
 
     /**

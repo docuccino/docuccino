@@ -708,7 +708,7 @@ final readonly class MessagePaths
             }
         }
 
-        arsort($absolute);
+        arsort($absolute, SORT_NUMERIC);
 
         return array_keys($absolute);
     }

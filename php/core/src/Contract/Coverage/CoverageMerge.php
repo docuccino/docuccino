@@ -93,8 +93,8 @@ final readonly class CoverageMerge
         }
 
         $entries = array_keys($seen);
-        sort($entries);
-        sort($files);
+        sort($entries, SORT_STRING);
+        sort($files, SORT_STRING);
 
         return new self($entries, $files, $missing, $empty, $unreadable, $times === [] ? 0 : max($times) - min($times));
     }

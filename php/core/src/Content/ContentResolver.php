@@ -12,6 +12,7 @@ use Docuccino\Core\Document\Content\Page;
 use Docuccino\Core\Identity\IdentityGenerator;
 use Docuccino\Core\Provenance\ProvenanceRecord;
 use Docuccino\Core\Provenance\Source;
+use Docuccino\Core\Support\Arr;
 
 /**
  * Turns the compiled {@see CompiledContent} into the resolved `x-docuccino.content` layer against
@@ -206,7 +207,7 @@ final readonly class ContentResolver
             ];
         }
 
-        usort($rootEntries, static fn (array $a, array $b): int => $a['sort'] <=> $b['sort']);
+        usort($rootEntries, static fn (array $a, array $b): int => Arr::compare($a['sort'], $b['sort']));
 
         return array_map(static fn (array $entry): NavNode => $entry['node'], $rootEntries);
     }
@@ -230,7 +231,7 @@ final readonly class ContentResolver
      */
     private function ordered(array $entries, array &$diagnostics): array
     {
-        usort($entries, static fn (array $a, array $b): int => $a['sort'] <=> $b['sort']);
+        usort($entries, static fn (array $a, array $b): int => Arr::compare($a['sort'], $b['sort']));
 
         $kept = [];
         /** @var array<string, string> $held  destination → the slug holding it */
