@@ -257,6 +257,7 @@ final class Canonicalizer
             'servers' => fn (mixed $v): mixed => $this->mapList($v, $this->canonicalizeServer(...)),
             'parameters' => $this->canonicalizeParameterList(...),
             ...array_fill_keys(PathItem::METHODS, $this->canonicalizeOperation(...)),
+            'additionalOperations' => fn (mixed $v): mixed => $this->sortedMap($v, $this->canonicalizeOperation(...)),
         ]);
     }
 

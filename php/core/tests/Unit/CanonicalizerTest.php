@@ -515,3 +515,15 @@ it('keeps every object type its member order under a name no other type uses', f
         ->and($guard("<?php\n\$this->handlers[self::TAG] ??= [];\n\$this->handlers[\"t\\x61g\"] ??= [];\nisset(\$this->handlers['tag']);\nreturn \$this->handlers['tag'];"))
         ->toBe(['keys' => 0, 'shared' => [], 'unreadable' => [2, 3, 4, 5]]);
 });
+
+it('writes the operations under `additionalOperations` as it writes any other, and as a map whatever they are called', function (): void {
+    $parameter = static fn (string $name, string $in): array => ['name' => $name, 'in' => $in, 'required' => true, 'schema' => ['type' => 'string']];
+    $operation = ['responses' => ['200' => ['description' => 'OK']], 'parameters' => [$parameter('b', 'query'), $parameter('a', 'path')], 'operationId' => 'thing'];
+    $item = static fn (array $members): stdClass => json_decode((new UirEmitter)->emitArray(['openapi' => '3.2.0', 'info' => ['title' => 'T', 'version' => '1'], 'paths' => ['/things/{a}' => $members]]))->paths->{'/things/{a}'};
+
+    $other = $item(['additionalOperations' => ['0' => $operation]])->additionalOperations;
+
+    expect($other)->toBeInstanceOf(stdClass::class)
+        ->and(json_encode($other->{'0'}))->toBe(json_encode($item(['get' => $operation])->get))
+        ->and(array_column($other->{'0'}->parameters, 'name'))->toBe(['a', 'b']);
+});
