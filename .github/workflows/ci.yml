@@ -218,6 +218,60 @@ jobs:
           go vet ./...
           go test ./...
 
+  rust:
+    name: Rust core
+    # x86-64, where the other jobs are on ARM: between this job and macOS below, both are tested.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # rustup is part of the runner. The version is `rust-version` in rust/core/Cargo.toml.
+      - name: Setup Rust
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal --component rustfmt,clippy --no-self-update
+          rustup default 1.101.0
+
+      - name: Format, lint and test
+        working-directory: rust/core
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+
+      - name: Setup PHP
+        uses: ./.github/actions/setup-php
+        with:
+          php-version: '8.4'
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+
+      - name: The Rust outputs are what PHP writes
+        run: composer compare:rust
+
+  rust-platforms:
+    name: Rust core (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    steps:
+      # The goldens are compared byte for byte, and Git on Windows would change their line endings.
+      - name: Keep line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Rust
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal --no-self-update
+          rustup default 1.101.0
+
+      - name: Test
+        working-directory: rust/core
+        run: cargo test --locked
+
   coverage:
     name: Coverage gate (PHP 8.4)
     runs-on: ubuntu-24.04-arm
@@ -391,7 +445,7 @@ jobs:
   gate:
     name: CI gate
     runs-on: ubuntu-24.04-arm
-    needs: [lint, quality, schema-copies, go, coverage, types, fixture]
+    needs: [lint, quality, schema-copies, go, rust, rust-platforms, coverage, types, fixture]
     # The ONLY status check main's ruleset requires. Requiring the individual jobs
     # by name would couple the ruleset to the matrix: every leg is a separate check
     # name carrying a version string (`Quality PHP 8.4 (phpstan ~2.2.0)`), so adding
@@ -407,12 +461,14 @@ jobs:
       - name: Require every CI job to have succeeded
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
         run: |
-          # Bracket notation for schema-copies: a hyphen in a property path parses
+          # Bracket notation where a name has a hyphen: in a property path it parses
           # as subtraction in a GitHub expression.
           echo "::error::CI gate failed — lint=${{ needs.lint.result }}" \
                "quality=${{ needs.quality.result }}" \
                "schema-copies=${{ needs['schema-copies'].result }}" \
                "go=${{ needs.go.result }}" \
+               "rust=${{ needs.rust.result }}" \
+               "rust-platforms=${{ needs['rust-platforms'].result }}" \
                "coverage=${{ needs.coverage.result }}" \
                "types=${{ needs.types.result }}" \
                "fixture=${{ needs.fixture.result }}"
