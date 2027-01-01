@@ -134,12 +134,13 @@ final class ResponseFactReader
         return $status;
     }
 
-    /** The key a status is published under, or null where it is none. */
+    /**
+     * The key an answer is given at, a number where it is a code. Null where it is not written as one, which is not to
+     * say that it is a status: the draft decides that, and reports one that is none.
+     */
     public static function status(mixed $value): ?string
     {
-        return (is_int($value) && $value >= 100 && $value <= 599) || (is_string($value) && preg_match('/\A([1-5]XX|default)\z/', $value) === 1)
-            ? (string) $value
-            : null;
+        return is_int($value) || (is_string($value) && ! ctype_digit($value) && ValueReader::isSpelling($value)) ? (string) $value : null;
     }
 
     /** @param  array<array-key, mixed>  $fact */

@@ -194,7 +194,6 @@ it('publishes that something else may be answered where it cannot tell which sta
             ->and(array_filter($answer['content'], static fn (array $media): bool => $media['schema'] !== []))->toBe([]);
     }
 })->with([
-    'a status that is none' => [['fact' => 'error', 'affects' => 'response', 'producer' => 'inference', 'layer' => 'inference', 'status' => 1000]],
     'no status' => [['fact' => 'error', 'affects' => 'response', 'producer' => 'inference', 'layer' => 'inference']],
     'two statuses' => [['fact' => 'error', 'affects' => 'response:404', 'producer' => 'inference', 'layer' => 'inference', 'status' => 410]],
     'a stand-in' => [['fact' => 'response', 'affects' => 'response:default', 'producer' => 'inference', 'layer' => 'inference', 'status' => 'default', 'type' => 1]],

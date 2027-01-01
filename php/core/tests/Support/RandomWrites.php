@@ -103,7 +103,7 @@ final class RandomWrites
             'by' => $this->by(),
             'in' => $this->one(['path', 'query', 'header', 'cookie']),
             'name' => $parameter->getDeclaringFunction()->getName() === 'claimComponentName' ? $this->one(['Gone', 'Late', 'not a name']) : $this->one(self::NAMES),
-            'status' => $this->one(['200', '201', '204', '302', '404', '3XX', '4XX', 'default']),
+            'status' => $this->one(['200', '201', '204', '302', '404', '3XX', '4XX', 'default', '4xx', '999']),
             'mediaType' => $this->one(['application/json', 'text/csv', 'text/*', '*/*', 'application/problem+json']),
             'field', 'keyword' => $this->one(array_keys($this->members($class))),
             'value' => match (true) {

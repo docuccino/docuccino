@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Extensions\Context\RouteContext;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
+use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Facts\OpenApiFact;
 use Docuccino\Core\Inference\TypeEngine;
 use Docuccino\Core\Patch\Contribution;
@@ -116,6 +117,13 @@ it('sends any write as it is', function (Closure $write, string $published): voi
         $operation->supersedeUnreadStatus('299', Contribution::attribute());
         $operation->removeResponse('299');
     }, '"ShopLate": {'],
+    // As an operation that lets a request choose the fields has them: two classes of one name, each in both its shapes.
+    'the sparse shapes of two classes that share a name' => [static function (OperationDraft $operation, Contribution $by, RouteContext $context): void {
+        foreach (['Shop\Sales', 'Shop\Returns'] as $namespace) {
+            $refer = static fn (string $identity): array => $context->components->reference('ShopBill', ['type' => 'object', 'title' => $identity], $identity);
+            $operation->set('x-'.strtolower(substr($namespace, 5)), ['sparse' => $refer($namespace.'\Bill#'.ComponentRegistry::SPARSE), 'whole' => $refer($namespace.'\Bill')], $by);
+        }
+    }, '"SalesShopBillSparse": {'],
     'a draft that was taken out, and is written to all the same' => [static function (OperationDraft $operation, Contribution $by): void {
         [$parameter, $response, $property] = [$operation->parameter('header', 'X-Gone'), $operation->response('418'), $operation->parameter('query', 'kept')->schema()->property('gone')];
         $operation->removeParameter('header', 'X-Gone');
@@ -127,6 +135,29 @@ it('sends any write as it is', function (Closure $write, string $published): voi
     }, '"kept"'],
     'a response nothing describes' => [static fn (OperationDraft $operation) => $operation->response('424'), '"description": "Failed Dependency"'],
 ]);
+
+/** Nothing is published at a key that is no status, and the author hears of it once for each operation, from a bundle too. */
+it('publishes no answer at a key that is no status', function (string $status): void {
+    AnyWrites::$write = static function (OperationDraft $operation, RouteContext $context) use ($status): void {
+        $operation->response($status)->setDescription('Odd.', Contribution::integration('shop'));
+        $operation->response($status)->content('application/json')->property('odd')->set('type', 'string', Contribution::integration('shop'));
+        if (str_ends_with($context->route->uri, 'api/forms')) {
+            array_map($operation->removeResponse(...), array_diff($operation->responseStatuses(), [$status]));
+        }
+    };
+    Docuccino::extend(AnyWrites::class);
+
+    expectSameFromBundle('default', 'direct-writes');
+    [$json, [$document, $diagnostics]] = BundledBuild::collect();
+    $paths = json_decode($document, true)['paths'];
+    $reported = array_filter($diagnostics, static fn (array $diagnostic): bool => $diagnostic['code'] === 'response.status-invalid');
+    expect($document)->not->toContain('Odd.')
+        // With no other answer it has none, and nobody makes one up.
+        ->and($paths['/api/forms']['get'])->not->toHaveKey('responses')
+        ->and($reported)->toHaveCount(count(array_merge(...array_map(array_keys(...), array_values($paths)))))
+        ->and(array_values(array_unique(array_column($reported, 'message'))))->toBe(["`integration:shop` gives an answer at `{$status}`, which is no status, so it is left out."])
+        ->and($json)->not->toContain('"fact":"openapi","affects":"response:'.$status);
+})->with(['4xx', '999', '600', '99', 'abc', '2000', ' 200']);
 
 /** What the rows above did not think of. {@see RandomWrites} finds the methods, so a new one is called too. */
 it('sends any writes at all', function (int $seed): void {

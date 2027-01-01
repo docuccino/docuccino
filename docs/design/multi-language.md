@@ -86,7 +86,7 @@ One thing an adapter knows has no place here yet: the application's own URL, whi
 | `operation` | What is said of the operation as a whole: its operation id, prose and tags, whether it is deprecated or internal, and the `servers` it is on where they are not the document's |
 | `parameter` | One path, query, header or cookie parameter, or part of what is known of one |
 | `body` | The request body, its media types, and whether it may be left out |
-| `response`, `error` | A status, its body, media type and headers. The status may be `5XX` or `default` |
+| `response`, `error` | A status, its body, media type and headers. The status may be `5XX` or `default`. An answer at anything else, `5xx` included, is left out and reported as `response.status-invalid`, as it is where an extension writes one |
 | `response.examples` | Bodies sent at a status in one media type |
 | `response.settled` | Somebody named the status that `3XX` or `default` only stood in for |
 | `security` | Which schemes satisfy the operation |

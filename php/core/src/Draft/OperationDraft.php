@@ -6,6 +6,8 @@ namespace Docuccino\Core\Draft;
 
 use Closure;
 use Docuccino\Core\Contract\Pointer;
+use Docuccino\Core\Diagnostics\Diagnostic;
+use Docuccino\Core\Diagnostics\Severity;
 use Docuccino\Core\Document\NodeExtension;
 use Docuccino\Core\Document\Operation;
 use Docuccino\Core\Extensions\Context\RepresentationPolicy;
@@ -20,6 +22,7 @@ use Docuccino\Core\Facts\ResponseExamplesFact;
 use Docuccino\Core\Facts\ResponseFact;
 use Docuccino\Core\Facts\SettledStatusFact;
 use Docuccino\Core\Patch\Contribution;
+use Docuccino\Core\Patch\Layer;
 use Docuccino\Core\Patch\PatchGuard;
 use Docuccino\Core\Patch\PatchResult;
 use Docuccino\Core\Provenance\OverrodeEntry;
@@ -69,6 +72,13 @@ final class OperationDraft
      * @var array<string, ResponseDraft>
      */
     private array $responses = [];
+
+    /**
+     * What was written at each key that is no status, where nothing publishes it, and the log that says who wrote.
+     *
+     * @var array<array-key, array{ResponseDraft, FactLog}>
+     */
+    private array $refused = [];
 
     /**
      * Request-body examples per media type ({@see declareRequestBodyExamples()}). The body itself is
@@ -276,9 +286,16 @@ final class OperationDraft
     /**
      * The response at a status, there from now on, and written to in place. It is what an application's own extension
      * uses. One of this product uses {@see answer()}, and {@see responseAt()} to read.
+     *
+     * At a key that is no status, `4xx` in lower case included, what is written is not published but reported.
      */
     public function response(string $status): ResponseDraft
     {
+        if (! self::isStatus($status)) {
+            $log = new FactLog;
+
+            return ($this->refused[$status] ??= [ResponseDraft::loggedAt($status, $log), $log])[0];
+        }
         if (! isset($this->responses[$status])) {
             $log = $this->facts?->part('responses', $status);
             $this->responses[$status] = $made = ResponseDraft::loggedAt($status, $log);
@@ -286,6 +303,48 @@ final class OperationDraft
         }
 
         return $this->responses[$status];
+    }
+
+    /**
+     * Whether an answer can be published at a key: the one statement of it, which whoever reads facts asks too.
+     *
+     * @internal
+     */
+    public static function isStatus(string $key): bool
+    {
+        return preg_match('/^([1-5](\d\d|XX)|default)$/D', $key) === 1;
+    }
+
+    /**
+     * A report for each key that is no status and was written at.
+     *
+     * @internal Asked once the operation is written, by whoever builds it.
+     *
+     * @return list<Diagnostic>
+     */
+    public function refusedStatuses(string $routeSignature): array
+    {
+        $reports = [];
+        foreach ($this->refused as $status => [, $log]) {
+            $by = null;
+            foreach ($log->facts as $fact) {
+                // What nobody signed is kept as a fallback, and says nothing of who wrote.
+                if ($fact instanceof OpenApiFact && $fact->by->layer !== Layer::Fallback) {
+                    $by = $fact->by;
+                    break;
+                }
+            }
+            $reports[] = new Diagnostic(
+                severity: Severity::Warning,
+                code: 'response.status-invalid',
+                message: sprintf('%s gives an answer at `%s`, which is no status, so it is left out.', $by === null ? 'Something that did not say what it is' : "`{$by->producer}`", $status),
+                source: $by?->source,
+                routeSignature: $routeSignature,
+                help: 'Give it at a status from `100` to `599`, at a whole class of them, `1XX` to `5XX` in capitals, or at `default`.',
+            );
+        }
+
+        return $reports;
     }
 
     public function hasResponse(string $status): bool
@@ -347,6 +406,7 @@ final class OperationDraft
 
     public function removeResponse(string $status): void
     {
+        unset($this->refused[$status]);
         if (! isset($this->responses[$status])) {
             return;
         }
@@ -361,15 +421,21 @@ final class OperationDraft
         foreach ($this->facts->facts as $fact) {
             if ($fact instanceof SettledStatusFact && $fact->status === $status) {
                 $facts[] = new SettledStatusFact($fact->standIn, null, $fact->by);
-            } elseif (match (true) {
-                $fact instanceof ResponseFact, $fact instanceof ResponseExamplesFact => $fact->status !== $status,
-                $fact instanceof OpenApiFact => $fact->status() !== $status,
-                default => true,
-            }) {
+            } elseif (self::answeredBy($fact) !== $status) {
                 $facts[] = $fact;
             }
         }
         $this->facts->facts = $facts;
+    }
+
+    /** The key of the answer that a fact is about, if it is about one. */
+    private static function answeredBy(Fact $fact): ?string
+    {
+        return match (true) {
+            $fact instanceof ResponseFact, $fact instanceof ResponseExamplesFact => $fact->status,
+            $fact instanceof OpenApiFact => $fact->status(),
+            default => null,
+        };
     }
 
     /**
@@ -696,8 +762,9 @@ final class OperationDraft
      */
     public function state(Fact $fact): void
     {
-        // A name no request can carry is in no `parameter` a bundle may have, so what it writes is kept instead.
-        if ($this->facts === null || ($fact instanceof ParameterFact && ! $fact->canBeSent())) {
+        // A name no request can carry is in no `parameter` a bundle may have, so what it writes is kept instead. What is
+        // at no status is not kept at all.
+        if ($this->facts === null || ($fact instanceof ParameterFact && ! $fact->canBeSent()) || ! self::isStatus(self::answeredBy($fact) ?? self::UNREAD_STATUS)) {
             $fact->applyTo($this);
 
             return;

@@ -631,7 +631,7 @@ final class DocumentGenerator
             $operation = $keepsFacts ? OperationDraft::keepingFacts($context->representation()) : new OperationDraft($context->representation());
             $this->pipeline->run($operation, $context, $resolved);
             UnreadAccess::check($operation, $context, $this->authentication, $this->contextBuilder->unreadMiddleware($descriptor));
-            $diagnostics = $this->analysisDiagnostics($context, $signature);
+            $diagnostics = [...$this->analysisDiagnostics($context, $signature), ...$operation->refusedStatuses($signature)];
 
             $frozen = $operation->freeze();
             [$referencedSchemas, $referencedSchemaIds, $referencedResponses, $referencedSchemaBases, $referencedSecuritySchemes, $referencedResponseBases, $referencedSchemeBases] = $this->componentClosure($frozen->toArray(), $components, $operation->facts() ?? []);
@@ -722,7 +722,7 @@ final class DocumentGenerator
             $frozen = $operation->freeze();
             [$referencedSchemas, $referencedSchemaIds, $referencedResponses, $referencedSchemaBases, $referencedSecuritySchemes, $referencedResponseBases, $referencedSchemeBases] = $this->componentClosure($frozen->toArray(), $components, $operation->facts() ?? []);
 
-            $diagnostics = [...$diagnostics, ...$components->takeDiagnosticsSince($snapshot)];
+            $diagnostics = [...$diagnostics, ...$operation->refusedStatuses($webhook->signature()), ...$components->takeDiagnosticsSince($snapshot)];
 
             $fragment = new OperationFragment(
                 path: $webhook->name,

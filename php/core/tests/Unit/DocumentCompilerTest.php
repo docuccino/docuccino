@@ -369,6 +369,21 @@ it('says so where it cannot publish the host an operation is on', function () us
         ->and(implode(' ', array_map(static fn ($diagnostic): string => $diagnostic->message, $result->diagnostics)))->toContain('operations[0].host is not published');
 });
 
+/** Any adapter may be wrong about a status, so the core holds what it reads to the rule its own drafts have. */
+it('publishes no answer at a key that is no status, and no other in its place', function (int|string $status) use ($sent, $settings, $compile, $operation, $answer): void {
+    $shop = ['producer' => 'integration:shop', 'layer' => 'integration'];
+    $result = $compile($sent($operation([
+        [...$answer, ...$shop, 'affects' => 'response', 'status' => $status, 'description' => 'Odd.', 'mediaType' => 'a/b', 'type' => ['kind' => 'null']],
+        ['fact' => 'openapi', ...$shop, 'affects' => 'response:'.$status, 'target' => "/responses/{$status}/description", 'value' => 'Odd.'],
+    ])), $settings());
+    $reported = array_values(array_filter($result->diagnostics, static fn (Diagnostic $diagnostic): bool => $diagnostic->code !== 'go.handler-opaque'));
+
+    expect($result->document->toArray()['paths']['/a']['get'])->not->toHaveKey('responses')
+        ->and($reported)->toHaveCount(1)
+        ->and($reported[0]->message)->toBe("`integration:shop` gives an answer at `{$status}`, which is no status, so it is left out.")
+        ->and($reported[0]->routeSignature)->toBe('GET /a');
+})->with([1000, 999, 99, '4xx', 'abc']);
+
 /** A document nests 128 deep at most, and one that was read has to be written whatever puts more around its values. */
 it('reads nothing that nests too deep to be written', function (Closure $with) use ($sent, $settings, $compile): void {
     $value = static fn (int $depth): array => array_reduce(range(1, $depth), static fn (array $value): array => ['a' => $value], ['a' => 1]);
