@@ -221,6 +221,12 @@ final class SchemaComparator
             }
         }
 
+        $unread = $this->pointerToNothing($old, $new, $path, $id);
+
+        if ($unread !== null) {
+            return [$unread];
+        }
+
         $wasNothing = $old === false;
         $isNothing = $new === false;
 
@@ -259,7 +265,8 @@ final class SchemaComparator
         $oldRef = is_array($old) ? Hydrate::stringOrNull($old['$ref'] ?? null) : null;
         $newRef = is_array($new) ? Hydrate::stringOrNull($new['$ref'] ?? null) : null;
 
-        if ($oldRef === $newRef) {
+        // Two pointers of which one leads nowhere are compared by name alone: there is one shape, and no other.
+        if ($oldRef === $newRef || ($oldRef !== null && $newRef !== null && $this->oldRefs->declaresSchema($oldRef) !== $this->newRefs->declaresSchema($newRef))) {
             return null;
         }
 
@@ -720,6 +727,30 @@ final class SchemaComparator
     }
 
     /**
+     * A schema written out on one side and a pointer that can't be read on the other. Compared as written, the pointer
+     * would pass for a schema that accepts anything.
+     */
+    private function pointerToNothing(mixed $old, mixed $new, string $path, string $id): ?Change
+    {
+        // Whatever holds a pointer is the same on both sides of nearly every position, and need not be read.
+        $holders = ['$ref' => true, 'allOf' => true, 'anyOf' => true, 'oneOf' => true];
+        if (is_array($old) && is_array($new) && array_intersect_key($old, $holders) === array_intersect_key($new, $holders)) {
+            return null;
+        }
+
+        $oldRef = self::refKey($old);
+        $newRef = self::refKey($new);
+
+        $unread = match (true) {
+            $this->oldRefs === null || $this->newRefs === null || ($oldRef === null) === ($newRef === null) => false,
+            $oldRef !== null => ! $this->oldRefs->declaresSchema($oldRef),
+            default => ! $this->newRefs->declaresSchema((string) $newRef),
+        };
+
+        return $unread ? $this->refMove($oldRef, $newRef, $path, $id) : null;
+    }
+
+    /**
      * The pointer move at a position {@see resolvePointers()} declined to read through — a pair already
      * open, or one neither side will follow. Where it did read through, the move travels with the
      * resolution and the bodies handed back carry no `$ref`, so this reports nothing twice.
@@ -743,10 +774,10 @@ final class SchemaComparator
      * compared beside it, so this gates only where a shape cannot be read: what moved is then unknown. An
      * old name its own document never declared is a broken pointer repaired.
      */
-    private function refMove(string $oldRef, string $newRef, string $path, string $id): Change
+    private function refMove(?string $oldRef, ?string $newRef, string $path, string $id): Change
     {
         $unread = $this->oldRefs !== null && $this->newRefs !== null
-            && (! $this->newRefs->declaresSchema($newRef) || ! ComponentRefs::namesSchema($oldRef));
+            && (($newRef !== null && ! $this->newRefs->declaresSchema($newRef)) || ($oldRef !== null && ! ComponentRefs::namesSchema($oldRef)));
 
         return $this->change(ChangeKind::Changed, $id, $path.'.$ref', $unread, 'schema.ref-changed', '$ref', $oldRef, $newRef);
     }

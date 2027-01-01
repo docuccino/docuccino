@@ -350,8 +350,18 @@ one bare — `{"bearerAuth": []}` where `[{"bearerAuth": []}]` belongs — is re
 states, wherever it sits: dropped instead, the scheme would look like one nothing asks for.
 
 Webhooks are diffed as the operations they are, under `webhooks.<name>` in place of a path. A webhook is a
-call the API promises to make, and a consumer writes an endpoint against it, so removing one or narrowing
-what it sends is breaking on the same terms as an operation under `paths`.
+call the API promises to make, and a consumer writes an endpoint against it, so removing one is breaking.
+The two sides trade places: the consumer reads the webhook's parameters and body, and sends its response.
+So a member the body no longer requires is breaking, as it is on a response under `paths`, and one it newly
+requires is safe.
+
+An operation's `callbacks` are compared the same way, each under the operation that causes it, as
+`callbacks <name> <METHOD> <address>`. One that is gone is `callback.removed`, breaking, and a new one is
+`callback.added`, safe. A callback that now calls another address is both.
+
+A component is judged by what refers to it, wherever it stands: a path item, a request body or a parameter
+that only a webhook uses is one a consumer reads, and one that `paths` uses too is held to both sides. A
+schema that extends one with a `discriminator` goes wherever that one goes, since it may stand in for it.
 
 A node written as a `$ref` is compared as the component it points at. The contract comes
 from the component and never from the pointer's neighbours: a parameter takes its `name`, `in`, `required`,
@@ -387,7 +397,7 @@ A pointer the diff cannot follow — a name the document does not declare, a cha
 another file — is a comparison it cannot make, and it says so rather than guessing. Where a path item or a
 request body is spelled that way on one side only, that endpoint or that body drops out of the comparison
 and the changeset carries one entry naming the pointer (`pathItem.unresolved-ref`,
-`requestBody.unresolved-ref`): reporting every operation under it removed would blame a pointer it could
+`requestBody.unresolved-ref`, or `callback.unresolved-ref` for a callback): reporting every operation under it removed would blame a pointer it could
 not open, and reporting nothing would hide it.
 
 Whether that entry is **breaking** is whether the new document is the reason. A local `#/components/…`
@@ -642,6 +652,7 @@ entry at all, and never has.
 | A `title`, a `description` or an example changes | `schema.annotation-changed` | safe | safe |
 | A `$ref` names another component that says the same | `schema.ref-changed` | safe | safe |
 | A `$ref` names something the diff cannot read | `schema.ref-changed` | breaking | breaking |
+| A schema gives way to a `$ref` the diff cannot read | `schema.ref-changed` | breaking | breaking |
 
 A limit is any of `minLength`, `maximum`, `multipleOf`, `uniqueItems` and the rest of their kind. Some
 rows are stricter than the contract asks. A response that only promises more, such as an `enum` that lost a
@@ -715,6 +726,9 @@ something a client reads, so it breaks only to stop promising one a client may r
 | `response.header-became-required` | no |
 | `response.header-description-changed` | no |
 | `response.header-unresolved-ref` | **yes** where the new side points at a header the document doesn't declare |
+
+A client sends the response to a webhook or a callback, so there it is the other way round: a header that
+becomes `required`, or arrives `required`, breaks, and one that goes or becomes optional does not.
 
 A header's value — its `schema`, or the one under its `content` — compares as a response body's
 does, under `… headers <name> schema`, so a value it could not carry before is breaking. A header

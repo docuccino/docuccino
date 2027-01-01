@@ -77,8 +77,11 @@ a change it used to call safe.
   that arrives, used to be judged for the response alone, and breaks the clients that send it.
 - **Three rarer ones are breaking too.** A property removed from a request whose schema refuses undeclared
   properties; a response schema that admitted no value and now does, such as `items: false` opening up; and a
-  `$ref` that moved to something the diff can't read, such as another file.
+  `$ref` that moved to something the diff can't read, such as another file, or replaced a schema written out.
 - **One is now safe:** a request's `integer` that became a `number`, which still accepts every integer.
+- **Webhooks and callbacks are judged as the calls they are.** Your API sends their parameters and body, so a member
+  they no longer require is breaking and one they newly require is safe. What a client answers them with is the other
+  way round. Callbacks were not compared at all, so removing one is breaking now.
 - **If a check fails**, the change was breaking before too, so keep the member required or release it as your
   `versioning` policy asks. The
   [`docuccino:diff` reference](https://docs.docuccino.app/laravel/reference/commands/#docuccinodiff) has the verdict

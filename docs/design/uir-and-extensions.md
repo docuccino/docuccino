@@ -450,7 +450,10 @@ the same argument, a reader handed a value it has no case for — did not.
 from the contract, in `SchemaVerdictTableTest`, which runs every row through the real differ at a
 request, a response and a component of each and holds the page to the same rows. A component both sides
 use breaks where it breaks either: `DocumentDiffer` compares it once per direction, since a direction
-decides a verdict and never which changes there are. A `$ref` that moved is compared as the two schemas
+decides a verdict and never which changes there are. Which side a place is on follows from who calls: a
+client sends what it calls `paths` with and what it answers a webhook or a callback with. So a component is on
+the side of whatever refers to it (`SchemaDirection`), and a subtype that a `discriminator` can name is on the
+side of its parent. A `$ref` that moved is compared as the two schemas
 it names, and gates by itself only where one of them can't be read.
 
 **Polarity** governs a change UNDER the position. `DIRECT` — narrowing the subschema narrows the parent,
