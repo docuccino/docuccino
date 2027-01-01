@@ -30,7 +30,7 @@ use Docuccino\Laravel\Versioning\VersionChangeCollector;
  * What core alone makes of the facts bundle of a build: its text, the document's settings and its content, and
  * nothing of the adapter or of the application. Every golden is held to it ({@see assertGolden()}).
  *
- * @phpstan-type Kept array{config: DocumentConfig, result: GenerationResult, fragments: list<OperationFragment>, components: ComponentRegistry, reported: list<Diagnostic>, registered: ComponentRegistry, versions: array{declared: DeclaredVersions, diagnostics: list<Diagnostic>}|null}
+ * @phpstan-type Kept array{config: DocumentConfig, result: GenerationResult, fragments: list<OperationFragment>, components: ComponentRegistry, reported: list<Diagnostic>, registered: ComponentRegistry, extensions: list<class-string|object>, versions: array{declared: DeclaredVersions, diagnostics: list<Diagnostic>}|null}
  */
 final class BundledBuild
 {
@@ -48,7 +48,7 @@ final class BundledBuild
         $result = ($generator ?? app(DocumentGenerator::class))->generate($config, app(TypeEngine::class), $extensions, assembling: static function (array $fragments, ComponentRegistry $components, array $reported) use (&$found): void {
             $found = ['fragments' => $fragments, 'registered' => clone $components, 'components' => $components, 'reported' => $reported];
         });
-        self::kept()->built[] = ['config' => $config, 'result' => $result, 'versions' => $config->declaresApiVersion() ? app(VersionChangeCollector::class)->declared($config) : null, ...$found];
+        self::kept()->built[] = ['config' => $config, 'result' => $result, 'extensions' => $extensions, 'versions' => $config->declaresApiVersion() ? app(VersionChangeCollector::class)->declared($config) : null, ...$found];
 
         return $result;
     }
@@ -114,7 +114,7 @@ final class BundledBuild
     {
         $problems = new ValueReader;
         $versions = $kept['versions'];
-        $json = FactsWriter::write($kept['fragments'], $kept['registered'], $kept['components'], $kept['config'], app(MessagePaths::class), [...$kept['reported'], ...$versions['diagnostics'] ?? []], $problems, $versions['declared'] ?? null);
+        $json = FactsWriter::write($kept['fragments'], $kept['registered'], $kept['components'], $kept['config'], app(MessagePaths::class), [...$kept['reported'], ...$versions['diagnostics'] ?? []], $problems, $versions['declared'] ?? null, app(ExtensionRegistry::class)->resolve(app(), DefaultExtensions::all($kept['config']), $kept['extensions'])->ownTransformers);
         expect($problems->problems())->toBe([]);
 
         return WrittenBundle::checked($json);
