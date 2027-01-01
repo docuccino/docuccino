@@ -22,7 +22,6 @@ use Docuccino\Core\Extensions\ResolvedExtensions;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Extensions\Schema\ComponentRegistry;
 use Docuccino\Core\Extensions\Schema\SchemaConverter;
-use Docuccino\Core\Facts\DirectWrites;
 use Docuccino\Core\Identity\IdentityGenerator;
 use Docuccino\Core\Identity\OperationIdentities;
 use Docuccino\Core\Inference\ReportsBootFailure;
@@ -630,10 +629,6 @@ final class DocumentGenerator
             $this->pipeline->run($operation, $context, $resolved);
             UnreadAccess::check($operation, $context, $this->authentication, $this->contextBuilder->unreadMiddleware($descriptor));
             $diagnostics = $this->analysisDiagnostics($context, $signature);
-            $directWrites = DirectWrites::report($operation, $signature);
-            if ($directWrites !== null) {
-                $diagnostics[] = $directWrites;
-            }
 
             $frozen = $operation->freeze();
             [$referencedSchemas, $referencedSchemaIds, $referencedResponses, $referencedSchemaBases, $referencedSecuritySchemes, $referencedResponseBases, $referencedSchemeBases] = $this->componentClosure($frozen->toArray(), $components);

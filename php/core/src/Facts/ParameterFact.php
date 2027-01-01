@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Docuccino\Core\Facts;
 
-use Docuccino\Core\Contract\Pointer;
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Draft\ParameterDraft;
 use Docuccino\Core\Draft\SchemaDraft;
@@ -97,6 +96,11 @@ final readonly class ParameterFact implements TypedFact
     public static function canBeNamed(string $in, string $name): bool
     {
         return preg_match($in === 'header' ? self::TOKEN : ValueReader::TEXT, $name) === 1;
+    }
+
+    public function canBeSent(): bool
+    {
+        return self::canBeNamed($this->in, $this->name);
     }
 
     /** One key of a query parameter, as a request sends it. */
@@ -320,10 +324,6 @@ final readonly class ParameterFact implements TypedFact
 
     public function toArray(): array
     {
-        if (! self::canBeNamed($this->in, $this->name)) {
-            return (new OpenApiFact(Pointer::of(['parameters', ParameterDraft::keyFor($this->in, $this->parameterName()), 'schema']), $this->schema ?? [], $this->by, isWhole: true))->toArray();
-        }
-
         $type = $this->schema === null ? [] : FactType::toArray($this->schema);
         $constraints = [
             ...array_map(static fn (string $note): array => ['is' => 'note', 'note' => $note], $this->notes),

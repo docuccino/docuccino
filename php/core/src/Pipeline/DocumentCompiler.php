@@ -35,7 +35,6 @@ use Docuccino\Core\Overlay\OverlayDocument;
 use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\SpecValidation\Finding;
 use Docuccino\Core\SpecValidation\Validator;
-use Docuccino\Core\Support\ReasonPhrase;
 use Docuccino\Core\Workflows\DeclaredSteps;
 use Docuccino\Core\Workflows\WorkflowAssembly;
 
@@ -208,12 +207,10 @@ final readonly class DocumentCompiler
     {
         $draft = new OperationDraft($representation);
         foreach ($facts as $fact) {
-            if ($fact instanceof SecurityFact) {
-                foreach ($fact->schemes() as $name) {
-                    $scheme = $bundle->securityScheme($name);
-                    if ($scheme !== null) {
-                        $components->registerSecurityScheme($name, $scheme);
-                    }
+            foreach ($fact instanceof SecurityFact || $fact instanceof OpenApiFact ? $fact->schemes() : [] as $name) {
+                $scheme = $bundle->securityScheme($name);
+                if ($scheme !== null) {
+                    $components->registerSecurityScheme($name, $scheme);
                 }
             }
             foreach ($fact instanceof ResponseFact || $fact instanceof OpenApiFact ? $fact->sharedResponses() : [] as $key) {
@@ -228,13 +225,7 @@ final readonly class DocumentCompiler
                 : $fact);
         }
 
-        // OpenAPI requires a description, and a fact may leave it out.
-        foreach ($draft->responseStatuses() as $status) {
-            $response = $draft->response($status);
-            if ($response->resolvedField('description') === null && $response->resolvedField('$ref') === null) {
-                $draft->state(new ResponseFact($status, Contribution::fallback(), description: ReasonPhrase::of($status)));
-            }
-        }
+        $draft->describeResponses();
 
         return $this->identities->stamp($draft->freeze(), $id);
     }

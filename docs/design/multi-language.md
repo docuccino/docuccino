@@ -118,11 +118,10 @@ member of a `required`, `/parameters/query:filter/schema/required/status`, whose
   included. A `response.settled` fact may too, as the same extension causes one. No other fact may take those two layers:
   the core applies docuccino.yaml and the overlay files itself.
 
-The PHP adapter does not yet send what an extension wrote straight onto an operation instead of stating a fact. It
-reports it: one `facts.direct-write` warning for each such operation, in the bundle's own diagnostics, naming the parts
-that are in the document and not in the bundle ("response 403", "header parameter X-Tenant", "x-internal-owner"). It
-knows them by replaying the operation's facts and comparing the two, so a build that writes no bundle does nothing for
-it.
+**An extension of an application only writes**, as `$operation->response('403')->setDescription(…)`, and need not know of
+facts. Where the facts of an operation are kept, its draft keeps each such write as one: `openapi`, or
+`response.examples` and `operation` for an example and for the words about a body, which say the same. Built-in
+extensions state a fact with a meaning wherever there is one.
 
 Pagination has no fact, see §5. Nor has a Query Builder: a sort, an include or a filter is a `parameter`, because once an
 adapter has read its package's configuration there is nothing left to say of one that a `parameter` does not. We
@@ -291,8 +290,8 @@ warning:
   `{}` whole, with a report naming what was lost. So does the type of a fact that leads to it. Widening only the
   reference would not do: under `not` or `oneOf`, accepting more in one place refuses more in another.
 - **An author can declare what no request can carry**, such as a header called `Bad Name` or a parameter called `""`.
-  The PHP adapter publishes it as it was declared, and sends it as an `openapi` fact, since no `parameter` may be
-  called that. For now only its type is sent.
+  The PHP adapter publishes it as it was declared, and sends it as `openapi` facts, since no `parameter` may be
+  called that.
 
 ### When an operation is left out
 

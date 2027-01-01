@@ -241,10 +241,10 @@ it('publishes the golden document from a bundle', function (): void {
 it('builds another document from another bundle', function (Closure $change): void {
     [$json, $direct] = BundledBuild::collect('signed');
     $bundle = json_decode($json);
-    $signed = static fn (stdClass $fact): bool => $fact->producer === 'integration:signed-url';
+    $signed = static fn (stdClass $fact): bool => $fact->producer === 'integration:signed-url' && $fact->fact === 'parameter';
     foreach ($bundle->operations as $operation) {
         $facts = array_values(array_filter($operation->facts, $signed));
-        if ($facts !== []) {
+        if (count($facts) > 1) {
             $change($facts);
             $operation->facts = [...array_filter($operation->facts, static fn (stdClass $fact): bool => ! $signed($fact)), ...$facts];
         }

@@ -376,7 +376,7 @@ it('forgets what was stated about one key, or about all of them with the object'
     $operation->removeParameter('query', $removed);
     (new DeepObjectMembers($operation))->remove($removed);
 
-    expect(array_map(static fn (ParameterFact $fact): string => ltrim($fact->memberOf.'/'.$fact->name, '/'), $operation->facts()))->toBe($left)
+    expect(array_map(static fn (ParameterFact $fact): string => ltrim($fact->memberOf.'/'.$fact->name, '/'), array_values(array_filter($operation->facts(), static fn (Fact $fact): bool => $fact instanceof ParameterFact))))->toBe($left)
         ->and($stated($operation->facts(), $filters)->freeze()->toArray())->toBe($operation->freeze()->toArray());
 })->with([
     'one key in an object' => ['deepObject', 'filter[status]', ['filter', 'filter/a]b', 'fields/_', 'status']],
@@ -408,7 +408,7 @@ it('has every kind of fact answer for what takes it away and what renames it', f
     $kinds = [
         AuthorizationFact::KIND => ['removers' => [], 'naming' => []],
         BodyFact::KIND => ['removers' => [], 'naming' => [new BodyFact($a, ['application/json'], true, $by), new BodyFact(['type' => 'object', 'properties' => ['a' => $a]], ['application/json'], true, $by)]],
-        OpenApiFact::KIND => ['removers' => [], 'naming' => [
+        OpenApiFact::KIND => ['removers' => ['removeParameter', 'removeResponse'], 'naming' => [
             new OpenApiFact('/parameters/query:a/schema/items', $a, $by),
             new OpenApiFact('/parameters/query:a/schema/properties/$ref/$ref', '#/components/schemas/A', $by),
             new OpenApiFact('/responses/200/content/application~1json/schema', $a, $by, isWhole: true),
