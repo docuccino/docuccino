@@ -173,7 +173,7 @@ final class InferredResponsesExtension implements OperationExtension
         }
 
         // Deterministic response order regardless of return-path scheduling.
-        ksort($byStatus);
+        ksort($byStatus, SORT_STRING);
 
         foreach ($byStatus as $status => $bucket) {
             // PHP coerced the '200' key to int; the draft API and reason table want the string back.
@@ -667,7 +667,7 @@ final class InferredResponsesExtension implements OperationExtension
                 $response->set('headers', $headers, Contribution::inference($context->actionSource()));
             }
 
-            ksort($bodies);
+            ksort($bodies, SORT_STRING);
 
             foreach ($bodies as $mediaType => $schema) {
                 $content = $response->content($mediaType);
@@ -724,7 +724,7 @@ final class InferredResponsesExtension implements OperationExtension
             $groups[$stated ?? $context->payloadMediaType($payload)][] = $payload;
         }
 
-        ksort($groups);
+        ksort($groups, SORT_STRING);
 
         return $groups;
     }

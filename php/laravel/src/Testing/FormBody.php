@@ -113,7 +113,7 @@ final readonly class FormBody
         // By position, not by which bag it came out of: `docs[0]` as a file and `docs[1]` as text is one
         // list either way round, and only one of the two orders encodes as one.
         if ($fields !== [] && array_filter(array_keys($fields), is_int(...)) === array_keys($fields)) {
-            ksort($fields);
+            ksort($fields, SORT_NUMERIC);
         }
 
         return [$fields, $collided];

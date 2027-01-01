@@ -82,7 +82,7 @@ final class DescentBudget
     public function takeFiles(): array
     {
         $files = array_keys($this->files);
-        sort($files);
+        sort($files, SORT_STRING);
         $this->files = [];
         $this->touched = [];
 
@@ -171,7 +171,7 @@ final class DescentBudget
         }
 
         $files = array_values(array_unique(array_slice($this->touched, $frame['touched'])));
-        sort($files);
+        sort($files, SORT_STRING);
         $this->entries[$key] = ['result' => $result, 'files' => $files, 'depth' => $used];
     }
 

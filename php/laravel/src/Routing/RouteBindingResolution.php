@@ -147,7 +147,7 @@ final class RouteBindingResolution
             $inputs[] = 'model:'.$name.'='.$model;
         }
 
-        sort($inputs);
+        sort($inputs, SORT_STRING);
 
         return $inputs;
     }

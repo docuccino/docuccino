@@ -110,7 +110,7 @@ final class CoverageRecorder implements ContractObserver
     public function exercised(): array
     {
         $entries = array_keys($this->entries);
-        sort($entries);
+        sort($entries, SORT_STRING);
 
         return $entries;
     }

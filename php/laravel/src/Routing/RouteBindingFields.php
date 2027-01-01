@@ -43,7 +43,7 @@ final class RouteBindingFields
         foreach (self::of($route) as $parameter => $field) {
             $inputs[] = 'binding:'.$parameter.'='.$field;
         }
-        sort($inputs);
+        sort($inputs, SORT_STRING);
 
         return $inputs;
     }

@@ -82,13 +82,13 @@ final class UnknownDocumentPins
         $this->sites = [];
         $this->stranded = [];
 
-        ksort($sites);
+        ksort($sites, SORT_STRING);
 
         $configured = $this->documents->keys();
 
         $diagnostics = [];
         foreach ($sites as $key => $written) {
-            sort($written);
+            sort($written, SORT_STRING);
 
             $diagnostics[] = UnmatchedDeclaration::document((string) $key, $written, $configured, isset($stranded[$key]));
         }

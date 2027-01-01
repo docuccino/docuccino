@@ -41,7 +41,7 @@ final class Psr4ClassFile
         }
 
         $paths = array_values(array_unique($paths));
-        sort($paths);
+        sort($paths, SORT_STRING);
 
         return $paths;
     }

@@ -46,7 +46,7 @@ final class TagCollisions
             }
         }
 
-        ksort($claimants);
+        ksort($claimants, SORT_STRING);
         $diagnostics = [];
 
         foreach ($claimants as $tag => $byShortName) {
@@ -61,7 +61,7 @@ final class TagCollisions
                 continue;
             }
 
-            sort($names);
+            sort($names, SORT_STRING);
 
             // The mapper sees only the short name, so `tags.map` cannot tell these apart: #[Group] can.
             $diagnostics[] = new Diagnostic(

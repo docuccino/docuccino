@@ -26,7 +26,7 @@ final class AuthConfigDigestContributor implements EnvironmentDigestContributor
     public function digest(): string
     {
         $guards = AuthGuardDrivers::map($this->config->get('auth.guards'));
-        ksort($guards);
+        ksort($guards, SORT_STRING);
 
         $parts = [
             'default-guard',

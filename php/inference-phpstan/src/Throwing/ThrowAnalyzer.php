@@ -642,7 +642,7 @@ final class ThrowAnalyzer
             }
             $statuses[$code] = $code;
         }
-        ksort($statuses);
+        ksort($statuses, SORT_NUMERIC);
 
         return $statuses === []
             ? [[$folded], $folded !== null && CaseStatus::isWritten($argument, $scope)]
@@ -1105,8 +1105,7 @@ final class ThrowAnalyzer
 
         $list = array_values($byIdentity);
         usort($list, static function (ThrownException $a, ThrownException $b): int {
-            return [$a->httpStatusHint ?? PHP_INT_MAX, $a->exceptionFqcn]
-                <=> [$b->httpStatusHint ?? PHP_INT_MAX, $b->exceptionFqcn];
+            return ($a->httpStatusHint ?? PHP_INT_MAX) <=> ($b->httpStatusHint ?? PHP_INT_MAX) ?: strcmp($a->exceptionFqcn, $b->exceptionFqcn);
         });
 
         return $list;

@@ -414,7 +414,7 @@ final class DocumentGenerator
         foreach ($resolved->environmentDigestContributors as $contributor) {
             $segments[$contributor::class] = $contributor->digest();
         }
-        ksort($segments);
+        ksort($segments, SORT_STRING);
 
         $parts = [];
         foreach ($segments as $class => $segment) {
@@ -566,7 +566,7 @@ final class DocumentGenerator
             }
         }
 
-        ksort($descriptors);
+        ksort($descriptors, SORT_STRING);
 
         return array_values($descriptors);
     }
@@ -747,7 +747,7 @@ final class DocumentGenerator
 
             if (! self::degraded($engine) && ! $dependencies->cachingRefused()) {
                 $files = array_values(array_unique($dependencies->files()));
-                sort($files);
+                sort($files, SORT_STRING);
                 $cache->put($cacheKey, $fragment, $files);
             }
 

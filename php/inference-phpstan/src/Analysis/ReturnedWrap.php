@@ -176,7 +176,7 @@ final class ReturnedWrap
 
         $written = [];
         if ($names !== []) {
-            ksort($names);
+            ksort($names, SORT_STRING);
             $fields = [];
             foreach (array_filter($names) as $of => $literals) {
                 $fields[] = new ArrayShapeField($of, UnionT::of($literals));

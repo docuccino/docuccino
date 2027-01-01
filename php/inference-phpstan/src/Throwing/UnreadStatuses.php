@@ -50,7 +50,7 @@ final class UnreadStatuses
     public function diagnostics(MessagePaths $labels): array
     {
         $keys = array_keys($this->records);
-        sort($keys);
+        sort($keys, SORT_STRING);
 
         $diagnostics = [];
         foreach ($keys as $key) {

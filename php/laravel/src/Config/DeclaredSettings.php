@@ -342,7 +342,7 @@ final class DeclaredSettings
         }
 
         $normalized = array_values(array_unique($normalized));
-        sort($normalized);
+        sort($normalized, SORT_STRING);
 
         return $normalized;
     }

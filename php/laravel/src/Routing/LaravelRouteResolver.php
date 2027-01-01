@@ -186,12 +186,12 @@ final class LaravelRouteResolver implements RouteResolver
             $grouped[$key] ??= [...$shadow, 'methods' => []];
             $grouped[$key]['methods'][] = $method;
         }
-        ksort($grouped);
+        ksort($grouped, SORT_STRING);
 
         $diagnostics = [];
         foreach ($grouped as $group) {
             $methods = $group['methods'];
-            sort($methods);
+            sort($methods, SORT_STRING);
 
             $diagnostics[] = new Diagnostic(
                 severity: Severity::Warning,

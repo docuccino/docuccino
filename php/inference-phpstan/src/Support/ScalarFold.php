@@ -72,7 +72,7 @@ final class ScalarFold
             return null;
         }
 
-        ksort($ints);
+        ksort($ints, SORT_NUMERIC);
 
         return array_values($ints);
     }

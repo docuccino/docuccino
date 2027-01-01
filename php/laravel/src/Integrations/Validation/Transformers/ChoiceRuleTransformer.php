@@ -129,8 +129,8 @@ final class ChoiceRuleTransformer implements RuleTransformer
         $cases = array_map(strval(...), $lookup->enumValues($fqcn));
         $stated = array_map(strval(...), $enum);
 
-        sort($cases);
-        sort($stated);
+        sort($cases, SORT_STRING);
+        sort($stated, SORT_STRING);
 
         return $cases !== [] && $cases === $stated ? $fqcn : null;
     }
@@ -146,8 +146,8 @@ final class ChoiceRuleTransformer implements RuleTransformer
         $a = array_map(static fn (bool|float|int|string $value): string => var_export($value, true), $a);
         $b = array_map(static fn (int|string $value): string => var_export($value, true), $b);
 
-        sort($a);
-        sort($b);
+        sort($a, SORT_STRING);
+        sort($b, SORT_STRING);
 
         return $a === $b;
     }
