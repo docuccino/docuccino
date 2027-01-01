@@ -15,6 +15,7 @@ use Docuccino\Core\Inference\ThrownException;
 use Docuccino\Core\Inference\TypeEngine;
 use Docuccino\Core\Tests\Support\StubTypeEngine;
 use Docuccino\Inference\PhpStan\Tests\Support\FixtureRunner;
+use Docuccino\Laravel\Config\DocumentConfigFactory;
 use Docuccino\Laravel\Packs\PackFiles;
 use Docuccino\Laravel\Packs\PackLoader;
 use Docuccino\Laravel\Pipeline\DocumentBuilder;
@@ -26,6 +27,7 @@ use Docuccino\Laravel\Tests\Fixtures\Packs\EnsureOwnAbility;
 use Docuccino\Laravel\Tests\Fixtures\Packs\EnsureRole;
 use Docuccino\Laravel\Tests\Fixtures\Packs\EnsureStaffRole;
 use Docuccino\Laravel\Tests\Fixtures\Packs\QuotaExceeded;
+use Docuccino\Laravel\Tests\Support\BundledBuild;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Routing\RouteCollection;
@@ -84,6 +86,15 @@ it("documents an application's own role check, by its alias, its class and a cla
         ->and($operation['responses']['403']['description'])->toBe('Forbidden')
         ->and(array_intersect(array_keys($this->reports), ['pack.invalid', 'pack.class-missing', 'route.middleware-unknown']))->toBe([]);
 })->with(['role', EnsureRole::class, 'staff']);
+
+it('sends what a pack asks for in the facts bundle', function (): void {
+    ($this->build)(['own' => ($this->role)()], ['role:admin,editor']);
+    $packs = app(PackLoader::class)->load(['own.yaml']);
+    $result = BundledBuild::generate(app(DocumentConfigFactory::class)->make('default', documentSettings('default')), extensions: $packs->extensions);
+
+    expect($result->document->toArray()['paths']['/api/packed']['get']['x-permissions'])->toBe([['type' => 'role', 'values' => ['admin', 'editor']]]);
+    BundledBuild::holdLast();
+});
 
 it('says nothing about it without a pack', function (): void {
     $operation = ($this->build)([], ['role:admin']);

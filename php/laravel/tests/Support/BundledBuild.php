@@ -41,11 +41,15 @@ final class BundledBuild
     /** @var list<Kept> what the test built, in order */
     private array $built = [];
 
-    /** Builds a document as an application does, and keeps what its bundle is written from. */
-    public static function generate(DocumentConfig $config, ?DocumentGenerator $generator = null): GenerationResult
+    /**
+     * Builds a document as an application does, and keeps what its bundle is written from.
+     *
+     * @param  list<class-string|object>  $extensions  the application's own, and those of its packs
+     */
+    public static function generate(DocumentConfig $config, ?DocumentGenerator $generator = null, array $extensions = []): GenerationResult
     {
         $found = [];
-        $result = ($generator ?? app(DocumentGenerator::class))->generate($config, app(TypeEngine::class), assembling: static function (array $fragments, ComponentRegistry $components, array $reported) use (&$found): void {
+        $result = ($generator ?? app(DocumentGenerator::class))->generate($config, app(TypeEngine::class), $extensions, assembling: static function (array $fragments, ComponentRegistry $components, array $reported) use (&$found): void {
             $found = ['fragments' => $fragments, 'registered' => clone $components, 'components' => $components, 'reported' => $reported];
         });
         self::kept()->built[] = ['config' => $config, 'result' => $result, ...$found];
