@@ -148,17 +148,17 @@ what the inline copy said and what the component says, so a commit that moves a 
 a property is reported as dropping a property — at both the operations that lost it:
 
 ```
-5 changes (2 breaking)
+5 changes (4 breaking)
 
 BREAKING
   - [schema] GET /api/v1/customers/{customer} responses 404 application/json schema.properties.message  (schema.property-removed)
-  - [schema] GET /api/v1/invoices/{invoice} responses 404 application/json schema.properties.message  (schema.property-removed)
-
-NON-BREAKING
   ~ [schema] GET /api/v1/customers/{customer} responses 404 application/json schema.required  (schema.required-removed)
       required: ["message"] -> []
+  - [schema] GET /api/v1/invoices/{invoice} responses 404 application/json schema.properties.message  (schema.property-removed)
   ~ [schema] GET /api/v1/invoices/{invoice} responses 404 application/json schema.required  (schema.required-removed)
       required: ["message"] -> []
+
+NON-BREAKING
   + [schema] components.schemas.NotFound  (schema.added)
 ```
 
@@ -245,16 +245,19 @@ NON-BREAKING
 One edit, one classification code, two verdicts. Which one a shared component gets is decided by
 where the document actually reaches it: a schema reached only from request positions is request-only,
 and anything the walk cannot place counts as read — ambiguity widens the cautious set, never the
-permissive one.
+permissive one. One that requests and responses share is held to both, and breaks where it breaks either.
 
 The rest of the classification follows the same instinct.
 
-- **Narrowing gates both sides.** A request starts rejecting a body somebody was sending; a response
-  starts promising less than it did.
+- **Narrowing gates both sides.** A request starts rejecting a body somebody was sending; a type
+  generated from a response may lose a case your consumers' code names.
 - **An obligation on the writer gates the request.** A parameter or field that became required, a
   `format` that arrived: breaking on a request, reported on a response.
+- **A promise to the reader gates the response.** A field no longer required, a `format` that left or
+  changed: a client reads the field without checking, or as the type the `format` gave it.
 - **A field a consumer reads gates the response.** A property added is safe; a property removed is
-  not. A response header reads the same way: a `required` one removed, or made optional, breaks a
+  not. On a request, removing one is safe unless the schema refuses properties it does not declare. A
+  response header reads the same way: a `required` one removed, or made optional, breaks a
   client that relied on it, while an optional one going breaks nothing — a client already had to cope
   with its absence.
 - **Gone is gone.** A removed operation, parameter, response or status code — and a security scheme
@@ -270,7 +273,7 @@ The rest of the classification follows the same instinct.
   of the schema language at all is neither — it is data the document carries, and the comparison
   walks past it.
 
-The full classification, code by code, is in the
+The full classification, with a table of every change and its verdict on each side, is in the
 [`docuccino:diff` reference](/laravel/reference/commands/#docuccinodiff).
 
 ## Make it a gate

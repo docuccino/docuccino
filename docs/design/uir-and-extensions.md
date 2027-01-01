@@ -428,7 +428,8 @@ function, `Diff\SchemaComparator::verdict()`, and every path in all three tables
 **NARROWED** gates both sides: a request rejects a body a writer used to send, and a schema's `request`
 flag can under-state its audience, a shared component serving both directions. **INDETERMINATE** gates
 for that reason and one more — a false alarm costs the author one look, a false "safe" costs the
-consumer a broken client. **WIDENED** is the asymmetric one: safe for a writer, breaking on a
+consumer a broken client. On a response NARROWED is caution rather than contract: a reader can meet
+nothing it could not meet before, and what may break is a generated type that lost a case. **WIDENED** is the asymmetric one: safe for a writer, breaking on a
 **response**, because a reader meets a value, a branch, a shape or a tag it has no case for and a
 strongly-typed generated client fails outright. That is the `schema.enum-value-added` argument, and
 everything below is it applied to another keyword.
@@ -436,13 +437,21 @@ everything below is it applied to another keyword.
 The rule was written out in eight places once, and four of them drifted — `maxItems: 2 → 9` failed
 `--enforce` on a response while `maxContains: 2 → 9` passed it. So it lives in one function now, the
 tables hand it directions rather than verdicts, and `SchemaVerdictDiffTest` drives every path that
-computes a direction through the real comparator and holds the published verdict to the rule. Four
-readings sit outside it deliberately, each stated where it is made: `required` and `format` are
-obligations on a writer, so they gate a request and report on a response; a `properties` member is a
-field a consumer reads rather than a constraint. `type` was a fourth until the sweep reached it: it was
+computes a direction through the real comparator and holds the published verdict to the rule. Three
+readings part from it deliberately, each stated where it is made: a member newly `required` and a
+`format` arriving narrow a response without gating it; and a `properties` member is a field a consumer
+reads rather than a constraint, so one added, or no longer forbidden, is safe. `type` was a fourth until the sweep reached it: it was
 classified before any keyword here read the audience, so its widenings were safe on both sides by omission
 rather than by argument, and a response whose type set grew passed the gate while the `enum` beside it —
 the same argument, a reader handed a value it has no case for — did not.
+
+**The verdict table.** What every change is worth on each side is one table, published in the
+`docuccino:diff` reference (`website/src/content/docs/laravel/reference/commands.md`) and stated again,
+from the contract, in `SchemaVerdictTableTest`, which runs every row through the real differ at a
+request, a response and a component of each and holds the page to the same rows. A component both sides
+use breaks where it breaks either: `DocumentDiffer` compares it once per direction, since a direction
+decides a verdict and never which changes there are. A `$ref` that moved is compared as the two schemas
+it names, and gates by itself only where one of them can't be read.
 
 **Polarity** governs a change UNDER the position. `DIRECT` — narrowing the subschema narrows the parent,
 so the child's classification carries up unchanged; every position constraining the value's own members
@@ -494,9 +503,8 @@ default and a kind added with no verdict is a PHPStan failure rather than a cons
 - `Property` and `Required` — the two positions with a comparison of their own. `properties` is outside
   the verdict rule entirely (a member there is a field a consumer reads). `Required` is
   `dependentRequired`'s per-property lists, and is the one row whose DIRECTION reads the audience: an
-  entry is an obligation on a writer, so a request reads it as `required` does and a response — no
-  writer, usage context unknown — reads it as moving nothing. That keeps the `required` judgment call in
-  one place instead of adding a second verdict rule beside the shared one.
+  entry arriving narrows a request, and on a response moves nothing, as `required` arriving does. One
+  leaving widens on both, and so gates a response.
 
 **Pairing** is how two sides' members are matched, and only one fact about it is a decision the keyword
 owns: `pairsByIndex`, true for `prefixItems` alone, because a tuple index IS the slot it constrains. A map

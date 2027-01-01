@@ -63,6 +63,27 @@ methods.
   decided by itself: the route without a host first, then by the name of the host. Before, a route that also answered
   `GET` could keep a contested `PUT` from the others. The one left out is reported as before.
 
+### A response that promises less now breaks the diff
+
+Only if you run `docuccino:diff --enforce` or `assertNoBreakingChanges()`. A check that passed may now fail on
+a change it used to call safe.
+
+- **A member a response no longer requires is breaking**, also where the response's `$ref` now names another type
+  that requires less. A client reads that member without checking, and it may now be missing. The same goes for a
+  member `dependentRequired` no longer asks for.
+- **A `format` that leaves a response, or becomes another one, is breaking.** A generated client picks the type of
+  the value by it.
+- **A component that requests and responses share is held to both.** A member newly required there, or a `format`
+  that arrives, used to be judged for the response alone, and breaks the clients that send it.
+- **Three rarer ones are breaking too.** A property removed from a request whose schema refuses undeclared
+  properties; a response schema that admitted no value and now does, such as `items: false` opening up; and a
+  `$ref` that moved to something the diff can't read, such as another file.
+- **One is now safe:** a request's `integer` that became a `number`, which still accepts every integer.
+- **If a check fails**, the change was breaking before too, so keep the member required or release it as your
+  `versioning` policy asks. The
+  [`docuccino:diff` reference](https://docs.docuccino.app/laravel/reference/commands/#docuccinodiff) has the verdict
+  for every change, on a request and on a response.
+
 ## v0.25.0
 
 One change, for anyone whose document publishes a `500`, and a last part on what a diff across the

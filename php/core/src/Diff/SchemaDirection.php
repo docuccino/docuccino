@@ -44,6 +44,12 @@ final readonly class SchemaDirection
         return isset($this->request[$name]) && ! isset($this->response[$name]);
     }
 
+    /** Reached from a writer position, whatever else reaches it. */
+    public function written(string $name): bool
+    {
+        return isset($this->request[$name]);
+    }
+
     /**
      * Splits the document into writer positions and the rest. Writer subtrees are CUT from the
      * remainder before it is scanned, so a name appearing on both sides keeps both memberships

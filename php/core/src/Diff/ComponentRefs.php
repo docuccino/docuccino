@@ -290,6 +290,20 @@ final readonly class ComponentRefs
         return $schema + $target;
     }
 
+    /** Whether `$ref` names a schema this document declares. */
+    public function declaresSchema(string $ref): bool
+    {
+        $name = self::componentName($ref, 'schemas');
+
+        return $name !== null && array_key_exists($name, $this->schemas);
+    }
+
+    /** Whether `$ref` names a component schema of its own document, declared there or not. */
+    public static function namesSchema(string $ref): bool
+    {
+        return self::componentName($ref, 'schemas') !== null;
+    }
+
     /**
      * Whether a pointer is the WHOLE schema at its position — nothing beside it constrains the value, so
      * the component it names is what that position describes.
