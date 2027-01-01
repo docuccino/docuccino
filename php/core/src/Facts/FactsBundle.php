@@ -580,8 +580,8 @@ final class FactsBundle
 
         // Both go through a draft, so what counts as the same is what publishes the same.
         $by = Contribution::integration('bundle');
-        $said = Access::of(self::draft([new SecurityFact($security, $by), new AuthorizationFact($requires, $by)])->guard()->resolved(), null);
-        foreach (Access::of(self::draft($facts)->guard()->resolved(), $this->documentSecurity) as $member => $found) {
+        $said = self::access([new SecurityFact($security, $by), new AuthorizationFact($requires, $by)], null);
+        foreach (self::access($facts, $this->documentSecurity) as $member => $found) {
             if ($said[$member] !== $found) {
                 $this->reader->report("{$at}.{$member}", 'is not what the facts and the document\'s own security add up to, so the operation is left out');
 
@@ -625,15 +625,23 @@ final class FactsBundle
         return $facts;
     }
 
-    /** @param  array<array-key, Fact>  $facts */
-    private static function draft(array $facts): OperationDraft
+    /**
+     * Who the facts say it is for. Only the few that can say so are drafted: the rest cost much more and change nothing.
+     *
+     * @param  array<array-key, Fact>  $facts
+     * @param  list<array<string, mixed>>|null  $documentSecurity
+     * @return array{security: list<array<string, mixed>>, authorization: list<mixed>}
+     */
+    private static function access(array $facts, ?array $documentSecurity): array
     {
         $draft = new OperationDraft;
         foreach ($facts as $fact) {
-            $draft->state($fact);
+            if ($fact instanceof SecurityFact || $fact instanceof AuthorizationFact || ($fact instanceof OpenApiFact && in_array($fact->target, ['/security', '/x-permissions', '/x-abilities'], true))) {
+                $draft->state($fact);
+            }
         }
 
-        return $draft;
+        return Access::of($draft->guard()->resolved(), $documentSecurity);
     }
 
     /** The one way to write a path. Two that a server would route alike come out the same. */
