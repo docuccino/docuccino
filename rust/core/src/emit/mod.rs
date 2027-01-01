@@ -1,5 +1,6 @@
 //! The outputs a document can be written as.
 
+mod arazzo;
 mod copies;
 mod example;
 mod openapi30;
@@ -16,6 +17,7 @@ use crate::check;
 use crate::diagnostic::Diagnostic;
 use crate::json::{self, Refusal};
 use crate::map::Map;
+use crate::value::Value;
 use crate::yaml;
 use std::collections::HashMap;
 
@@ -27,10 +29,11 @@ pub enum Format {
     OpenApi31,
     OpenApi30,
     Postman,
+    Arazzo,
 }
 
 impl Format {
-    pub const ALL: [Format; 5] = [Format::Full, Format::OpenApi32, Format::OpenApi31, Format::OpenApi30, Format::Postman];
+    pub const ALL: [Format; 6] = [Format::Full, Format::OpenApi32, Format::OpenApi31, Format::OpenApi30, Format::Postman, Format::Arazzo];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -39,6 +42,7 @@ impl Format {
             Format::OpenApi31 => "openapi-3.1",
             Format::OpenApi30 => "openapi-3.0",
             Format::Postman => "postman",
+            Format::Arazzo => "arazzo",
         }
     }
 
@@ -58,7 +62,7 @@ pub enum Provenance {
     None,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Options {
     pub provenance: Provenance,
     /// Write YAML. The full document and a Postman collection are JSON whatever this says.
@@ -69,6 +73,21 @@ pub struct Options {
     pub mock_faker_key: Option<String>,
     /// The application's own sample for a `format`, where an output makes up a value.
     pub format_samples: HashMap<String, String>,
+    /// Where an Arazzo description says its operations are described.
+    pub source_url: String,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            provenance: Provenance::default(),
+            yaml: false,
+            keep_ids: false,
+            mock_faker_key: None,
+            format_samples: HashMap::new(),
+            source_url: "openapi.json".to_owned(),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -87,6 +106,14 @@ pub fn emit(document: Map, format: Format, options: &Options) -> Result<Emitted,
         }
         Format::Postman => {
             let output = json::write(&postman::make(document, options, &mut diagnostics)?.into())?;
+            return Ok(Emitted { output, diagnostics });
+        }
+        Format::Arazzo => {
+            let output = match arazzo::make(&document, options, &mut diagnostics).map(Value::from) {
+                None => String::new(),
+                Some(made) if options.yaml => yaml::write(&made).text,
+                Some(made) => json::write(&made)?,
+            };
             return Ok(Emitted { output, diagnostics });
         }
         Format::OpenApi32 => server_variables::complete(openapi32::make(document, options, false, &mut diagnostics), &mut diagnostics),

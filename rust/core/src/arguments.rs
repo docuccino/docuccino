@@ -31,6 +31,7 @@ impl Arguments {
                 }
                 "--mock-faker-key" => read.options.mock_faker_key = Some(value()?),
                 "--format-samples" => read.options.format_samples = texts(&value()?)?,
+                "--source-url" => read.options.source_url = value()?,
                 "--yaml" => read.options.yaml = true,
                 "--keep-ids" => read.options.keep_ids = true,
                 unknown if unknown.starts_with('-') => return Err(format!("no option is called {unknown}")),
@@ -63,6 +64,12 @@ mod tests {
         assert_eq!((read.file.as_deref(), read.format), (Some("a.json"), Format::OpenApi30));
         assert!(read.options.yaml && read.options.keep_ids);
         assert_eq!((read.options.provenance, read.options.mock_faker_key.as_deref()), (Provenance::Winners, Some("x-faker")));
+    }
+
+    #[test]
+    fn reads_the_source_url() {
+        assert_eq!(read("").expect("arguments").options.source_url, "openapi.json");
+        assert_eq!(read("--source-url api.yaml").expect("arguments").options.source_url, "api.yaml");
     }
 
     #[test]

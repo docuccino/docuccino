@@ -70,7 +70,7 @@ pub fn schema_members_30() -> &'static Map {
 impl MetaSchema {
     pub fn of(format: Format) -> Option<&'static Self> {
         match format {
-            Format::Full | Format::Postman => None,
+            Format::Full | Format::Postman | Format::Arazzo => None,
             Format::OpenApi32 => Some(&OPENAPI_32),
             Format::OpenApi31 => Some(&OPENAPI_31),
             Format::OpenApi30 => Some(&OPENAPI_30),
