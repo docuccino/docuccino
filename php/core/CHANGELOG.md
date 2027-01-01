@@ -7,6 +7,68 @@ User-facing changes to `docuccino/core` — features, fixes, performance work an
 taken from the commit messages scoped `core`. Entries begin after v0.1.2; older history is in
 the [repository](https://github.com/docuccino/docuccino) git log.
 
+## v0.26.0
+
+### Breaking changes
+
+- judge what a webhook or a callback sends from the side that reads it ([#1036](https://github.com/docuccino/docuccino/pull/1036))
+  - docuccino:diff --enforce and assertNoBreakingChanges() may now fail on a change to a webhook, a callback or a schema used by one that they called safe, and on a callback removed. A webhook's parameter that becomes required, and a member its response no longer requires, are now safe.
+- call a response that promises less a breaking change ([#1035](https://github.com/docuccino/docuccino/pull/1035))
+  - a check running `docuccino:diff --enforce` or `assertNoBreakingChanges()` may now fail on a change it used to call safe. UPGRADING.md lists them.
+- run an application's document transformers in one place ([#1028](https://github.com/docuccino/docuccino/pull/1028))
+  - a `DocumentTransformer` of an application runs after errors are shared and before an older API version is made, whatever its `#[ExtensionOrder]` says. See UPGRADING.md.
+- give each method of one route an operationId of its own ([#1012](https://github.com/docuccino/docuccino/pull/1012))
+  - where one route answers several methods, all but the first have a new `operationId`, such as `posts.update.patch`, and so a new name in a generated client.
+- publish the type an action declares without mixing in its controller's ([#924](https://github.com/docuccino/docuccino/pull/924))
+  - a parameter or response body declared with different types on a controller and its action loses the keywords of the controller's type, so an overlay that targets one of them no longer matches. State on the action whatever should still be published.
+- hand declared types to the classes that write them ([#839](https://github.com/docuccino/docuccino/pull/839))
+  - `DeclaredBodyFields`, `AttributeParametersExtension`, `AttributeResponsesExtension` and `AttributeRequestBodyExtension` no longer have a default for their constructor argument. Pass `new TypeStringParser()` to the first three, and `new DeclaredBodyFields(new TypeStringParser())` to the last. The generated document does not change.
+
+### Features
+
+- make a document from the settings in its facts bundle ([#1029](https://github.com/docuccino/docuccino/pull/1029))
+- make an older version of an API from its facts bundle ([#1027](https://github.com/docuccino/docuccino/pull/1027))
+- make every golden document from its facts bundle ([#990](https://github.com/docuccino/docuccino/pull/990))
+- fail on a facts bundle that cannot be read ([#989](https://github.com/docuccino/docuccino/pull/989))
+- carry every report of a build in its facts bundle ([#988](https://github.com/docuccino/docuccino/pull/988))
+- keep what an extension writes to an operation as facts ([#987](https://github.com/docuccino/docuccino/pull/987))
+- read an `openapi` fact from a facts bundle ([#986](https://github.com/docuccino/docuccino/pull/986))
+- let a pack say what middleware asks of a caller ([#996](https://github.com/docuccino/docuccino/pull/996))
+- name the sparse shape of a class beside the class ([#982](https://github.com/docuccino/docuccino/pull/982))
+- report an input or a step of a workflow that is not there ([#967](https://github.com/docuccino/docuccino/pull/967))
+- publish the workflows of any adapter as an Arazzo file ([#938](https://github.com/docuccino/docuccino/pull/938))
+- tell the instances of a generic type apart by their arguments ([#934](https://github.com/docuccino/docuccino/pull/934))
+- read the limits, defaults and examples of a field ([#933](https://github.com/docuccino/docuccino/pull/933))
+- accept an operation's name, and where a bundle says things are written ([#932](https://github.com/docuccino/docuccino/pull/932))
+- read the types of a facts bundle into components ([#869](https://github.com/docuccino/docuccino/pull/869))
+- let an extension type-hint only what writing an operation needs ([#848](https://github.com/docuccino/docuccino/pull/848))
+
+### Bug fixes
+
+- keep a required member when another is taken off the list ([#1037](https://github.com/docuccino/docuccino/pull/1037))
+- write and compare a thing named by a number as any other ([#1034](https://github.com/docuccino/docuccino/pull/1034))
+- decide between two routes of one path whatever order they were found in ([#1031](https://github.com/docuccino/docuccino/pull/1031))
+- leave out only the part of a setting that a bundle cannot carry ([#1030](https://github.com/docuccino/docuccino/pull/1030))
+- say which value nests too deep for a bundle ([#1000](https://github.com/docuccino/docuccino/pull/1000))
+- publish no answer at a key that is no status ([#999](https://github.com/docuccino/docuccino/pull/999))
+- warn about a password in a workflow only where it has a value ([#968](https://github.com/docuccino/docuccino/pull/968))
+- publish an object that encodes as a plain value as that value ([#962](https://github.com/docuccino/docuccino/pull/962))
+- rebuild a route when a constant its attributes name changes in another file ([#958](https://github.com/docuccino/docuccino/pull/958))
+- document the body of every error sent at one status ([#947](https://github.com/docuccino/docuccino/pull/947))
+- refuse a bundle with a number too large to write ([#931](https://github.com/docuccino/docuccino/pull/931))
+- publish an array nothing says the keys of as a list or an object ([#914](https://github.com/docuccino/docuccino/pull/914))
+- keep a route whose validation rules hold an impossible limit ([#908](https://github.com/docuccino/docuccino/pull/908))
+- name a schema by what it holds, not by the route met first ([#896](https://github.com/docuccino/docuccino/pull/896))
+- read a security setting written without its list ([#895](https://github.com/docuccino/docuccino/pull/895))
+- keep a nested member's stated required when its object is declared again ([#879](https://github.com/docuccino/docuccino/pull/879))
+- keep what a facts bundle is told about a problem short ([#868](https://github.com/docuccino/docuccino/pull/868))
+- rename the references inside a schema held as an object ([#863](https://github.com/docuccino/docuccino/pull/863))
+
+### Performance
+
+- share a cold build between five workers where memory allows, not eight ([#1020](https://github.com/docuccino/docuccino/pull/1020))
+- keep the facts of a build only where a bundle is written ([#883](https://github.com/docuccino/docuccino/pull/883))
+
 ## v0.25.1
 
 ### Features
