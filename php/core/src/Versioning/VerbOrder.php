@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Versioning;
+namespace Docuccino\Core\Versioning;
 
 use Docuccino\Attributes\Versioning\AddedEnumValue;
 use Docuccino\Attributes\Versioning\AddedOperation;
@@ -16,7 +16,7 @@ use Docuccino\Attributes\Versioning\RenamedRequestField;
 use Docuccino\Attributes\Versioning\RenamedResponseField;
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Extensions\Context\AttributeSet;
-use Docuccino\Laravel\Support\ParameterLocations;
+use Docuccino\Core\Support\ParameterLocations;
 
 /**
  * The order one change's verbs are applied in, stated once and only here.

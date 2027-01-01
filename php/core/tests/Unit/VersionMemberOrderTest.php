@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Docuccino\Laravel\Versioning\MemberOrder;
+use Docuccino\Core\Versioning\MemberOrder;
 
 /**
  * The one property both of {@see MemberOrder}'s answers exist for, stated here independently of the

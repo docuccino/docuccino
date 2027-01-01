@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Versioning;
+namespace Docuccino\Core\Versioning;
 
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Diagnostics\Severity;
@@ -15,9 +15,7 @@ use Docuccino\Core\Extensions\Schema\EnumDecoration;
 use Docuccino\Core\Extensions\Schema\ListValueNames;
 use Docuccino\Core\Identity\IdentityGenerator;
 use Docuccino\Core\Support\Arr;
-use Docuccino\Core\Versioning\VersionOrder;
-use Docuccino\Laravel\Config\ConfiguredDocuments;
-use Docuccino\Laravel\Support\HeaderNames;
+use Docuccino\Core\Support\HeaderNames;
 
 /**
  * The `X-Api-Version` header a client pins a version with. {@see declareIn()} is the whole of the job,
@@ -45,7 +43,6 @@ final readonly class ApiVersionHeader
     private const string DESCRIPTION = 'The API version this request is answered as. Omit it and the request is answered as the version this document describes.';
 
     public function __construct(
-        private ConfiguredDocuments $documents,
         private IdentityGenerator $identity = new IdentityGenerator,
     ) {}
 
@@ -82,10 +79,9 @@ final readonly class ApiVersionHeader
      * reason — see {@see reservedName()}.
      *
      * @param  array<string, mixed>  $doc
-     * @param  list<VersionChange>  $changes
      * @return array<string, mixed>
      */
-    public function declareIn(array $doc, DocumentContext $context, string $version, array $changes, ?VersionOrder $order): array
+    public function declareIn(array $doc, DocumentContext $context, string $version, VersionChangeSet $set): array
     {
         $paths = $doc['paths'] ?? null;
         if (! is_array($paths)) {
@@ -140,7 +136,7 @@ final readonly class ApiVersionHeader
             'in' => 'header',
             'description' => self::DESCRIPTION,
             'required' => false,
-            'schema' => $this->versionSchema($context, $version, $changes, $order),
+            'schema' => self::versionSchema($context, $version, $set),
         ];
 
         $components[self::PARAMETERS] = $bucket;
@@ -285,12 +281,11 @@ final readonly class ApiVersionHeader
      * `1.9.0` is the exact reading {@see VersionOrder} exists to replace, published in the artifact a
      * consumer reads.
      *
-     * @param  list<VersionChange>  $changes
      * @return array<string, mixed>
      */
-    private function versionSchema(DocumentContext $context, string $version, array $changes, ?VersionOrder $order): array
+    private static function versionSchema(DocumentContext $context, string $version, VersionChangeSet $set): array
     {
-        $versions = $this->documents->apiVersions();
+        $versions = $set->published;
 
         // An enum narrower than what the server accepts is worse than none: it marks a working request
         // invalid. This document's own version is one the server certainly answers, whatever the
@@ -299,7 +294,7 @@ final readonly class ApiVersionHeader
             $versions[] = $version;
         }
 
-        $versions = VersionOrder::sorted($versions, $order);
+        $versions = VersionOrder::sorted($versions, $set->order);
 
         $policy = RepresentationPolicy::fromConfig($context->config->representation);
 
@@ -307,7 +302,7 @@ final readonly class ApiVersionHeader
             ['type' => 'string', 'enum' => $versions, 'default' => $version],
             $policy->enumNaming,
             self::versionNames($versions),
-            self::changeProse($changes),
+            self::changeProse($set->changes),
         );
     }
 

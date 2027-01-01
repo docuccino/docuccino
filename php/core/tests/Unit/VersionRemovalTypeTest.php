@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Docuccino\Laravel\Versioning\OasTypeNames;
+use Docuccino\Core\Versioning\OasTypeNames;
 
 /**
  * The type names a removal verb may spell, every one of them, plus the two suffixes and what an

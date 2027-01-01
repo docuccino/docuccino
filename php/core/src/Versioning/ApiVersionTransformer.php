@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docuccino\Laravel\Versioning;
+namespace Docuccino\Core\Versioning;
 
 use Docuccino\Core\Contract\Refs;
 use Docuccino\Core\Diagnostics\Diagnostic;
@@ -119,7 +119,7 @@ final readonly class ApiVersionTransformer implements DocumentTransformer
             }
         }
 
-        $document->replace($this->header->declareIn($doc, $context, $version, $set->changes, $set->order));
+        $document->replace($this->header->declareIn($doc, $context, $version, $set));
     }
 
     /**

@@ -9,6 +9,12 @@ use Docuccino\Attributes\Versioning\AppliesTo;
 use Docuccino\Core\Diagnostics\Diagnostic;
 use Docuccino\Core\Extensions\Context\AttributeSet;
 use Docuccino\Core\Extensions\Context\DocumentConfig;
+use Docuccino\Core\Versioning\VerbDiagnostics;
+use Docuccino\Core\Versioning\VerbOrder;
+use Docuccino\Core\Versioning\VersionChange;
+use Docuccino\Core\Versioning\VersionChangeSet;
+use Docuccino\Core\Versioning\VersionChangeSource;
+use Docuccino\Laravel\Config\ConfiguredDocuments;
 use Docuccino\Laravel\Routing\AttributeCollector;
 use Docuccino\Laravel\Support\DeclaredClasses;
 use ReflectionClass;
@@ -28,6 +34,7 @@ final readonly class VersionChangeCollector implements VersionChangeSource
 {
     public function __construct(
         private string $basePath,
+        private ConfiguredDocuments $documents,
         private AttributeCollector $attributes = new AttributeCollector,
     ) {}
 
@@ -52,7 +59,7 @@ final readonly class VersionChangeCollector implements VersionChangeSource
             }
         }
 
-        return VersionChangeSet::ordered($changes, $document, $diagnostics);
+        return VersionChangeSet::ordered($changes, $document, $diagnostics, $this->documents->apiVersions());
     }
 
     /**
