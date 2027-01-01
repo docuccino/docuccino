@@ -98,6 +98,10 @@
             "Composer\\Config::disableProcessTimeout",
             "@php tools/compare-generated.php"
         ],
+        "compare:rust": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php tools/compare-rust.php"
+        ],
         "test": [
             "@php tools/fixture-app-drift.php",
             "pest --parallel"
