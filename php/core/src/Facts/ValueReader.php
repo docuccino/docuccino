@@ -90,20 +90,22 @@ final class ValueReader
      * it; a confidence is only published, so the fact stands without one.
      *
      * @param  array<array-key, mixed>  $fact
+     * @param  bool  $asWritten  whether it is what an application's own code wrote, which may call itself anything and
+     *                           take any layer
      */
-    public function contribution(array $fact, string $at): ?Contribution
+    public function contribution(array $fact, string $at, bool $asWritten = false): ?Contribution
     {
         $producer = $fact['producer'] ?? null;
         $label = $fact['layer'] ?? null;
         $layer = is_string($label) ? Layer::fromLabel($label) : null;
 
-        if (! is_string($producer) || preg_match(self::PRODUCER, $producer) !== 1) {
+        if (! is_string($producer) || preg_match($asWritten ? self::TEXT : self::PRODUCER, $producer) !== 1) {
             $this->report($at.'.producer', 'is not one an adapter may name');
 
             return null;
         }
 
-        if ($layer === null || $layer->value > Layer::Attribute->value) {
+        if ($layer === null || (! $asWritten && $layer->value > Layer::Attribute->value)) {
             $this->report($at.'.layer', 'is not one an adapter may claim');
 
             return null;

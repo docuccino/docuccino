@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docuccino\Core\Facts;
 
+use Docuccino\Core\Contract\Pointer;
 use Docuccino\Core\Draft\OperationDraft;
 use Docuccino\Core\Draft\ParameterDraft;
 use Docuccino\Core\Draft\SchemaDraft;
@@ -15,7 +16,6 @@ use Docuccino\Core\Patch\Contribution;
 use Docuccino\Core\Patch\Layer;
 use Docuccino\Core\Patch\Remove;
 use Docuccino\Core\Support\Arr;
-use stdClass;
 
 /**
  * What is known of one parameter, or part of it: the `parameter` fact of docs/design/multi-language.md §4. A part
@@ -321,12 +321,7 @@ final readonly class ParameterFact implements TypedFact
     public function toArray(): array
     {
         if (! self::canBeNamed($this->in, $this->name)) {
-            // Sent as what it publishes, so whoever reads the bundle hears of it.
-            return [
-                ...FactReader::envelope('openapi', $this->in, $this->by),
-                'target' => '/parameters/-',
-                'value' => ['in' => $this->in, 'name' => $this->parameterName(), 'schema' => LiteralObjects::sent($this->schema ?? []) ?: new stdClass],
-            ];
+            return (new OpenApiFact(Pointer::of(['parameters', ParameterDraft::keyFor($this->in, $this->parameterName()), 'schema']), $this->schema ?? [], $this->by, isWhole: true))->toArray();
         }
 
         $type = $this->schema === null ? [] : FactType::toArray($this->schema);

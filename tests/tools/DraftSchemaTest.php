@@ -360,6 +360,10 @@ it('holds a fact to the rules the design states', function (array $fact, bool $a
     expect((new Validator)->validate($document, $draft)->isValid())->toBe($accepted);
 })->with([
     'a known fact' => [['fact' => 'openapi', 'affects' => 'operation', 'producer' => 'inference', 'layer' => 'inference', 'target' => '/x-a', 'value' => 1], true],
+    'a write of an extension\'s own' => [['fact' => 'openapi', 'affects' => 'query', 'producer' => 'Acme Docs', 'layer' => 'config', 'target' => '/parameters/query:a/description', 'value' => 'Too.', 'isNote' => true, 'inDescription' => true], true],
+    'a known fact of a producer nobody knows' => [['fact' => 'parameter', 'name' => 'a', 'affects' => 'query', 'producer' => 'Acme Docs', 'layer' => 'integration'], false],
+    'a known fact at the layer of the settings' => [['fact' => 'parameter', 'name' => 'a', 'affects' => 'query', 'producer' => 'inference', 'layer' => 'config'], false],
+    'what only a note says' => [['fact' => 'openapi', 'affects' => 'operation', 'producer' => 'inference', 'layer' => 'inference', 'target' => '/x-a', 'value' => 1, 'inDescription' => true], false],
     'a fact nobody has defined yet' => [['fact' => 'acme.new', 'affects' => 'query', 'producer' => 'inference', 'layer' => 'inference'], false],
     'one that does not say what it affects' => [['fact' => 'openapi', 'producer' => 'inference', 'layer' => 'inference', 'target' => '/x-a', 'value' => 1], false],
     'a known fact missing a member' => [['fact' => 'parameter', 'affects' => 'query', 'producer' => 'inference', 'layer' => 'inference', 'type' => ['kind' => 'null']], false],

@@ -102,7 +102,7 @@ final class ResponseFactReader
     public static function settled(array $fact, string $at, ValueReader $reader): ?SettledStatusFact
     {
         $reader->reportUnread($fact, [...FactReader::MEMBERS, 'status', 'standIn'], $at);
-        $by = $reader->contribution($fact, $at);
+        $by = $reader->contribution($fact, $at, asWritten: true);
         $standIn = $reader->oneOf($fact, 'standIn', [OperationDraft::REDIRECT_RANGE, OperationDraft::UNREAD_STATUS], $at);
         $status = array_key_exists('status', $fact) ? self::affected($fact, $at, $reader) : null;
         if ($by === null || $standIn === null || ($status === null && array_key_exists('status', $fact))) {

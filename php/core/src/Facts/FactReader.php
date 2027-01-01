@@ -42,6 +42,7 @@ final class FactReader
             ResponseFact::KIND, ResponseFact::ERROR => ResponseFactReader::read($fact, $at, $reader),
             ResponseExamplesFact::KIND => ResponseFactReader::examples($fact, $at, $reader),
             SettledStatusFact::KIND => ResponseFactReader::settled($fact, $at, $reader),
+            OpenApiFact::KIND => OpenApiFactReader::read($fact, $at, $reader),
             default => self::unread($kind, $at, $reader),
         };
     }
@@ -64,7 +65,7 @@ final class FactReader
             OperationFact::KIND, SecurityFact::KIND, AuthorizationFact::KIND => true,
             BodyFact::KIND, ParameterFact::KIND => $affects === 'operation' || $affects === 'security',
             // It writes where its target says, whatever it says it affects.
-            'openapi' => ! $another || ! is_string($fact['target'] ?? null) || preg_match(self::OTHER_TARGETS, $fact['target']) !== 1,
+            OpenApiFact::KIND => ! $another || ! is_string($fact['target'] ?? null) || preg_match(self::OTHER_TARGETS, $fact['target']) !== 1,
             default => ! $another,
         };
     }
@@ -98,7 +99,7 @@ final class FactReader
      */
     public static function renamedIn(array $fact, array $schemas, array $responses, array $securitySchemes): array
     {
-        return ResponseFact::renamedIn(FactType::renamedIn(SecurityFact::renamedIn($fact, $securitySchemes), $schemas), $schemas, $responses);
+        return OpenApiFact::renamedIn(ResponseFact::renamedIn(FactType::renamedIn(SecurityFact::renamedIn($fact, $securitySchemes), $schemas), $schemas, $responses), $schemas, $responses, $securitySchemes);
     }
 
     private static function unread(string $kind, string $at, ValueReader $reader): null

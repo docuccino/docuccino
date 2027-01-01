@@ -267,15 +267,19 @@ it('leaves out a fact it cannot trust, and says which', function (array $members
 ]);
 
 /** An author's word is published whatever it is, but a `parameter` of that name is one no reader accepts. */
-it('sends a parameter no request can carry as what it publishes, and says it is lost', function (ParameterFact $fact, string $name) use ($bundle): void {
+it('sends a parameter no request can carry as what it publishes', function (ParameterFact $fact, string $name) use ($bundle): void {
     $sent = $fact->toArray();
     $read = FactsBundle::read($bundle(static function (array &$bundle) use ($sent): void {
         $bundle['operations'][0]['facts'] = [$sent];
     }));
+    $operation = new OperationDraft;
+    foreach ($read->facts('GET', '/links/{link}') ?? [] as $fragment) {
+        $operation->state($fragment);
+    }
 
-    expect($sent['value'])->toEqual(['in' => $fact->in, 'name' => $name, 'schema' => ['type' => 'string']])
-        ->and($read->facts('GET', '/links/{link}'))->toBe([])
-        ->and($read->problems())->toBe(['operations[0].facts[0] is a `openapi` fact, which is not read.']);
+    expect($read->problems())->toBe([])
+        ->and($operation->parameterKeys())->toBe([$fact->in.':'.$name])
+        ->and($operation->parameter($fact->in, $name)->schema()->resolvedField('type'))->toBe('string');
 })->with([
     'a header of two words' => [new ParameterFact('header', 'Bad Name', ['type' => 'string'], false, Contribution::attribute()), 'Bad Name'],
     'a query parameter with no name' => [new ParameterFact('query', '', ['type' => 'string'], false, Contribution::attribute()), ''],
@@ -735,3 +739,57 @@ it('publishes a path parameter as required whether or not a fact says so', funct
     'by the second alone' => [[null, 'required'], []],
     'by all' => [['required', 'required'], []],
 ]);
+
+it('reads a write as part of its operation, whatever it is about', function (array $write, array $beside, array $problems, Closure $holds) use ($bundle): void {
+    $read = FactsBundle::read($bundle(static function (array &$bundle) use ($write, $beside): void {
+        $bundle['types'] = $beside['types'] ?? $bundle['types'];
+        $bundle['operations'][0] = [...$bundle['operations'][0], ...array_diff_key($beside, ['types' => true])];
+        $bundle['operations'][0]['facts'][] = ['fact' => 'openapi', 'producer' => 'acme', 'layer' => 'config', ...$write];
+    }));
+    $operation = new OperationDraft;
+    foreach ($read->facts('GET', '/links/{link}', $beside['host'] ?? null) ?? [] as $fact) {
+        $operation->state($fact);
+    }
+
+    expect($read->problems())->toBe($problems)
+        ->and($holds($operation->freeze()->toArray()))->toBeTrue();
+})->with([
+    'who may call it, as the entry says too' => [
+        ['affects' => 'security', 'target' => '/security', 'value' => [['token' => []]]], ['security' => [['token' => []]]], [],
+        static fn (array $out): bool => $out['security'] === [['token' => []]],
+    ],
+    'the servers of one on a host' => [
+        ['affects' => 'operation', 'target' => '/servers', 'value' => [['url' => 'https://a.example.com']]], ['host' => 'a.example.com'], [],
+        static fn (array $out): bool => $out['servers'] === [['url' => 'https://a.example.com']],
+    ],
+    'an answer of a type that could not be read' => [
+        ['affects' => 'response:200', 'target' => '/responses/200/content/application~1json/schema', 'value' => ['$ref' => '#/components/schemas/refused'], 'isWhole' => true], ['types' => ['refused' => 5]],
+        ['types.refused is not an object.', 'operations[0].facts[1] leads to `#/components/schemas/refused`, which is no type that was read, so anything is accepted.', 'operations[0].facts[1] is about an answer, so `200` is published with a body of any shape.'],
+        static fn (array $out): bool => $out['responses']['200']['content'] == ['*/*' => ['schema' => []]],
+    ],
+    'a parameter of a type that could not be read' => [
+        ['affects' => 'query', 'target' => '/parameters/query:token/schema', 'value' => ['$ref' => '#/components/schemas/refused'], 'isWhole' => true], ['types' => ['refused' => 5]],
+        ['types.refused is not an object.', 'operations[0].facts[1] leads to `#/components/schemas/refused`, which is no type that was read, so anything is accepted.'],
+        static fn (array $out): bool => array_diff_key($out['parameters'][0]['schema'], ['x-docuccino' => true]) === [],
+    ],
+    'an answer of a type nobody sent, as a build without a bundle publishes it' => [
+        ['affects' => 'response:200', 'target' => '/responses/200/content/application~1json/schema', 'value' => ['$ref' => '#/components/schemas/nowhere'], 'isWhole' => true], [], [],
+        static fn (array $out): bool => $out['responses']['200']['content']['application/json']['schema']['$ref'] === '#/components/schemas/nowhere',
+    ],
+    'a shared response nobody sent' => [
+        ['affects' => 'response:409', 'target' => '/responses/409/$ref', 'value' => '#/components/responses/nowhere'], [], [],
+        static fn (array $out): bool => $out['responses']['409']['$ref'] === '#/components/responses/nowhere',
+    ],
+]);
+
+it('leaves out a webhook a write gives a caller, and only such a write where it is of a path', function () use ($bundle): void {
+    $write = ['fact' => 'openapi', 'producer' => 'acme', 'layer' => 'config'];
+    $read = FactsBundle::read($bundle(static function (array &$bundle) use ($write): void {
+        $bundle['webhooks'] = [
+            ['name' => 'paid', 'method' => 'POST', 'facts' => [[...$write, 'affects' => 'security', 'target' => '/security', 'value' => []]]],
+            ['name' => 'sent', 'method' => 'POST', 'facts' => [[...$write, 'affects' => 'path', 'target' => '/parameters/path:id', 'value' => new stdClass]]],
+        ];
+    }));
+
+    expect(array_map(static fn (array $webhook): array => [$webhook['name'], $webhook['facts']], $read->webhooks()))->toBe([['sent', []]]);
+});

@@ -92,14 +92,37 @@ One thing an adapter knows has no place here yet: the application's own URL, whi
 | `security` | Which schemes satisfy the operation |
 | `authorization` | What a caller must have been granted beyond that: permissions, roles or token abilities |
 | `native` | "I saw this and could not translate it" (§6) |
-| `openapi` | A literal OpenAPI fragment, for anything no fact covers. **Not read yet**, see below |
+| `openapi` | A literal OpenAPI fragment, for anything no fact covers, see below |
 
-**The `openapi` fact is not read yet.** Its shape is in the schema, but the core reports one and publishes nothing from
-it, because no adapter needs to send one so far. Nor does the PHP adapter send what an extension wrote straight onto an
-operation instead of stating a fact. It reports it: one `facts.direct-write` warning for each such operation, in the
-bundle's own diagnostics, naming the parts that are in the document and not in the bundle ("response 403", "header
-parameter X-Tenant", "x-internal-owner"). It knows them by replaying the operation's facts and comparing the two, so a
-build that writes no bundle does nothing for it.
+**An `openapi` fact is one write**: a `value` and the `target` it goes to, at the rank of its `producer`, against
+whatever else is said there. The target is a JSON Pointer into the operation, with two differences, because a place in a
+list depends on what else is in it: a parameter is named, `/parameters/header:X-Tenant/schema/type`, and so is each
+member of a `required`, `/parameters/query:filter/schema/required/status`, whose value is true or false.
+
+- **It can go** to any member of the operation, of a parameter, of a response, or of the schema of either, properties
+  included, and to an example of the body, `/requestBody/content/application~1json/examples/paid`. A target that is
+  none of those is not read. Inside any other value nothing is written: the whole of it is sent.
+- **What OpenAPI has no member for** goes to `x-docuccino`: how a schema is made up for a mock (`/mock`), and what was
+  found out about a parameter or a schema (`/facts/` and a name). Of a response there are three: `component` is what the
+  error is called, `statusUnplaced` that the status only stands in for one nobody could read, and `schemaDescriptions/`
+  and a media type the words of the type its body refers to.
+- **A value of the wrong type is not read**, where the member has one, such as a `description` of 5. The schema lists
+  them.
+- **A `$ref` is sent as it was written**, to nothing or to another file too, and is published so. Only one to a type that
+  the bundle has, and the core refuses, goes with that type.
+- **`{}` at a parameter, a response, a media type or a schema** only says that it is there.
+- **`isWhole`** says a schema is the whole shape, as it does for a `response`. **`isNote`** puts the text beneath
+  whatever description wins, and `inDescription` leaves it out where that is the producer's own, which says it already.
+- **Null takes away** what is there, except at an example, where it is one.
+- **Its producer and its layer may be any**, because an application's own extension chooses both, `overlay` and `config`
+  included. A `response.settled` fact may too, as the same extension causes one. No other fact may take those two layers:
+  the core applies docuccino.yaml and the overlay files itself.
+
+The PHP adapter does not yet send what an extension wrote straight onto an operation instead of stating a fact. It
+reports it: one `facts.direct-write` warning for each such operation, in the bundle's own diagnostics, naming the parts
+that are in the document and not in the bundle ("response 403", "header parameter X-Tenant", "x-internal-owner"). It
+knows them by replaying the operation's facts and comparing the two, so a build that writes no bundle does nothing for
+it.
 
 Pagination has no fact, see §5. Nor has a Query Builder: a sort, an include or a filter is a `parameter`, because once an
 adapter has read its package's configuration there is nothing left to say of one that a `parameter` does not. We
@@ -268,8 +291,8 @@ warning:
   `{}` whole, with a report naming what was lost. So does the type of a fact that leads to it. Widening only the
   reference would not do: under `not` or `oneOf`, accepting more in one place refuses more in another.
 - **An author can declare what no request can carry**, such as a header called `Bad Name` or a parameter called `""`.
-  The PHP adapter publishes it as it was declared, and sends it as an `openapi` fragment, since no `parameter` may be
-  called that. The core does not read those, and says so.
+  The PHP adapter publishes it as it was declared, and sends it as an `openapi` fact, since no `parameter` may be
+  called that. For now only its type is sent.
 
 ### When an operation is left out
 
@@ -302,7 +325,7 @@ An operation the bundle does not have is left out too, as is a route that fails 
 | A changed default in one language's port | That adapter |
 | A feature one port lacks, such as `trashed` filters in the Rust Query Builder | Nothing. That adapter never sends it |
 | A new kind of filter | That adapter |
-| A new query syntax | That adapter sends `openapi`, once the core reads it, and we consider a new fact |
+| A new query syntax | That adapter sends `openapi`, and we consider a new fact |
 
 ## 5. Identity
 

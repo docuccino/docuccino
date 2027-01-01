@@ -9,6 +9,7 @@ use Docuccino\Core\Document\ResponseObject;
 use Docuccino\Core\Extensions\Schema\ComponentNames;
 use Docuccino\Core\Facts\ErrorName;
 use Docuccino\Core\Facts\Fact;
+use Docuccino\Core\Facts\OpenApiFact;
 use Docuccino\Core\Facts\ResponseExamplesFact;
 use Docuccino\Core\Facts\ResponseFact;
 use Docuccino\Core\Patch\Contribution;
@@ -591,10 +592,22 @@ final class ResponseDraft
         }
 
         $this->namedMediaTypes[$mediaType] = $by;
-        foreach ($this->content as $key => $draft) {
-            if (self::covers((string) $key, $mediaType) && $draft->isSupersededBy($by)) {
-                unset($this->content[$key]);
+        foreach (array_keys($this->content) as $key) {
+            if (self::covers((string) $key, $mediaType)) {
+                $this->retireContent((string) $key, $by);
             }
+        }
+    }
+
+    /**
+     * Take away the body in one media type, where `$by` outranks everything said of it.
+     *
+     * @internal Called only by {@see supersedeMediaRange()} and {@see OpenApiFact}.
+     */
+    public function retireContent(string $mediaType, Contribution $by): void
+    {
+        if (($this->content[$mediaType] ?? null)?->isSupersededBy($by) === true) {
+            unset($this->content[$mediaType]);
         }
     }
 
