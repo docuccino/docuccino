@@ -95,7 +95,7 @@ final readonly class TypeDeclaration
         ];
 
         $described = ['description' => true];
-        $form = self::form(FactType::toArray(array_diff_key($this->schema, $described)));
+        $form = self::form(FactTypeWriter::toArray(array_diff_key($this->schema, $described)));
         if ($form !== null) {
             $sent = [...$about, ...array_intersect_key($this->schema, $described), ...$form];
             $reader = new ValueReader;
@@ -110,7 +110,7 @@ final readonly class TypeDeclaration
     }
 
     /**
-     * What {@see FactType::toArray()} says as the one member that says what a type is, or null where none can: a
+     * What {@see FactTypeWriter::toArray()} says as the one member that says what a type is, or null where none can: a
      * limit has no place beside a type, and a case has to have a name.
      *
      * @param  array{type?: array<string, mixed>, constraints?: list<array<string, mixed>>, schema?: mixed}  $said
