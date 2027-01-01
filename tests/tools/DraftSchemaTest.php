@@ -60,6 +60,7 @@ it('holds a known fact to its members', function (array $fact, bool $accepted): 
 
     return [
         'an operation, whole' => [[...$operation, 'summary' => 'Lists posts.', 'description' => "Newest\nfirst.", 'tags' => ['Posts'], 'deprecated' => true, 'internal' => false, 'requestDescription' => 'Send it whole.'], true],
+        'an operation named after another method of its route' => [[...$operation, 'routeOperationId' => 'posts.update'], true],
         'an operation on a host of its own' => [['fact' => 'operation', 'servers' => [['url' => 'https://{a}.example.com', 'variables' => ['a' => ['enum' => ['b'], 'default' => 'b']]]]], true],
         'a server variable with no default' => [['fact' => 'operation', 'servers' => [['url' => 'https://{a}.example.com', 'variables' => ['a' => ['enum' => ['b']]]]]], false],
         'an operation in part' => [['fact' => 'operation', 'deprecated' => true], true],

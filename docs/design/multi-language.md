@@ -224,9 +224,9 @@ has one.
   `PostController`, which `tags.default_strategy` may use.
 - **An operation's `name` is its operation id where no fact states one**, at the lowest layer, unless
   `representation.operation_id` asks for something else. It is published exactly as it was sent, so nothing another
-  operation is called can change it. Two operations of one name, as the `PUT` and the `PATCH` of one route may be, are
-  published with one id and a `route.duplicate-operation-id` warning, as they are for Laravel in PHP. OpenAPI wants an id
-  to be unique, so an adapter that can tell them apart states an `operationId` for each.
+  operation is called can change it. Two operations of one name are published with one id and a
+  `route.duplicate-operation-id` warning. OpenAPI wants an id to be unique, so an adapter states an `operationId` for
+  each method of one route, as Laravel's in PHP does: `posts.update` for the `PUT`, `posts.update.patch` for the `PATCH`.
 - **An operation's `route` is what reports call it**, where the application writes it another way than it is
   published: `GET /posts/{page?}` for `/posts/{page}`. An adapter reports itself what only it can see: which
   controllers share a default tag, and which security schemes or shared responses wanted one name.

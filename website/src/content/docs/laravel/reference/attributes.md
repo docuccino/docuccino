@@ -972,6 +972,12 @@ Overrides the human-readable `operationId`.
 public function show(int $id): UserResource { /* … */ }
 ```
 
+An id must be unique, so where one route answers several methods, only one of them keeps it. The update
+route of an `apiResource` answers `PUT` and `PATCH`: `PUT` is `users.update` and `PATCH` is
+`users.update.patch`, whether the id comes from this attribute, the route's name or the controller method.
+The one that keeps it is the first the route is registered with of `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and
+`OPTIONS`.
+
 ### `#[DeprecatedOperation]`
 
 Targets `CLASS | METHOD | FUNCTION`.
@@ -1961,7 +1967,8 @@ it names is published, which is what you want when a shape changed and it change
 Name an operation the way the document names it — the signature `GET /api/invoices`, or its
 `operationId` — or use `*` for any run of characters, which is the same wildcard
 [`routes.include`](/laravel/reference/configuration/#routes) uses. Repeat the attribute for more than
-one.
+one. Where one route answers several methods, its id names all of them: `posts.update` is the `PUT` and
+the `PATCH`. Write the signature to name one.
 
 ```php
 use Docuccino\Attributes\Versioning\ApiVersionChange;
