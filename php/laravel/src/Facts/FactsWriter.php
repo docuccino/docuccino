@@ -14,8 +14,6 @@ use Docuccino\Core\Facts\DiagnosticReader;
 use Docuccino\Core\Facts\FactReader;
 use Docuccino\Core\Facts\LiteralObjects;
 use Docuccino\Core\Facts\SecurityFact;
-use Docuccino\Core\Facts\TypedFact;
-use Docuccino\Core\Facts\TypeReferences;
 use Docuccino\Core\Facts\ValueReader;
 use Docuccino\Core\Links\OperationLinks;
 use Docuccino\Core\Pipeline\OperationFragment;
@@ -43,24 +41,30 @@ final class FactsWriter
      */
     public static function write(array $fragments, ComponentRegistry $components, DocumentConfig $document, MessagePaths $paths, array $reported = [], ValueReader $problems = new ValueReader): string
     {
-        // The names the document publishes, not the ones that turned on which route came first.
-        $renames = [$components->schemaRenames(), $components->responseRenames(), $components->securitySchemeRenames()];
+        // Everything a fact names, published or not, and each by the name it is published under or would be.
+        $all = $components->including([
+            'schemas' => array_fill_keys(array_keys(array_replace([], ...array_map(static fn (OperationFragment $fragment): array => $fragment->componentSchemas, $fragments))), true),
+            'responses' => array_fill_keys(array_keys(array_replace([], ...array_map(static fn (OperationFragment $fragment): array => $fragment->componentResponses, $fragments))), true),
+        ]);
+        // A bundle says what a shared response is called and no more of its name, so a published one keeps its
+        // own, whatever else asks for the same.
+        $responseRenames = $components->responseRenames() + array_diff_key($all->responseRenames(), $components->responses());
+        $renames = [$all->schemaRenames(), $responseRenames, $components->securitySchemeRenames()];
         $schemes = ComponentNames::rekey($components->securitySchemes(), $renames[2]);
         $responses = array_map(
             static fn (array $response): array => LiteralObjects::sent(ComponentNames::rename($response, $renames[0]), LiteralObjects::RESPONSE),
-            ComponentNames::rekey($components->responses(), $renames[1]),
+            ComponentNames::rekey($all->responses(), $renames[1]),
         );
-        $published = array_map(static fn (int|string $slot): string => TypeReferences::to((string) $slot), array_keys($components->schemas()));
         $operations = $webhooks = [];
         foreach ($fragments as $fragment) {
-            $facts = array_map(static fn (array $fact): array => self::fact($fact, $published, $renames), $fragment->facts ?? []);
+            $facts = array_map(static fn (array $fact): array => FactReader::renamedIn($fact, ...$renames), $fragment->facts ?? []);
             if ($fragment->webhook) {
                 $webhooks[] = ['name' => $fragment->path, 'method' => strtoupper($fragment->method), 'facts' => $facts];
             } else {
                 $operations[] = [...self::operation($fragment, $document, $renames[2]), 'facts' => $facts];
             }
         }
-        $diagnostics = self::diagnostics($reported, $paths, $problems);
+        $diagnostics = self::diagnostics([...$reported, ...$components->givenNameCollisions()], $paths, $problems);
 
         return json_encode([
             'facts' => '0.1',
@@ -73,7 +77,7 @@ final class FactsWriter
             'packages' => new stdClass,
             ...($schemes === [] ? [] : ['securitySchemes' => $schemes]),
             ...($responses === [] ? [] : ['responses' => $responses]),
-            'types' => (object) TypeFacts::of($components, $problems, RepresentationPolicy::fromConfig($document->representation)->enumNaming),
+            'types' => (object) TypeFacts::of($all, $problems, RepresentationPolicy::fromConfig($document->representation)->enumNaming),
             'operations' => $operations,
             ...($webhooks === [] ? [] : ['webhooks' => $webhooks]),
             ...($diagnostics === [] ? [] : ['diagnostics' => $diagnostics]),
@@ -126,33 +130,12 @@ final class FactsWriter
             'method' => $method,
             'path' => $fragment->path,
             ...($fragment->host === null ? [] : ['host' => $fragment->host]),
+            ...($fragment->routeSignature === "{$method} {$fragment->host}{$fragment->path}" ? [] : ['route' => $fragment->routeSignature]),
             'handler' => $fragment->handler,
             'security' => SecurityFact::asObjects(SecurityFact::renamed($access['security'], $schemes)),
             'authorization' => $access['authorization'],
             ...($links === [] ? [] : ['links' => JsonValue::decode($links[0])]),
             ...($steps === [] ? [] : ['workflowSteps' => $steps]),
         ];
-    }
-
-    /**
-     * The fact by the names of the bundle, with anything in place of a type it does not hold. The document publishes
-     * nothing that names it, so what stated it was replaced: a body inferred for a status that was declared to have none.
-     *
-     * @param  array<string, mixed>  $sent
-     * @param  list<string>  $published  what refers to each type of the bundle
-     * @param  array{array<string, string>, array<string, string>, array<string, string>}  $renames  as {@see FactReader::renamedIn()} takes them
-     * @return array<string, mixed>
-     */
-    private static function fact(array $sent, array $published, array $renames): array
-    {
-        $fact = FactReader::read($sent, 'fact', new ValueReader);
-        if ($fact instanceof TypedFact) {
-            $unpublished = array_filter($fact->schemas(), static fn (array $schema): bool => array_diff(ComponentNames::references($schema), $published) !== []);
-            if ($unpublished !== []) {
-                $sent = $fact->withSchemas(array_map(static fn (): array => [], $unpublished))->toArray();
-            }
-        }
-
-        return FactReader::renamedIn($sent, ...$renames);
     }
 }

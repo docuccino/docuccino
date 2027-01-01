@@ -37,7 +37,6 @@ return [
         'Docuccino\Core\Provenance\ClassNames',
         'Docuccino\Core\Provenance\MessagePaths',
         'Docuccino\Core\Provenance\RootRelativeSourcePathResolver',
-        'Docuccino\Core\Support\Fqcn',
     ],
     // Public: `fromLocation()` is deprecated, and forwards to the resolver until it can go.
     'Docuccino\Core\Provenance\Source' => [

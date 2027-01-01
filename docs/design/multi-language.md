@@ -227,6 +227,9 @@ has one.
   operation is called can change it. Two operations of one name, as the `PUT` and the `PATCH` of one route may be, are
   published with one id and a `route.duplicate-operation-id` warning, as they are for Laravel in PHP. OpenAPI wants an id
   to be unique, so an adapter that can tell them apart states an `operationId` for each.
+- **An operation's `route` is what reports call it**, where the application writes it another way than it is
+  published: `GET /posts/{page?}` for `/posts/{page}`. An adapter reports itself what only it can see: which
+  controllers share a default tag, and which security schemes or shared responses wanted one name.
 - **`source` and `dependencies` change nothing that is published.** On a type or an operation, `source` is where it is
   written, and `dependencies` lists the files that what is said was read from. The core accepts both and makes nothing
   of them yet.

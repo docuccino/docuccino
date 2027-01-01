@@ -83,6 +83,13 @@ it('publishes everything it was sent', function () use ($sent, $settings, $compi
         ->and($document['components']['securitySchemes'])->toBe(['bearerAuth' => ['scheme' => 'bearer', 'type' => 'http']]);
 });
 
+it('calls an operation in a report what the application calls it', function () use ($sent, $settings, $compile, $answer): void {
+    $entry = static fn (string $path, array $more = []): array => ['method' => 'GET', 'path' => $path, 'handler' => 'a', 'security' => [], 'authorization' => [], 'facts' => [$answer], ...$more];
+    $result = $compile($sent(['operations' => [$entry('/a/{x}'), $entry('/a/{y}', ['route' => 'GET /a/{y?}'])]]), $settings());
+
+    expect(array_column(array_map(static fn ($diagnostic): array => $diagnostic->toArray(), $result->diagnostics), 'routeSignature', 'code'))->toHaveKey('route.operation-collision', 'GET /a/{y?}');
+});
+
 it('makes the same document whatever order the operations and types are sent in', function () use ($sent, $settings, $compile): void {
     $bundle = (array) json_decode($sent());
     $turned = $sent(['operations' => array_reverse($bundle['operations']), 'types' => array_reverse((array) $bundle['types'])]);

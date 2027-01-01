@@ -132,7 +132,7 @@ final readonly class DocumentCompiler
         $documentId = $this->identity->documentId($document->key);
 
         $fragments = [];
-        foreach ($bundle->operations() as ['method' => $method, 'path' => $path, 'host' => $host, 'name' => $name, 'facts' => $facts]) {
+        foreach ($bundle->operations() as ['method' => $method, 'path' => $path, 'host' => $host, 'name' => $name, 'route' => $route, 'facts' => $facts]) {
             $group = $document->tagDefaultStrategy() === 'controller' ? $bundle->group($method, $path, $host) : null;
             if ($group !== null) {
                 // Last and lowest, so any tags the adapter stated stand.
@@ -153,7 +153,7 @@ final readonly class DocumentCompiler
                 $path,
                 strtolower($method),
                 $this->operation($facts, $bundle, $components, $slots, $representation, $this->identity->operationId($documentId, $method, $path, $host)),
-                "{$method} {$host}{$path}",
+                $route ?? "{$method} {$host}{$path}",
                 notes: $notes->all(),
             );
         }

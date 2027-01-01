@@ -112,6 +112,9 @@ final class ComponentRegistry
      */
     private array $diagnostics = [];
 
+    /** What this held before {@see retain()} last took anything out, for {@see including()}. */
+    private ?self $before = null;
+
     /** Bumped by every entry point that can change what a bucket claims; invalidates {@see settled()}. */
     private int $revision = 0;
 
@@ -636,6 +639,19 @@ final class ComponentRegistry
     {
         return [
             ...$this->collisionsIn('schemas', 'Those names are stable but automatic — name the shapes yourself with #[SchemaName] on the source classes.'),
+            ...$this->givenNameCollisions(),
+        ];
+    }
+
+    /**
+     * The same for what has a name somebody gave it. A facts bundle has it under the name it is published by, so
+     * these are known only where it was registered.
+     *
+     * @return list<Diagnostic>
+     */
+    public function givenNameCollisions(): array
+    {
+        return [
             ...$this->collisionsIn('responses', 'Those names are stable but automatic — register the distinct ones under names of their own.'),
             ...$this->collisionsIn('securitySchemes', 'Those names are stable but automatic — two definitions under one scheme name usually means one document is describing two audiences.'),
         ];
@@ -870,6 +886,8 @@ final class ComponentRegistry
      */
     public function retain(array $reached): void
     {
+        $this->before = null;
+        $this->before = clone $this;
         $this->revision++;
         $this->nextSuffixes = [];
 
@@ -886,6 +904,25 @@ final class ComponentRegistry
                 unset($this->responses[$slot], $this->responseBases[$slot]);
             }
         }
+    }
+
+    /**
+     * What is kept here, and what `$reached` names of what {@see retain()} took out: a facts bundle has every write,
+     * and one may name a component that no operation publishes.
+     *
+     * @internal
+     *
+     * @param  array<string, array<string, true>>  $reached  as {@see retain()} takes it
+     */
+    public function including(array $reached): self
+    {
+        $all = clone ($this->before ?? $this);
+        $all->retain([
+            'schemas' => array_fill_keys(array_keys($this->schemas), true) + ($reached['schemas'] ?? []),
+            'responses' => array_fill_keys(array_keys($this->responses), true) + ($reached['responses'] ?? []),
+        ]);
+
+        return $all;
     }
 
     /**

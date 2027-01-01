@@ -385,6 +385,7 @@
         "path": { "description": "Written one way: no slash at the end, no empty, `.` or `..` segment, no query, and escaped only where it has to be, in upper case.", "type": "string", "pattern": "^(?!.*/\\.\\.?(/|$))(?!.*%(?:[0-9A-F]?[a-f]|2[DE]|3[0-9]|[46][1-9A-F]|[57][0-9A]|5F|7E))(/|(/[^/?#\\x00-\\x1f\\x7f]+)+)$" },
         "host": { "description": "Tells it apart from the same path on another host. It is published only as the `servers` of an `operation` fact.", "type": "string" },
         "name": { "description": "What the application calls it, such as the name of a route. It is the operation id where no fact states one and `representation.operation_id` is `route-name`.", "$ref": "#/$defs/label" },
+        "route": { "description": "How a report about the operation names it, where that is not the method, the host and the path: `GET /posts/{page?}` for a route that is published as `/posts/{page}`.", "$ref": "#/$defs/label" },
         "handler": { "type": "string" },
         "group": { "description": "What the default tag strategy works from, such as `Post` for a PostController.", "$ref": "#/$defs/label" },
         "security": { "description": "What the operation ends up asking for: what its facts come to, or the document's own security where they name none. Any one of these will do, and an empty list lets anybody in.", "$ref": "#/$defs/requirements" },
