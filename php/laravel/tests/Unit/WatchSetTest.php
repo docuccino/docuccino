@@ -158,3 +158,14 @@ it('adds the webhook directory, and as a directory so a class created mid-sessio
     expect(WatchSet::changed($before, $this->watched->snapshot($roots)))
         ->toBe([$this->fixture->path('app/Webhooks/InvoicePaid.php')]);
 });
+
+it('watches a pattern of directories a fragment was read from, one that matches later included', function (): void {
+    mkdir($this->fixture->path('modules/a/migrations'), 0755, true);
+    $roots = [$this->fixture->path('modules/*/migrations').'/'];
+    $before = $this->watched->snapshot($roots);
+
+    mkdir($this->fixture->path('modules/b/migrations'), 0755, true);
+    file_put_contents($this->fixture->path('modules/b/migrations/1.php'), '<?php');
+
+    expect(WatchSet::changed($before, $this->watched->snapshot($roots)))->toHaveCount(1);
+});

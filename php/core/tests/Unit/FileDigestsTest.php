@@ -60,3 +60,41 @@ it('gives one build one view of a dependency file, and the next build a fresh on
     @unlink($directory.'/.gitignore');
     @rmdir($directory);
 });
+
+it('answers for every file in the directories a pattern names', function (Closure $change): void {
+    $root = temporaryDirectory('digests');
+    mkdir($root.'/a/migrations/old', recursive: true);
+    file_put_contents($root.'/a/migrations/1.php', 'one');
+    file_put_contents($root.'/a/migrations/old/0.php', 'none');
+    $digest = static fn (): string|false => (new FileDigests)->of($root.'/*/migrations/');
+    $before = $digest();
+
+    file_put_contents($root.'/a/outside.php', 'not read');
+    expect($digest())->toBe($before);
+
+    $change($root);
+    expect($digest())->toBeString()->not->toBe($before);
+
+    removeTemporaryDirectory($root);
+})->with([
+    'an edit' => fn (string $root) => file_put_contents($root.'/a/migrations/1.php', 'two'),
+    'an edit further down' => fn (string $root) => file_put_contents($root.'/a/migrations/old/0.php', 'two'),
+    'a file more' => fn (string $root) => file_put_contents($root.'/a/migrations/2.php', ''),
+    'a file less' => fn (string $root) => unlink($root.'/a/migrations/1.php'),
+    'another name' => fn (string $root) => rename($root.'/a/migrations/1.php', $root.'/a/migrations/3.php'),
+    'a directory more' => fn (string $root) => mkdir($root.'/b/migrations', recursive: true) && file_put_contents($root.'/b/migrations/1.php', 'one'),
+]);
+
+it('keeps a fragment whose directory was not there until it is', function (): void {
+    $root = temporaryDirectory('digests');
+    $cache = static fn (): FragmentCache => new FragmentCache(true, $root.'/cache', 'tool', '1.0.0', 'v1');
+    $cache()->put('key', new OperationFragment('/a', 'get', (new OperationDraft)->freeze(), 'GET /a'), [$root.'/schema/']);
+
+    expect($cache()->get('key'))->not->toBeNull();
+
+    mkdir($root.'/schema');
+    file_put_contents($root.'/schema/dump.sql', '');
+    expect($cache()->get('key'))->toBeNull();
+
+    removeTemporaryDirectory($root);
+});

@@ -8,6 +8,7 @@ use Docuccino\Inference\PhpStan\Runtime\RuntimeAdapter;
 use Docuccino\Inference\PhpStan\Runtime\RuntimeAdapterFactory;
 use PhpParser\Node\Expr;
 use PHPStan\Analyser\Scope;
+use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\Type;
 
@@ -69,6 +70,11 @@ final class CountingRuntimeAdapter implements RuntimeAdapter
     public function holding(Scope $scope, Expr $expr, Type $type): Scope
     {
         return $this->inner->holding($scope, $expr, $type);
+    }
+
+    public function columnFiles(ClassReflection $model): array
+    {
+        return $this->inner->columnFiles($model);
     }
 
     public function reflectionProvider(): ReflectionProvider

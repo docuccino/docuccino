@@ -7,6 +7,7 @@ namespace Docuccino\Inference\PhpStan\Runtime;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PHPStan\Analyser\Scope;
+use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\Type;
 
@@ -80,6 +81,14 @@ interface RuntimeAdapter
      * every expression read through it is typed from that, so a body can be read for one call to it.
      */
     public function holding(Scope $scope, Expr $expr, Type $type): Scope;
+
+    /**
+     * What Larastan types a model's columns from: the directories of migrations and schema dumps, each ending in
+     * a slash, and the files of its casts.
+     *
+     * @return list<string>
+     */
+    public function columnFiles(ClassReflection $model): array;
 
     /** The container's reflection provider (autoloader-backed, lazy). */
     public function reflectionProvider(): ReflectionProvider;

@@ -6,6 +6,7 @@ namespace Docuccino\Inference\PhpStan\Tests\Unit;
 
 use Composer\InstalledVersions;
 use Docuccino\Inference\PhpStan\Runtime\V2_2\RuntimeAdapter;
+use Larastan\Larastan\Properties\ModelCastHelper;
 use PhpParser\Node\Expr;
 use PHPStan\Analyser\MutatingScope;
 use PHPStan\Analyser\Scope;
@@ -138,6 +139,12 @@ it('declares the assignment the adapter reads a held expression through', functi
 
     expect(array_map(static fn (ReflectionParameter $parameter): string => (string) $parameter->getType(), $parameters))
         ->toBe([Expr::class, Type::class, Type::class]);
+});
+
+it('keeps the casts it has read where the adapter looks for them', function (): void {
+    // Larastan tells nobody which casts it typed a column by. Where this moves, `RuntimeAdapter::columnFiles()`
+    // would name none, and a fragment would outlive an edit to one.
+    expect(property_exists(ModelCastHelper::class, 'modelCasts'))->toBeTrue();
 });
 
 it('decides drift from the declared surface alone', function (bool $stabiliser, bool $fibers, bool $walkScope, ?string $expected): void {
